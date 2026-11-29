@@ -56,7 +56,11 @@ export async function verifyMetricsRecovery(browser, device, localOrigin) {
       page.clock.fastForward(10000)
     ]);
     await page.waitForLoadState("networkidle");
-    await page.clock.fastForward(30000);
+    const third = page.waitForRequest(request => request.url() === collector, { timeout: 500 });
+    await Promise.all([
+      assert.rejects(third, {name: "TimeoutError"}, "no third attempt without a new recovery signal"),
+      page.clock.fastForward(30000)
+    ]);
     assert.deepEqual(attempts, [
       { status: 204, body: open }, { status: 503, body: complete }, { status: 503, body: complete }
     ]);
