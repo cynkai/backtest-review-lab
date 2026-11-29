@@ -11,7 +11,7 @@
 .share-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem 1.25rem; }
 .share-actions .action { font-size: .92rem; }
 .share-actions { margin-top: 1rem; }
-#share-copy:disabled, #share-native:disabled { opacity: .6; }
+.share-actions button:disabled { opacity: .6; }
 #share-help { max-width: 60ch; margin-top: .65rem; font-size: .9rem; }
 #share-full-size { display: block; width: fit-content; max-width: 100%; }
 .share-image-caption { display: block; font-size: .9rem; margin-bottom: .5rem; }
@@ -23,7 +23,7 @@
 #share-status:not(:empty) { margin-top: .4rem; }
 .share-text { margin-top: .65rem; }
 .share-text summary { font-size: .9rem; font-weight: 600; min-height: 2.75rem; padding-block: .65rem; }
-#share-preview {
+#share-preview, #share-link-preview {
   display: block;
   width: 100%;
   max-width: 52rem;
@@ -57,3 +57,10 @@
   border-radius: 2px;
 }
 #share-currency-help { min-width: 0; grid-column: 1 / -1; max-width: 60ch; font-size: .85rem; }
+
+.share-link-heading { margin-top: 1.25rem; margin-bottom: .5rem; }
+.share-group-choice { display: flex; align-items: center; gap: .65rem; min-height: 2.75rem; max-width: 60ch; font-size: .9rem; cursor: pointer; }
+.share-group-choice input { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; }
+.share-other-exports { border-top: 1px solid var(--rule); padding-top: 1rem; margin-top: 1.5rem; }
+#share-link-preview { min-height: 5rem; overflow-wrap: anywhere; margin-top: .65rem; }
+#share-link-status:not(:empty) { margin-top: .4rem; }
