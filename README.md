@@ -58,6 +58,8 @@ In JSON, monetary fields are in hundredths of the account currency. Counts and w
 
 The sample revision earns 14 after fees. The baseline earns 29. A new trade adds 8, a missing winner costs 20, and a trade present in both earns 3 less. Together these account for the entire change of −15. [Explore the worked example](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1) · [Baseline CSV](docs/sample-baseline.csv) · [Candidate CSV](docs/sample-candidate.csv)
 
+To trace the sample’s largest change, open **Inspect individual trades** and search for `B`. It earned 20.00 in the baseline and is absent from the revision, contributing −20.00 to the total change. You can search by part of a case-sensitive ID, filter by trade group, or page through all trades with a nonzero impact, ten at a time. Searches and individual rows stay in the local comparison. [Inspect the sample trades](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1#compare-contributors)
+
 **Try it with your own exports**
 
 1. Select the baseline and revised files, or paste cells from a spreadsheet, including the header row. Each side accepts comma-, tab- or semicolon-separated text. UTF-8 and UTF-16 with a BOM open directly. If a Korean Windows export prompts for an encoding, tap **Reopen as CP949** on that file. For an Excel workbook (.xlsx or .xls), export the worksheet as CSV first. Keep both runs in the same currency and each run in closing order.
@@ -125,6 +127,8 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 누적 순손익 차트에서 거래 순번을 움직이면 해당 거래까지의 전체 손익과 필터 적용 손익을 확인할 수 있습니다. 화면에서 집계 리포트를 Markdown으로 내려받거나, 로컬 저장소에서 `node scripts/audit-ledger.mjs --lang ko docs/sample-ledger.csv`로 같은 리포트를 만들 수 있습니다.
 
 전략 수정 전후를 비교하려면 두 파일을 선택하거나 엑셀·스프레드시트에서 머리글과 거래 행을 함께 복사해 붙여넣으세요. 원장마다 거래 ID, 수수료 차감 전 손익, 총수수료에 해당하는 열을 고를 수 있습니다. 통화와 공통 거래의 ID는 양쪽에서 같아야 합니다. 비교 후 공유 미리보기에서 금액을 확인하고, 요약을 복사하거나 PNG를 내려받아 전달하세요. 개별 거래와 파일명은 공유물에서 빠집니다. [내 원장으로 비교](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko) · [예제 결과 보기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=1)
+
+예제의 **개별 거래 살펴보기**에서 거래 ID `B`를 검색해 보세요. 기준 원장에서 20.00을 벌었던 거래가 수정 원장에서 빠져 전체 차이에 −20.00을 기여했습니다. 손익 차이가 있는 거래는 10건씩 끝까지 넘겨 볼 수 있습니다. ID 일부로 검색하거나 추가·제외·공통 거래만 골라 보세요. 검색어와 개별 행은 내 비교 화면에만 표시됩니다. [예제 거래 살펴보기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=1#compare-contributors)
 
 한글 엑셀에서 저장한 CSV를 열 때 인코딩 안내가 나오면 해당 파일 아래의 **CP949로 다시 열기**를 누르세요. 파일을 다시 선택할 필요가 없습니다. UTF-8 파일과 BOM이 있는 UTF-16 파일(엑셀의 유니코드 텍스트 등)은 바로 열립니다. 엑셀 통합 문서(.xlsx, .xls)는 워크시트를 CSV로 저장한 뒤 선택하세요. CLI에서도 `--allow-cp949`로 같은 방식으로 읽습니다. 두 인코딩으로 모두 읽히는 파일은 UTF-8이 우선입니다. 거래 ID가 다르게 보이면 원본 시트를 ‘CSV UTF-8’로 다시 저장하세요.
 

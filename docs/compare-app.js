@@ -48,7 +48,12 @@
       summary: "Run totals", winRate: "Win rate", gross: "Gross P&L", fees: "Fees", net: "Net P&L", drawdown: "Max drawdown",
       ddNote: "Drawdown follows each run’s closing order, starting from zero.",
       contributors: "Inspect individual trades",
-      contributorCount: (shown, total) => "Showing " + shown + " of " + total + " trades with a nonzero impact, largest absolute change first.",
+      searchId: "Search trade ID (case-sensitive)", allGroups: "All groups", previousPage: "Previous", nextPage: "Next",
+      baselineNet: "Baseline net", candidateNet: "Candidate net",
+      contributorRange: (start, end, total) => start + "–" + end + " of " + total + " trades with changed net P&L",
+      contributorCount: n => n + (n === 1 ? " trade" : " trades") + " with changed net P&L",
+      contributorNote: "Largest absolute impact first. A dash (—) means the trade is absent from that run.",
+      noMatches: "No trades with a nonzero impact on net P&L match these filters.",
       noChanges: "No individual trade changed net P&L.",
       report: "Download report (.md)", reportNote: "The report contains aggregate figures only.", feedback: "Send feedback",
       reading: "Reading file…", ready: "CSV loaded.", line: n => "Line " + n + ".",
@@ -113,7 +118,12 @@
       summary: "원장별 집계", winRate: "승률", gross: "수수료 차감 전 손익", fees: "수수료", net: "순손익", drawdown: "최대 낙폭",
       ddNote: "최대 낙폭은 각 원장의 누적 순손익을 0에서 시작해 청산 순서대로 계산합니다.",
       contributors: "개별 거래 살펴보기",
-      contributorCount: (shown, total) => "손익 차이가 있는 " + total + "건 중 차액의 절댓값이 큰 순서로 " + shown + "건을 표시합니다.",
+      searchId: "거래 ID 검색 (대소문자 구분)", allGroups: "모든 구분", previousPage: "이전", nextPage: "다음",
+      baselineNet: "기준 순손익", candidateNet: "수정 순손익",
+      contributorRange: (start, end, total) => "손익 차이가 있는 거래 " + total + "건 중 " + start + "–" + end + "번",
+      contributorCount: n => "손익 차이가 있는 거래 " + n + "건",
+      contributorNote: "손익 기여의 절댓값이 큰 순서입니다. 대시(—)는 해당 원장에 거래가 없다는 뜻입니다.",
+      noMatches: "순손익 차이가 있는 거래 중 검색 조건에 맞는 거래가 없습니다.",
       noChanges: "순손익 차이가 있는 거래가 없습니다.",
       report: "리포트 다운로드 (.md)", reportNote: "리포트에는 집계 수치만 담깁니다.", feedback: "의견 보내기",
       reading: "파일 읽는 중…", ready: "CSV를 불러왔습니다.", line: n => n + "행.",
@@ -163,7 +173,13 @@
   const results = get("compare-results");
   const report = get("compare-report");
   const details = get("compare-contributors");
-  let language, terms, result, reportUrl, failure;
+  const searchId = get("contributor-search");
+  const groupFilter = get("contributor-kind");
+  const previousPage = get("contributor-prev");
+  const nextPage = get("contributor-next");
+  const pageSize = 10;
+  let page = 0;
+  let language, terms, amount, result, reportUrl, failure;
   let settingsRevision = 0, settingsStatus = "", settingsFailure = null, settingsUrl = null;
 
   function settingsMessages() {
@@ -302,30 +318,79 @@
     return tr;
   }
 
+  function money(cents) {
+    return amount.format(cents / 100);
+  }
+
+  function signed(cents) {
+    return (cents > 0 ? "+" : "") + money(cents);
+  }
+
+  function resetContributors() {
+    searchId.value = "";
+    groupFilter.value = "";
+    page = 0;
+    details.open = false;
+  }
+
+  function renderContributors() {
+    const rows = get("contributor-rows");
+    rows.replaceChildren();
+    const trades = result?.trades ?? [];
+    const kind = groupFilter.value;
+    const query = searchId.value;
+    const matches = trades.filter(trade => (!kind || trade.kind === kind) && trade.id.includes(query));
+    const start = page * pageSize;
+    const end = Math.min(start + pageSize, matches.length);
+    previousPage.disabled = page === 0;
+    nextPage.disabled = end >= matches.length;
+    get("contributor-navigation").hidden = matches.length <= pageSize;
+    get("contributor-controls").hidden = !trades.length;
+    get("contributor-table").hidden = !matches.length;
+    get("contributor-note").hidden = !matches.length;
+    const count = get("contributor-count");
+    if (!matches.length) {
+      count.textContent = !result ? "" : trades.length ? terms.noMatches : terms.noChanges;
+      return;
+    }
+    count.textContent = matches.length <= pageSize ? terms.contributorCount(matches.length)
+      : terms.contributorRange(...[start + 1, end, matches.length].map(n => n.toLocaleString(language)));
+    const headings = [terms.baselineNet, terms.candidateNet, terms.impact];
+    for (const trade of matches.slice(start, end)) {
+      const tr = row(rows, trade.id, terms[trade.kind], trade.baselineNet === null ? "—" : money(trade.baselineNet),
+        trade.candidateNet === null ? "—" : money(trade.candidateNet), signed(trade.impact));
+      tr.setAttribute("role", "row");
+      tr.cells[0].setAttribute("role", "rowheader");
+      for (let index = 1; index < tr.cells.length; index++) {
+        const cell = tr.cells[index];
+        cell.setAttribute("role", "cell");
+        if (index > 1) {
+          const mobileLabel = document.createElement("span");
+          mobileLabel.className = "contributor-cell-label";
+          mobileLabel.setAttribute("aria-hidden", "true");
+          mobileLabel.dataset.labelText = headings[index - 2];
+          cell.prepend(mobileLabel);
+        }
+      }
+    }
+  }
+
   function renderResult() {
     results.hidden = !result;
     get("column-settings-download").hidden = !result;
     globalThis.COMPARE_SHARE.render(result, language);
     const totals = get("totals-rows");
     const attribution = get("attr-rows");
-    const contributors = get("contributor-rows");
     totals.replaceChildren();
     attribution.replaceChildren();
-    contributors.replaceChildren();
-    get("contributor-count").textContent = "";
+    renderContributors();
     const delta = results.querySelector("[data-net-delta]");
     delta.textContent = "";
     if (reportUrl) URL.revokeObjectURL(reportUrl);
     reportUrl = null;
     report.removeAttribute("href");
-    if (!result) {
-      details.open = false;
-      return;
-    }
-    const amount = new Intl.NumberFormat(language, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    if (!result) return;
     const percent = new Intl.NumberFormat(language, {style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1});
-    const money = n => amount.format(n / 100);
-    const signed = n => (n > 0 ? "+" : "") + money(n);
     const winRate = run => run.count ? percent.format(run.wins / run.count) : "—";
     delta.textContent = signed(result.netDelta);
     for (const key of ["added", "removed", "matched"]) {
@@ -341,16 +406,13 @@
       });
       row(totals, terms[key], ...values).dataset.metric = key;
     }
-    const top = result.trades.slice(0, 10);
-    get("contributor-count").textContent = top.length ? terms.contributorCount(top.length, result.trades.length) : terms.noChanges;
-    get("contributor-table").hidden = !top.length;
-    for (const trade of top) row(contributors, trade.id, terms[trade.kind], signed(trade.impact));
     const markdown = globalThis.LEDGER_REPORT.compareMarkdown(result, language);
     reportUrl = URL.createObjectURL(new Blob([markdown], {type: "text/markdown;charset=utf-8"}));
     report.href = reportUrl;
   }
 
   function invalidate() {
+    resetContributors();
     settingsRevision++;
     settingsStatus = "";
     settingsFailure = null;
@@ -363,6 +425,7 @@
   }
 
   function compare(focusResult = true) {
+    resetContributors();
     settingsRevision++;
     settingsStatus = "";
     settingsFailure = null;
@@ -554,6 +617,7 @@
   function setLanguage(next) {
     language = next;
     terms = copy[language];
+    amount = new Intl.NumberFormat(language, {minimumFractionDigits: 2, maximumFractionDigits: 2});
     document.documentElement.lang = language;
     document.title = terms.title + " · Backtest Review Lab";
     get("compare-languages").setAttribute("aria-label", language === "ko" ? "언어" : "Language");
@@ -607,6 +671,20 @@
     inputs.baseline.file.focus();
   });
   get("compare-share-jump").addEventListener("click", () => globalThis.COMPARE_SHARE.open());
+  function filterContributors() {
+    page = 0;
+    renderContributors();
+  }
+  searchId.addEventListener("input", filterContributors);
+  groupFilter.addEventListener("change", filterContributors);
+  for (const [button, step, other] of [[previousPage, -1, nextPage], [nextPage, 1, previousPage]]) {
+    button.addEventListener("click", () => {
+      const hadFocus = document.activeElement === button;
+      page += step;
+      renderContributors();
+      if (button.disabled && hadFocus) other.focus({preventScroll: true});
+    });
+  }
   get("column-settings-file").addEventListener("change", loadSettings);
   get("column-settings-download").addEventListener("click", downloadSettings);
   const fromUrl = () => new URLSearchParams(location.hash.startsWith("#?") ? location.hash.slice(2) : location.search).get("lang") === "ko" ? "ko" : "en";
@@ -628,5 +706,9 @@
   } else if (new URLSearchParams(location.search).get("example") === "1") {
     setBoth(samples);
     compare(false);
+    if (result && location.hash === "#compare-contributors") {
+      details.open = true;
+      details.scrollIntoView();
+    }
   }
 })();
