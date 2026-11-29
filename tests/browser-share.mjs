@@ -147,6 +147,8 @@ export async function verifyComparisonSharing(page) {
   });
   assert.equal(await page.locator("#share-native").isHidden(), true);
   assert.equal(await page.locator("#share-link-native").isHidden(), true);
+  assert.equal(await page.locator("#share-kakao-native").isHidden(), true);
+  assert.equal(await page.locator("#share-kakao-copy").isVisible(), true);
   const address = page.url();
   await page.evaluate(() => {
     Object.defineProperty(navigator, "canShare", {configurable:true, value:payload => typeof payload.url === "string"});
@@ -170,12 +172,26 @@ export async function verifyComparisonSharing(page) {
   assert.equal(await page.locator("#share-link-preview").inputValue(), link);
   assert.equal(await page.locator("#share-link-preview").evaluate(node => node.selectionEnd - node.selectionStart), link.length);
   assert.equal(await page.locator("#share-link-preview").isVisible(), true);
+  await page.locator("#share-kakao-native").click();
+  assert.deepEqual(await page.evaluate(() => globalThis.sharedLinkPayload), {url:kakaoLink.href});
   await page.locator("#share-link-native").click();
   assert.deepEqual(await page.evaluate(() => globalThis.sharedLinkPayload), {url:link});
   await page.evaluate(() => Object.defineProperty(navigator, "share", {configurable:true, value:async () => {throw new DOMException("Dismissed", "AbortError");}}));
   await page.locator("#share-link-native").click();
   assert.equal(await page.locator("#share-link-status").innerText(), "Share dialog closed.");
   assert.equal(await page.locator("#share-link-native").isEnabled(), true);
+  await page.locator("#share-kakao-native").click();
+  assert.equal(await page.locator("#share-link-status").innerText(), "Share dialog closed.");
+  assert.equal(await page.locator("#share-kakao-native").isEnabled(), true);
+  assert.equal(await page.locator("#share-link-preview").isHidden(), true);
+
+  await page.evaluate(() => Object.defineProperty(navigator, "share", {configurable:true, value:async () => {throw new Error("Share unavailable");}}));
+  await page.locator("#share-kakao-native").click();
+  const fallback = page.locator("#share-link-preview");
+  assert.equal(await fallback.isVisible(), true);
+  assert.equal(await fallback.inputValue(), kakaoLink.href);
+  assert.equal(await fallback.evaluate(node => node.selectionEnd - node.selectionStart), kakaoLink.href.length);
+  assert.equal(await page.locator("#share-kakao-copy").isEnabled(), true);
   await page.locator("#share-link-groups").check();
   assert.equal(await page.locator("#share-link-overview > div").count(), 6);
   const expandedLink = await page.locator("#share-link-open").getAttribute("href");
@@ -203,11 +219,14 @@ export async function verifyComparisonSharing(page) {
       return new Promise(resolve => {globalThis.finishShare = resolve;});
     }});
   });
-  await page.locator("#share-link-native").click();
+  await page.locator("#share-kakao-native").click();
+  assert.deepEqual(await page.evaluate(() => globalThis.pendingSharePayload), {url:koreanKakaoLink.href});
   await page.evaluate(() => COMPARE_SHARE.render(globalThis.shareTestResult, "en"));
-  assert.equal(await page.locator("#share-link-native").isDisabled(), true);
+  const nativeActions = page.locator("#share-native, #share-link-native, #share-kakao-native");
+  assert.deepEqual(await nativeActions.evaluateAll(nodes => nodes.map(node => node.disabled)), [true, true, true]);
   await page.evaluate(() => globalThis.finishShare());
-  await page.waitForFunction(() => !document.getElementById("share-link-native").disabled);
+  await page.waitForFunction(() => !document.getElementById("share-kakao-native").disabled);
+  assert.deepEqual(await nativeActions.evaluateAll(nodes => nodes.map(node => node.disabled)), [false, false, false]);
   assert.equal(await page.locator("#share-link-status").innerText(), "");
   await page.evaluate(() => {
     COMPARE_SHARE.render(null, "en");

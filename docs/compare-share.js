@@ -15,6 +15,8 @@
       localHelp: "Save the image and attach that file in KakaoTalk, or copy the summary and paste it into a chat.",
       linkHeading: "What the link shows", linkNote: "Anyone with this link can see and forward these figures. It contains no trade rows, IDs or filenames. The figures are stored in the link itself.",
       groups: "Include added, removed and shared trade totals", linkCopy: "Copy standard link", linkNative: "Share standard link…", linkOpen: "Open recipient preview ↗", linkPreview: "Result link", linkCopied: "Standard link copied.", linkFallback: "Select and copy the link below, then paste it into your chat.", linkHelp: "The recipient can open the results without your files, then compare their own files.", otherExports: "Image and text exports include the grouped totals below.",
+      kakaoNative: "Share KakaoTalk link…", kakaoChoose: "Choose KakaoTalk in the share sheet.",
+      kakaoFailed: "Sharing did not finish. Copy the KakaoTalk link below and paste it into your chat.",
       kakaoCopy: "Copy KakaoTalk link", kakaoCopied: "KakaoTalk link copied. Paste it into your chat.",
       kakaoHelp: "The KakaoTalk link counts browsers that open it and browsers that finish comparing two files each month. The counter receives no trades or amounts.",
       fullSize: "Open the image at full size",
@@ -34,6 +36,8 @@
       localHelp: "이미지를 저장한 뒤 카카오톡 채팅방에서 해당 파일을 첨부하거나, 요약을 복사해 붙여넣으세요.",
       linkHeading: "링크로 공개되는 내용", linkNote: "링크를 가진 사람은 이 수치를 보고 다시 전달할 수 있습니다. 거래 행·식별자·파일명은 포함하지 않습니다. 공유할 수치는 링크 자체에 담깁니다.",
       groups: "추가·제외·공통 거래의 건수와 변화 금액도 포함", linkCopy: "일반 링크 복사", linkNative: "일반 링크 공유…", linkOpen: "받는 사람 화면 미리보기 ↗", linkPreview: "결과 링크", linkCopied: "일반 링크를 복사했습니다.", linkFallback: "아래 링크를 선택해 복사한 뒤 채팅방에 붙여넣으세요.", linkHelp: "받은 사람은 파일 없이 결과를 열고, 바로 자기 파일로 비교할 수 있습니다.", otherExports: "이미지와 텍스트 요약에는 아래의 그룹별 집계도 포함됩니다.",
+      kakaoNative: "카톡용 링크 공유…", kakaoChoose: "공유 창에서 카카오톡을 고르세요.",
+      kakaoFailed: "공유를 마치지 못했습니다. 아래 카톡용 링크를 복사해 채팅방에 붙여넣으세요.",
       kakaoCopy: "카톡용 링크 복사", kakaoCopied: "카톡용 링크를 복사했습니다. 채팅방에 붙여넣으세요.",
       kakaoHelp: "카톡용 링크를 연 브라우저 수와 자기 파일 두 개로 비교를 마친 브라우저 수를 월별로 셉니다. 거래 내역과 금액은 집계에 보내지 않습니다.",
       fullSize: "이미지 크게 보기",
@@ -220,12 +224,21 @@
       overview.append(row);
     }
     body.append(overview, element("p", terms.units, "fine"));
-    const linkActions = element("div", undefined, "share-actions");
+    const kakaoActions = element("div", undefined, "share-actions");
+    const linkActions = element("div", undefined, "share-actions share-standard-actions");
     const kakaoLink = new URL(data.link);
     kakaoLink.searchParams.set("via", "kakao");
-    const kakaoHelp = element("p", terms.kakaoHelp, "fine");
+    const kakaoPayload = {url:kakaoLink.href};
+    const canShareKakaoLink = supportedShare(kakaoPayload);
+    const kakaoHelp = element("p", canShareKakaoLink ? terms.kakaoChoose + " " + terms.kakaoHelp : terms.kakaoHelp, "fine");
     kakaoHelp.id = "share-kakao-help";
-    const kakaoCopy = element("button", terms.kakaoCopy, "action");
+    const kakaoNative = element("button", terms.kakaoNative, "action");
+    kakaoNative.id = "share-kakao-native";
+    kakaoNative.type = "button";
+    kakaoNative.hidden = !canShareKakaoLink;
+    kakaoNative.disabled = sharePending;
+    kakaoNative.setAttribute("aria-describedby", kakaoHelp.id);
+    const kakaoCopy = element("button", terms.kakaoCopy, canShareKakaoLink ? "action secondary" : "action");
     kakaoCopy.id = "share-kakao-copy";
     kakaoCopy.type = "button";
     kakaoCopy.setAttribute("aria-describedby", kakaoHelp.id);
@@ -242,7 +255,8 @@
     linkOpen.href = data.link;
     linkOpen.target = "_blank";
     linkOpen.rel = "noopener noreferrer";
-    linkActions.append(kakaoCopy, linkCopy, linkNative, linkOpen);
+    kakaoActions.append(kakaoNative, kakaoCopy);
+    linkActions.append(linkCopy, linkNative, linkOpen);
     const linkStatus = element("p", "", "fine");
     linkStatus.id = "share-link-status";
     linkStatus.setAttribute("role", "status");
@@ -254,7 +268,14 @@
     linkPreview.setAttribute("aria-label", terms.linkPreview);
     linkPreview.spellcheck = false;
     linkPreview.hidden = true;
-    body.append(kakaoHelp, linkActions, element("p", terms.linkHelp, "fine"), linkStatus, linkPreview);
+    body.append(kakaoHelp, kakaoActions, linkActions, element("p", terms.linkHelp, "fine"), linkStatus, linkPreview);
+    function selectLink(url, message) {
+      linkStatus.textContent = message;
+      linkPreview.value = url;
+      linkPreview.hidden = false;
+      linkPreview.focus();
+      linkPreview.select();
+    }
     async function copyLink(url, copiedMessage) {
       if (current !== revision) return;
       kakaoCopy.disabled = linkCopy.disabled = true;
@@ -263,13 +284,7 @@
         await navigator.clipboard.writeText(url);
         if (current === revision) linkStatus.textContent = copiedMessage;
       } catch {
-        if (current === revision) {
-          linkStatus.textContent = terms.linkFallback;
-          linkPreview.value = url;
-          linkPreview.hidden = false;
-          linkPreview.focus();
-          linkPreview.select();
-        }
+        if (current === revision) selectLink(url, terms.linkFallback);
       } finally {
         if (current === revision) kakaoCopy.disabled = linkCopy.disabled = false;
       }
@@ -278,20 +293,26 @@
     linkCopy.addEventListener("click", () => copyLink(data.link, terms.linkCopied));
     function setSharePending(value) {
       sharePending = value;
-      for (const button of host.querySelectorAll("#share-native, #share-link-native")) button.disabled = value;
+      for (const button of host.querySelectorAll("#share-native, #share-link-native, #share-kakao-native")) button.disabled = value;
     }
-    linkNative.addEventListener("click", async () => {
-      if (current !== revision || sharePending) return;
+    async function share(payload, feedback) {
+      if (current !== revision || sharePending || !payload) return;
       setSharePending(true);
+      linkPreview.hidden = true;
       try {
-        await navigator.share({url:data.link});
-        if (current === revision) linkStatus.textContent = terms.shared;
+        await navigator.share(payload);
+        if (current === revision) feedback.textContent = terms.shared;
       } catch (error) {
-        if (current === revision) linkStatus.textContent = error.name === "AbortError" ? terms.cancelled : terms.shareFailed;
+        if (current !== revision) return;
+        if (error?.name === "AbortError") feedback.textContent = terms.cancelled;
+        else if (payload === kakaoPayload) selectLink(kakaoLink.href, terms.kakaoFailed);
+        else feedback.textContent = terms.shareFailed;
       } finally {
         setSharePending(false);
       }
-    });
+    }
+    kakaoNative.addEventListener("click", () => share(kakaoPayload, linkStatus));
+    linkNative.addEventListener("click", () => share({url:data.link}, linkStatus));
     body.append(element("p", terms.otherExports, "share-other-exports fine"));
     const image = element("img");
     image.id = "share-card-preview";
@@ -321,18 +342,7 @@
     native.hidden = true;
     native.disabled = sharePending;
     let sharePayload;
-    native.addEventListener("click", async () => {
-      if (current !== revision || sharePending || !sharePayload) return;
-      setSharePending(true);
-      try {
-        await navigator.share(sharePayload);
-        if (current === revision) status.textContent = terms.shared;
-      } catch (error) {
-        if (current === revision) status.textContent = error.name === "AbortError" ? terms.cancelled : terms.shareFailed;
-      } finally {
-        setSharePending(false);
-      }
-    });
+    native.addEventListener("click", () => share(sharePayload, status));
     actions.append(native, copy, download);
     body.append(actions);
     const help = element("p", terms.localHelp, "fine");

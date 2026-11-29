@@ -11,6 +11,8 @@
 .share-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem 1.25rem; }
 .share-actions .action { font-size: .92rem; }
 .share-actions { margin-top: 1rem; }
+.share-standard-actions { max-width: 38rem; margin-top: .75rem; padding-top: .25rem; border-top: 1px solid var(--rule); }
+.share-standard-actions + .fine { margin-top: .5rem; }
 .share-actions button:disabled { opacity: .6; }
 #share-help { max-width: 60ch; margin-top: .65rem; font-size: .9rem; }
 #share-full-size { display: block; width: fit-content; max-width: 100%; }
