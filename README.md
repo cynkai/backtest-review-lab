@@ -58,9 +58,17 @@ In JSON, monetary fields are in hundredths of the account currency. Counts and w
 
 The sample revision earns 14 after fees. The baseline earns 29. A new trade adds 8, a missing winner costs 20, and a trade present in both earns 3 less. Together these account for the entire change of −15. [Explore the worked example](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1) · [Baseline CSV](docs/sample-baseline.csv) · [Candidate CSV](docs/sample-candidate.csv)
 
-Supply one UTF-8 CSV per run in the same account currency. Use a stable `trade_id` for the same trade in both runs, unique within each file. IDs are case-sensitive text, so `001` and `1` are distinct. Each row needs `gross` and `fees`. If your export includes `kept`, the comparison uses rows marked `1`. Otherwise it includes every row. A header-only file represents a run with no trades. Keep each file in its own closing order for drawdown.
+**Try it with your own exports**
 
-The browser lists up to ten trades with the largest absolute impact. Its downloadable Markdown and the CLI's Markdown and JSON contain aggregates. Both input files are processed locally.
+1. Select the baseline and revised files, or paste cells from a spreadsheet, including the header row. Each side accepts comma-, tab- or semicolon-separated UTF-8 text. Keep both runs in the same currency and each run in closing order.
+2. Check which columns supply the trade ID, profit or loss before fees, and total fees. Each file can have its own column names and order. IDs are case-sensitive and unique within a run. The same trade needs the same ID in both runs. A mapped inclusion column uses `1` for included trades and `0` for excluded trades.
+3. Compare the runs and inspect the ten largest individual changes. Open the sharing preview, optionally label the amounts with the account currency, then copy the summary or save the PNG. Browsers that support sharing files also offer a share sheet. The image and text show aggregate amounts. Trade IDs, filenames and original column names stay in the tab. A longer aggregate Markdown report is also available.
+
+For example, if your export contains `Ticket`, `Before costs` and `Execution cost`, select them for trade ID, gross P&L and fees respectively. Enter amounts as plain decimals, such as `-12.50`, with up to two places. Each file supports up to 10,000 trades and 1 MB. For manual column selection in an export wider than 500 columns, remove unused columns first.
+
+[![Example comparison card with four trades in each run and a net P&L change of minus 15.](docs/cards/comparison-example-en.png)](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1)
+
+For the CLI, use comma-separated files with the headers `trade_id,gross,fees` and optional `kept`. A header-only file represents a run with zero trades.
 
 ```sh
 node scripts/audit-ledger.mjs docs/sample-baseline.csv --compare docs/sample-candidate.csv
@@ -104,7 +112,7 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 
 누적 순손익 차트에서 거래 순번을 움직이면 해당 거래까지의 전체 손익과 필터 적용 손익을 확인할 수 있습니다. 화면에서 집계 리포트를 Markdown으로 내려받거나, 로컬 저장소에서 `node scripts/audit-ledger.mjs --lang ko docs/sample-ledger.csv`로 같은 리포트를 만들 수 있습니다.
 
-전략 수정 전후를 비교할 때는 같은 통화로 작성한 두 CSV에 `trade_id,gross,fees`를 넣으세요. 같은 거래에는 양쪽에 같은 ID를 씁니다. 예제에서는 승률이 75%로 같아도 순손익은 29에서 14로 줄어듭니다. 신규·제외·공통 거래가 각각 얼마를 더하고 뺐는지 확인해 보세요. [한국어 예제로 두 백테스트 비교](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=1)
+전략 수정 전후를 비교하려면 두 파일을 선택하거나 엑셀·스프레드시트에서 머리글과 거래 행을 함께 복사해 붙여넣으세요. 원장마다 거래 ID, 수수료 차감 전 손익, 총수수료에 해당하는 열을 고를 수 있습니다. 통화와 공통 거래의 ID는 양쪽에서 같아야 합니다. 비교 후 공유 미리보기에서 금액을 확인하고, 요약을 복사하거나 PNG를 내려받아 전달하세요. 개별 거래와 파일명은 공유물에서 빠집니다. [내 원장으로 비교](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko) · [예제 결과 보기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=1)
 
 문제 목록에서 답한 문제 수를 확인할 수 있습니다. 모든 문제에 답하면 최종 검토 화면에서 문제별 첫 판정과 검토자 판정을 비교할 수 있습니다. 전체 판정, 문제별 활동 시간, 판정 전 근거 열람 여부를 스프레드시트용 TSV로 복사하거나 내려받을 수 있습니다. 결과는 현재 페이지를 열어 둔 동안만 메모리에 남습니다.
 
@@ -115,7 +123,7 @@ After editing files in `docs/checks/`, run `node scripts/bundle-checks.mjs` to r
 
 To exercise the browser flow, install Playwright with `npm install --no-save --no-package-lock playwright`, run `npx playwright install chromium`, and then run `node tests/browser-review.mjs`. Set `CHROMIUM_PATH` to use an existing Chromium binary.
 
-The share cards are ready-to-use PNGs under `docs/cards/`. To regenerate them, install Pillow and segno in a development environment. Run `python3 scripts/make-cards.py --serif PATH --sans PATH --korean PATH` with local font files. For the last argument use a font with Hangul glyphs.
+The case question cards are ready-to-use PNGs under `docs/cards/`. To regenerate them, install Pillow and segno in a development environment. Run `python3 scripts/make-cards.py --serif PATH --sans PATH --korean PATH` with local font files. For the last argument use a font with Hangul glyphs. The comparison page generates its own result cards locally.
 
 </details>
 

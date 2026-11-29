@@ -9,10 +9,12 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css">
-  <script defer src="ledger-core.js"></script>
+  <link rel="stylesheet" href="compare.css?v=2">
+  <link rel="stylesheet" href="compare-share.css">
+  <script defer src="ledger-core.js?v=2"></script>
   <script defer src="ledger-report.js"></script>
-  <script defer src="compare-app.js"></script>
+  <script defer src="compare-share.js"></script>
+  <script defer src="compare-app.js?v=2"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -31,7 +33,7 @@
     </header>
     <noscript>Enable JavaScript to compare runs. 두 백테스트를 비교하려면 자바스크립트를 켜세요.</noscript>
     <details class="compare-format evidence">
-      <summary data-label="format">CSV format and example files</summary>
+      <summary data-label="format">File format and examples</summary>
       <div class="evidence-body">
         <p data-label="guide">Use the same account currency and list closed trades in closing order. Provide up to 10,000 rows per UTF-8 file (1 MB).</p>
         <dl class="ledger-fields">
@@ -50,19 +52,29 @@
       <div class="compare-columns">
         <fieldset>
           <legend data-label="baseline">Baseline</legend>
-          <label for="baseline-file" data-label="file">Choose a CSV file</label>
-          <input type="file" id="baseline-file" accept=".csv,text/csv,.txt,text/plain" aria-describedby="baseline-status">
+          <label for="baseline-file" data-label="file">Choose a CSV or TSV file</label>
+          <input type="file" id="baseline-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" aria-describedby="baseline-status">
           <p id="baseline-status" class="fine" role="status"></p>
-          <label for="baseline-text" data-label="paste">Or paste CSV</label>
+          <label for="baseline-text" data-label="paste">Or paste a table with column names</label>
           <textarea id="baseline-text" rows="6" wrap="off" placeholder="trade_id,gross,fees" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="compare-error"></textarea>
+          <details class="compare-mapping evidence" id="baseline-columns" hidden>
+            <summary id="baseline-columns-title"></summary>
+            <div class="column-options" id="baseline-column-options"></div>
+            <p class="fine" id="baseline-columns-note"></p>
+          </details>
         </fieldset>
         <fieldset>
           <legend data-label="candidate">Candidate</legend>
-          <label for="candidate-file" data-label="file">Choose a CSV file</label>
-          <input type="file" id="candidate-file" accept=".csv,text/csv,.txt,text/plain" aria-describedby="candidate-status">
+          <label for="candidate-file" data-label="file">Choose a CSV or TSV file</label>
+          <input type="file" id="candidate-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" aria-describedby="candidate-status">
           <p id="candidate-status" class="fine" role="status"></p>
-          <label for="candidate-text" data-label="paste">Or paste CSV</label>
+          <label for="candidate-text" data-label="paste">Or paste a table with column names</label>
           <textarea id="candidate-text" rows="6" wrap="off" placeholder="trade_id,gross,fees" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="compare-error"></textarea>
+          <details class="compare-mapping evidence" id="candidate-columns" hidden>
+            <summary id="candidate-columns-title"></summary>
+            <div class="column-options" id="candidate-column-options"></div>
+            <p class="fine" id="candidate-columns-note"></p>
+          </details>
         </fieldset>
       </div>
       <div class="compare-actions">
@@ -104,6 +116,7 @@
           <tbody id="contributor-rows"></tbody>
         </table>
       </details>
+      <section id="compare-share" hidden></section>
       <div class="compare-report-line">
         <a class="action secondary" id="compare-report" download="backtest-run-comparison.md" data-label="report">Download report (.md)</a>
         <span class="fine" data-label="reportNote">The report contains aggregate figures only.</span>

@@ -13,7 +13,7 @@
     throw error;
   }
 
-  function* csvRows(csv) {
+  function* csvRows(csv, delimiter = ",") {
     let offset = csv.charCodeAt(0) === 0xFEFF ? 1 : 0;
     let line = 1;
 
@@ -28,7 +28,7 @@
     function readField(rowLine) {
       if (csv[offset] !== '"') {
         const start = offset;
-        while (offset < csv.length && !",\r\n".includes(csv[offset])) {
+        while (offset < csv.length && csv[offset] !== delimiter && !"\r\n".includes(csv[offset])) {
           if (csv[offset] === '"') fail("syntax", "Unexpected quote in CSV field.", rowLine);
           offset++;
         }
@@ -54,7 +54,7 @@
       if (consumeLineEnding()) continue;
       const rowLine = line;
       const fields = [readField(rowLine)];
-      while (csv[offset] === ",") {
+      while (csv[offset] === delimiter) {
         offset++;
         fields.push(readField(rowLine));
       }
@@ -63,6 +63,80 @@
       }
       yield { fields, line: rowLine };
     }
+  }
+
+  const columnAliases = {
+    trade_id: ["trade_id", "trade id", "tradeid", "거래 id", "거래id", "거래_id", "거래번호", "거래 번호"],
+    gross: ["gross", "gross pnl", "gross p&l", "gross profit", "gross_profit", "gross_pnl", "수수료 차감 전 손익", "수수료차감전손익"],
+    fees: ["fees", "fee", "commission", "commissions", "total fees", "total_fees", "수수료", "총수수료", "총 수수료"],
+    kept: ["kept", "included", "포함", "포함여부", "포함 여부"]
+  };
+
+  function matchingColumns(headers, field) {
+    return headers.filter(name => columnAliases[field].includes(name.trim().toLowerCase()));
+  }
+
+  function checkInput(csvText) {
+    if (typeof csvText !== "string") fail("empty", "Provide the ledger as CSV text.");
+    if (csvText.length > maxInputLength) fail("tooLarge", "CSV text exceeds 1,000,000 characters.");
+  }
+
+  function detectDelimiter(csvText) {
+    const found = new Set();
+    let quoted = false;
+    let started = false;
+    for (let offset = csvText.charCodeAt(0) === 0xFEFF ? 1 : 0; offset < csvText.length; offset++) {
+      const character = csvText[offset];
+      if (!started && (character === "\r" || character === "\n")) continue;
+      started = true;
+      if (character === '"') {
+        if (quoted && csvText[offset + 1] === '"') offset++;
+        else quoted = !quoted;
+      } else if (!quoted) {
+        if (character === "\r" || character === "\n") break;
+        if ([",", "\t", ";"].includes(character)) found.add(character);
+      }
+    }
+    if (found.size > 1) fail("delimiter", "Choose the delimiter used by this file.");
+    return found.values().next().value ?? ",";
+  }
+
+  function readHeader(csvText, delimiter) {
+    if (![",", "\t", ";"].includes(delimiter)) fail("delimiter", "Choose comma, tab or semicolon.");
+    const rows = csvRows(csvText, delimiter);
+    const header = rows.next().value;
+    if (!header) fail("empty", "The CSV needs a header row.");
+    if (header.fields.some(name => !name.trim()) || new Set(header.fields).size !== header.fields.length) {
+      fail("header", "Use unique, nonempty column names.", header.line);
+    }
+    return { rows, header };
+  }
+
+  function inspectColumns(csvText, { delimiter } = {}) {
+    checkInput(csvText);
+    delimiter ??= detectDelimiter(csvText);
+    const { header } = readHeader(csvText, delimiter);
+    const headers = header.fields;
+    const mapping = {};
+    for (const field of Object.keys(columnAliases)) {
+      const matches = matchingColumns(headers, field);
+      mapping[field] = headers.includes(field) ? field : matches.length === 1 ? matches[0] : "";
+    }
+    return { headers, delimiter, mapping, requiresKept: matchingColumns(headers, "kept").length > 0 };
+  }
+
+  function mappedNames(headers, mapping, line) {
+    const fields = ["trade_id", "gross", "fees", "kept"];
+    if (!mapping || fields.some(field => typeof mapping[field] !== "string")) {
+      fail("mapping", "Choose columns for trade ID, gross P&L and fees.", line);
+    }
+    const required = fields.slice(0, 3);
+    if (matchingColumns(headers, "kept").length) required.push("kept");
+    const selected = fields.map(field => mapping[field]).filter(name => name !== "");
+    if (required.some(field => !mapping[field]) || selected.some(name => !headers.includes(name)) || new Set(selected).size !== selected.length) {
+      fail("mapping", "Choose a different existing column for each field, including an existing inclusion column.", line);
+    }
+    return mapping;
   }
 
   function readCents(value, column, line) {
@@ -92,23 +166,22 @@
     totals.drawdown = Math.max(totals.drawdown, ledger.peak - totals.net);
   }
 
-  function* readTrades(csvText, requireIds) {
-    if (typeof csvText !== "string") fail("empty", "Provide the ledger as CSV text.");
-    if (csvText.length > maxInputLength) fail("tooLarge", "CSV text exceeds 1,000,000 characters.");
-    const rows = csvRows(csvText);
-    const header = rows.next().value;
-    if (!header) fail("empty", requireIds ? "The CSV needs a header row." : "The CSV needs a header and at least one trade.");
+  function* readTrades(csvText, requireIds, columns) {
+    checkInput(csvText);
+    const { rows, header } = readHeader(csvText, columns?.delimiter ?? ",");
     const names = header.fields;
     const required = requireIds ? ["trade_id", "gross", "fees"] : ["gross", "fees", "kept"];
-    if (required.some(name => !names.includes(name)) || names.some(name => !name.trim()) || new Set(names).size !== names.length) {
+    const mapping = columns === undefined ? { trade_id: "trade_id", gross: "gross", fees: "fees", kept: "kept" }
+      : mappedNames(names, columns?.mapping, header.line);
+    if (required.some(name => !names.includes(mapping[name]))) {
       fail("header", requireIds ? "Use unique column names and include trade_id, gross and fees."
         : "The CSV needs unique column names and must include gross, fees and kept.", header.line);
     }
 
-    const grossIndex = names.indexOf("gross");
-    const feeIndex = names.indexOf("fees");
-    const keptIndex = names.indexOf("kept");
-    const idIndex = names.indexOf("trade_id");
+    const grossIndex = names.indexOf(mapping.gross);
+    const feeIndex = names.indexOf(mapping.fees);
+    const keptIndex = names.indexOf(mapping.kept);
+    const idIndex = names.indexOf(mapping.trade_id);
     const ids = requireIds ? new Set() : null;
     let count = 0;
     for (const { fields, line } of rows) {
@@ -155,11 +228,11 @@
     return result;
   }
 
-  function readRun(csvText, side) {
+  function readRun(csvText, side, columns) {
     const ledger = newLedger();
     const byId = new Map();
     try {
-      for (const { id, gross, fees, included } of readTrades(csvText, true)) {
+      for (const { id, gross, fees, included } of readTrades(csvText, true, columns)) {
         if (!included) continue;
         record(ledger, gross, fees);
         byId.set(id, gross - fees);
@@ -171,9 +244,9 @@
     return { totals: ledger.totals, byId };
   }
 
-  function compareRuns(baselineCsv, candidateCsv, { includeTrades = false } = {}) {
-    const baseline = readRun(baselineCsv, "baseline");
-    const candidate = readRun(candidateCsv, "candidate");
+  function compareRuns(baselineCsv, candidateCsv, { includeTrades = false, columns = {} } = {}) {
+    const baseline = readRun(baselineCsv, "baseline", columns.baseline);
+    const candidate = readRun(candidateCsv, "candidate", columns.candidate);
     const attribution = {
       added: { count: 0, impact: 0 },
       removed: { count: 0, impact: 0 },
@@ -206,5 +279,5 @@
     return result;
   }
 
-  globalThis.LEDGER_AUDIT = { review, compareRuns };
+  globalThis.LEDGER_AUDIT = { review, compareRuns, inspectColumns };
 })();

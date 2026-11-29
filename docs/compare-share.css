@@ -1,0 +1,50 @@
+#compare-share { margin-block: 1rem; }
+.share-body { padding-block: .35rem 1rem; }
+.share-body > .fine { max-width: 60ch; }
+#share-card-preview {
+  display: block;
+  width: min(100%, 38rem);
+  height: auto;
+  margin-block: 1rem .55rem;
+  border: 1px solid var(--rule);
+}
+.share-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem 1.25rem; }
+.share-actions .action { font-size: .92rem; }
+#share-copy:disabled { opacity: .6; }
+#share-status:not(:empty) { margin-top: .4rem; }
+.share-text { margin-top: .65rem; }
+.share-text summary { font-size: .9rem; font-weight: 600; min-height: 2.75rem; padding-block: .65rem; }
+#share-preview {
+  display: block;
+  width: 100%;
+  max-width: 52rem;
+  min-height: 16rem;
+  padding: .75rem;
+  border: 1px solid var(--strong-rule);
+  border-radius: 2px;
+  resize: vertical;
+  background: var(--paper);
+  color: var(--ink);
+  font: .88rem/1.55 var(--mono);
+}
+
+.share-currency-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 10rem);
+  max-width: 26rem;
+  align-items: center;
+  gap: .35rem .75rem;
+  margin-top: .85rem;
+}
+.share-currency-field label { font-size: .9rem; font-weight: 600; }
+.share-currency-field select {
+  min-width: 0;
+  min-height: 2.75rem;
+  width: 100%;
+  padding: .4rem .6rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--strong-rule);
+  border-radius: 2px;
+}
+#share-currency-help { min-width: 0; grid-column: 1 / -1; max-width: 60ch; font-size: .85rem; }
