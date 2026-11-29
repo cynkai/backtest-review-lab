@@ -21,6 +21,7 @@ jobs:
           node tests/ledger-core.mjs
           node tests/ledger-report.mjs
           node tests/run-diff.mjs
+          node tests/import-columns.mjs
           node tests/run-diff-cli.mjs
           node tests/browser-review.mjs
 

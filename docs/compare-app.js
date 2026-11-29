@@ -5,14 +5,23 @@
     en: {
       skip: "Skip to comparison", back: "← Audit one ledger", title: "Compare backtest runs",
       intro: "Match trades by ID to see where net P&L changed. Both CSVs are processed in this tab.",
-      format: "CSV format and example files",
-      guide: "Use the same account currency and list closed trades in closing order. Provide up to 10,000 trades per UTF-8 file (1 MB).",
+      format: "File format and examples",
+      columns: "Check columns", columnsNeeded: "Choose columns to continue", separator: "Column separator",
+      auto: "Detect automatically", comma: "Comma", tab: "Tab (spreadsheet)", semicolon: "Semicolon",
+      idColumn: "Trade ID", grossColumn: "P&L before fees", feesColumn: "Total fees", keptColumn: "Include trade (optional)",
+      keptRequired: "Include trade",
+      selectColumn: "Choose a column", includeAll: "All trades",
+      mappingHelp: "Match each field to a different column. Use P&L before fees and a total fee amount. The original file stays as it is.",
+      mapping: "Choose distinct columns for trade ID, P&L before fees, fees, and any existing include/exclude column.",
+      delimiter: "Choose the separator used in this file.",
+      wideColumns: "This file has more than 500 columns. Remove unused columns to choose mappings here. Recognized columns can still be compared.",
+      guide: "Use the same account currency and list closed trades in closing order. Provide up to 10,000 trades per UTF-8 file (1 MB). CSV, TSV and semicolon-separated files work. You can also paste cells copied from a spreadsheet.",
       idField: "Use one unique ID per row. A trade shared across runs must have the same ID in both files.",
       grossField: "Profit or loss before fees, up to two decimal places.",
       feesField: "Total fees for the trade, zero or more.",
       keptField: "Optional. Enter 1 to include a trade or 0 to exclude it. Without this column, all trades are included.",
       baseDownload: "Baseline CSV", candDownload: "Candidate CSV", baseline: "Baseline", candidate: "Candidate",
-      file: "Choose a CSV file", paste: "Or paste CSV", compare: "Compare runs", sample: "Try the example", clear: "Clear",
+      file: "Choose a CSV or TSV file", paste: "Or paste a table with column names", compare: "Compare runs", sample: "Try the example", clear: "Clear",
       netChange: "Change in net P&L", direction: "Candidate minus baseline, after fees.",
       attribution: "Where the change came from", measure: "Measure", group: "Group", count: "Trades", impact: "Impact",
       added: "Added", removed: "Removed", matched: "In both",
@@ -26,7 +35,7 @@
       reading: "Reading file…", ready: "CSV loaded.", line: n => "Line " + n + ".",
       tooLarge: "Use a file up to 1 MB or paste up to one million characters.",
       tooMany: "Use at most 10,000 trades per run.", empty: "Add CSV headers. A header-only file represents a run with zero trades.",
-      header: "Include trade_id, gross and fees. Each header must be unique and nonempty.",
+      header: "Each column needs a unique, nonempty name.",
       shape: "Check the number of fields.", syntax: "Check the CSV quoting or line endings.",
       grossError: "Gross must be between −1,000,000,000 and 1,000,000,000 with up to two decimal places.",
       feesError: "Fees must be between 0 and 1,000,000,000 with up to two decimal places.",
@@ -37,14 +46,23 @@
     ko: {
       skip: "비교로 건너뛰기", back: "← 거래 원장 검토", title: "두 백테스트 비교",
       intro: "거래 ID를 맞춰 어떤 거래에서 순손익 차이가 생겼는지 살펴봅니다. 두 CSV 모두 이 탭에서 처리합니다.",
-      format: "CSV 형식과 예제 파일",
-      guide: "두 원장의 통화를 맞추고 거래를 청산 순서로 적으세요. UTF-8 파일 하나당 최대 1MB, 거래 10,000건까지 읽습니다.",
+      format: "파일 형식과 예제",
+      columns: "연결된 열 확인", columnsNeeded: "비교할 열을 선택하세요", separator: "열 구분 문자",
+      auto: "자동 감지", comma: "쉼표", tab: "탭 (스프레드시트)", semicolon: "세미콜론",
+      idColumn: "거래 ID", grossColumn: "수수료 차감 전 손익", feesColumn: "총수수료", keptColumn: "거래 포함 여부 (선택)",
+      keptRequired: "거래 포함 여부",
+      selectColumn: "열 선택", includeAll: "모든 거래 포함",
+      mappingHelp: "각 항목에 서로 다른 열을 연결하세요. 수수료 차감 전 손익과 수수료 금액을 사용합니다. 원본 파일은 그대로 유지합니다.",
+      mapping: "거래 ID, 수수료 차감 전 손익, 수수료에 서로 다른 열을 선택하세요. 포함·제외 열이 있으면 함께 선택하세요.",
+      delimiter: "이 파일에서 열을 나누는 문자를 선택하세요.",
+      wideColumns: "이 파일에는 열이 500개 넘게 있습니다. 열을 직접 연결하려면 사용하지 않는 열을 줄여 주세요. 자동으로 연결된 열은 바로 비교할 수 있습니다.",
+      guide: "두 원장의 통화를 맞추고 거래를 청산 순서로 적으세요. UTF-8 파일 하나당 최대 1MB, 거래 10,000건까지 읽습니다. 쉼표·탭·세미콜론으로 나눈 파일이나 스프레드시트에서 복사한 표를 넣으세요.",
       idField: "원장 안에서는 행마다 고유한 ID를 씁니다. 두 원장에서 같은 거래에는 같은 ID를 쓰세요.",
       grossField: "수수료 차감 전 손익. 소수점 아래 두 자리까지 입력합니다.",
       feesField: "거래에 든 총수수료. 0 이상입니다.",
       keptField: "선택 열입니다. 1이면 거래를 포함하고 0이면 제외합니다. 열을 생략하면 모든 거래를 포함합니다.",
       baseDownload: "기준 CSV", candDownload: "수정 CSV", baseline: "기준 원장", candidate: "수정 원장",
-      file: "CSV 파일 선택", paste: "또는 CSV 붙여넣기", compare: "두 원장 비교", sample: "예제로 비교", clear: "지우기",
+      file: "CSV 또는 TSV 파일 선택", paste: "또는 열 이름을 포함한 표 붙여넣기", compare: "두 원장 비교", sample: "예제로 비교", clear: "지우기",
       netChange: "순손익 변화", direction: "수정 원장의 순손익에서 기준 원장의 순손익을 뺀 값입니다.",
       attribution: "차이가 생긴 거래", measure: "항목", group: "구분", count: "거래 수", impact: "손익 기여",
       added: "추가", removed: "제외", matched: "공통",
@@ -58,7 +76,7 @@
       reading: "파일 읽는 중…", ready: "CSV를 불러왔습니다.", line: n => n + "행.",
       tooLarge: "파일은 1MB 이하, 붙여넣는 텍스트는 100만 자 이하로 줄여 주세요.",
       tooMany: "원장당 거래 10,000건까지 입력해 주세요.", empty: "열 이름을 입력하세요. 열 이름만 있으면 거래 0건으로 계산합니다.",
-      header: "열 이름에 trade_id, gross, fees를 포함하고 빈칸이나 중복된 이름이 있는지 확인하세요.",
+      header: "모든 열 이름에 빈칸이나 중복된 이름이 있는지 확인하세요.",
       shape: "행의 열 개수를 확인하세요.", syntax: "CSV의 따옴표와 줄바꿈을 확인하세요.",
       grossError: "수수료 차감 전 손익은 −10억부터 10억까지 소수점 아래 두 자리 이내로 입력하세요.",
       feesError: "수수료는 0부터 10억까지 소수점 아래 두 자리 이내로 입력하세요.",
@@ -75,12 +93,97 @@
   const get = id => document.getElementById(id);
   const sides = ["baseline", "candidate"];
   const inputs = Object.fromEntries(sides.map(side => [side, {
-    file: get(side + "-file"), text: get(side + "-text"), status: "", revision: 0, failure: null
+    file: get(side + "-file"), text: get(side + "-text"), status: "", revision: 0, failure: null, columns: null, columnsFailure: null, delimiter: ""
   }]));
   const results = get("compare-results");
   const report = get("compare-report");
   const details = get("compare-contributors");
   let language, terms, result, reportUrl, failure;
+
+  function mappingIssue(columns) {
+    if (!columns) return "trade_id";
+    const selected = new Set();
+    for (const field of ["trade_id", "gross", "fees", "kept"]) {
+      const name = columns.mapping[field];
+      if (!name && (field !== "kept" || columns.requiresKept)) return field;
+      if (name && selected.has(name)) return field;
+      if (name) selected.add(name);
+    }
+    return null;
+  }
+
+  function addSelect(container, id, label, entries, selected, onChange) {
+    const field = document.createElement("div");
+    const caption = document.createElement("label");
+    caption.htmlFor = id;
+    caption.textContent = label;
+    const select = document.createElement("select");
+    select.id = id;
+    for (const [value, text] of entries) select.add(new Option(text, value));
+    select.value = selected;
+    select.title = select.selectedOptions[0]?.textContent ?? "";
+    select.addEventListener("change", () => {
+      select.title = select.selectedOptions[0]?.textContent ?? "";
+      onChange(select.value);
+    });
+    field.append(caption, select);
+    container.append(field);
+  }
+
+  function renderColumns(side) {
+    const input = inputs[side];
+    const disclosure = get(side + "-columns");
+    const container = get(side + "-column-options");
+    disclosure.hidden = !input.text.value;
+    container.replaceChildren();
+    const mapping = input.columns?.mapping;
+    const missing = mappingIssue(input.columns);
+    get(side + "-columns-title").textContent = missing ? terms.columnsNeeded : terms.columns;
+    if (disclosure.hidden) return;
+    const detected = {",": terms.comma, "\t": terms.tab, ";": terms.semicolon}[input.columns?.delimiter];
+    const autoLabel = detected ? terms.auto + " · " + detected : terms.auto;
+    addSelect(container, side + "-delimiter", terms.separator,
+      [["", autoLabel], [",", terms.comma], ["\t", terms.tab], [";", terms.semicolon]], input.delimiter, value => {
+        input.delimiter = value;
+        inspectColumns(side);
+        invalidate();
+      });
+    const wide = input.columns?.headers.length > 500;
+    get(side + "-columns-note").textContent = wide ? terms.wideColumns : terms.mappingHelp;
+    if (!mapping || wide) return;
+    for (const [key, label] of [["trade_id", "idColumn"], ["gross", "grossColumn"], ["fees", "feesColumn"], ["kept", "keptColumn"]]) {
+      const optional = key === "kept" && !input.columns.requiresKept;
+      const choices = [["", optional ? terms.includeAll : terms.selectColumn], ...input.columns.headers.map(name => [name, name])];
+      const caption = key === "kept" && !optional ? terms.keptRequired : terms[label];
+      addSelect(container, side + "-column-" + key, caption, choices, mapping[key], value => {
+        input.columns.mapping[key] = value;
+        get(side + "-columns-title").textContent = mappingIssue(input.columns) ? terms.columnsNeeded : terms.columns;
+        invalidate();
+      });
+    }
+  }
+
+  function inspectColumns(side) {
+    const input = inputs[side];
+    const previous = input.columns;
+    input.columns = null;
+    input.columnsFailure = null;
+    if (input.text.value) {
+      try {
+        const options = input.delimiter ? {delimiter: input.delimiter} : {};
+        input.columns = globalThis.LEDGER_AUDIT.inspectColumns(input.text.value, options);
+        if (previous?.delimiter === input.columns.delimiter && JSON.stringify(previous.headers) === JSON.stringify(input.columns.headers)) {
+          input.columns.mapping = previous.mapping;
+        }
+      } catch (error) {
+        error.side = side;
+        input.columnsFailure = error;
+      }
+    }
+    const unresolved = mappingIssue(input.columns);
+    if (input.text.value && unresolved) get(side + "-columns").open = true;
+    renderColumns(side);
+  }
 
   function messages() {
     const problem = inputs.baseline.failure ?? inputs.candidate.failure ?? failure;
@@ -109,6 +212,7 @@
 
   function renderResult() {
     results.hidden = !result;
+    globalThis.COMPARE_SHARE.render(result, language);
     const totals = get("totals-rows");
     const attribution = get("attr-rows");
     const contributors = get("contributor-rows");
@@ -165,7 +269,11 @@
     result = null;
     if (!sides.some(side => inputs[side].failure || inputs[side].status === "reading")) {
       try {
-        result = globalThis.LEDGER_AUDIT.compareRuns(inputs.baseline.text.value, inputs.candidate.text.value, {includeTrades: true});
+        for (const side of sides) {
+          if (inputs[side].columnsFailure) throw inputs[side].columnsFailure;
+        }
+        const columns = Object.fromEntries(sides.map(side => [side, inputs[side].columns ?? undefined]));
+        result = globalThis.LEDGER_AUDIT.compareRuns(inputs.baseline.text.value, inputs.candidate.text.value, {includeTrades: true, columns});
       } catch (error) {
         failure = error;
       }
@@ -174,7 +282,15 @@
     messages();
     if (focusResult) {
       if (result) get("result-title").focus();
-      else if (failure?.side) inputs[failure.side].text.focus();
+      else if (failure?.side) {
+        const side = failure.side;
+        if (["mapping", "delimiter"].includes(failure.code)) {
+          get(side + "-columns").open = true;
+          const field = failure.column ?? mappingIssue(inputs[side].columns) ?? "trade_id";
+          const control = get(side + (failure.code === "delimiter" ? "-delimiter" : "-column-" + field));
+          (control ?? inputs[side].text).focus();
+        } else inputs[side].text.focus();
+      }
     }
   }
 
@@ -186,6 +302,10 @@
       input.failure = null;
       input.file.value = "";
       input.text.value = values[side];
+      input.delimiter = "";
+      input.columns = null;
+      get(side + "-columns").open = false;
+      inspectColumns(side);
     }
     invalidate();
   }
@@ -196,6 +316,9 @@
     if (!file) return;
     const revision = ++input.revision;
     input.text.value = "";
+    input.delimiter = "";
+    input.columns = null;
+    inspectColumns(side);
     input.failure = null;
     input.status = "reading";
     invalidate();
@@ -213,6 +336,7 @@
     }
     if (input.failure) input.file.value = "";
     input.status = input.failure ? "" : "ready";
+    inspectColumns(side);
     messages();
   }
 
@@ -230,6 +354,7 @@
       if (link.dataset.language === language) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
     }
+    for (const side of sides) renderColumns(side);
     messages();
     renderResult();
   }
@@ -242,6 +367,7 @@
       input.file.value = "";
       input.failure = null;
       input.status = "";
+      inspectColumns(side);
       invalidate();
     });
   }
