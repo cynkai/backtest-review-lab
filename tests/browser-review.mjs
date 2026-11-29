@@ -11,6 +11,7 @@ import { verifyMetricsRecovery } from "./browser-metrics-recovery.mjs";
 import { verifyPilotMetrics } from "./browser-pilot-metrics.mjs";
 import { verifyFileCompletionHook } from "./browser-metrics-journey.mjs";
 import { verifyLedgerFileEncodings, verifyLocalExampleFiles } from "./browser-file-encodings.mjs";
+import { verifyColumnSettings } from "./browser-column-settings.mjs";
 import { verifyResultLinkJourney } from "./browser-result-link.mjs";
 import { verifyPhoneFileFlow } from "./browser-mobile.mjs";
 
@@ -408,6 +409,7 @@ try {
   await verifyFileCompletionHook(browser, devices["Pixel 7"], phoneUrl);
   await verifyLedgerFileEncodings(browser, devices["Pixel 7"], phoneUrl);
   await verifyLocalExampleFiles(browser, devices["Pixel 7"]);
+  await verifyColumnSettings(browser, devices["Pixel 7"], phoneUrl);
   await verifyPilotMetrics(browser, devices["Pixel 7"], new URL(phoneUrl).origin);
   await verifyMetricsRecovery(browser, devices["Pixel 7"], new URL(phoneUrl).origin);
   console.log("Chromium result links and measured file comparisons passed.");
@@ -421,6 +423,7 @@ try {
       await verifyFileCompletionHook(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyLedgerFileEncodings(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyLocalExampleFiles(webkitBrowser, devices["iPhone 13"]);
+      await verifyColumnSettings(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyPilotMetrics(webkitBrowser, devices["iPhone 13"], new URL(phoneUrl).origin);
       await verifyMetricsRecovery(webkitBrowser, devices["iPhone 13"], new URL(phoneUrl).origin);
       console.log("WebKit sharing and measured file comparisons passed.");

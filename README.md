@@ -70,16 +70,21 @@ To measure a pilot, choose **Share KakaoTalk link…** and select KakaoTalk in t
 
 For example, if your export contains `Ticket`, `Before costs` and `Execution cost`, select them for trade ID, gross P&L and fees respectively. Enter amounts as plain decimals, such as `-12.50`, with up to two places. Each file supports up to 10,000 trades and 1 MB. For manual column selection in an export wider than 500 columns, remove unused columns first.
 
+**Reuse your column selections.** After a successful comparison, replacing a file on the same side with the same headers, order and separator reuses its column choices in that tab. To use them on another day, choose **Save local column settings (.json)** below the results to download `backtest-columns.json`. On a new comparison, choose both ledgers, load the JSON, then compare. The saved file matches columns by their exact names, so you can reorder them or add unrelated columns. If either ledger no longer matches, the page identifies which side needs attention.
+
+The JSON contains the selected header names and separators for each ledger. Trade rows, amounts, filenames and unused columns stay out of this file. Settings are loaded from your device and do not enter the shared result or pilot counter.
+
 [![Example comparison card with four trades in each run and a net P&L change of minus 15.](docs/cards/comparison-example-en.png)](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1)
 
 **Run the same comparison from a terminal.** The Korean practice files use different encodings, separators and column orders. The expected net change is −5.00, from 39.00 to 34.00. Download both files from the comparison page. To compare offline, extract the source ZIP, open `docs/compare.html`, and choose the two included files from `docs/examples/`. [Get the two Korean example files](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en#korean-example-help)
 
-With `--compare`, each file can use recognized English or Korean column names and a comma, tab or semicolon separator. Use `--auto-columns` to apply the browser’s automatic column choices to both inputs. Existing comma-separated files with the exact headers `trade_id`, `gross` and `fees` continue to use only `kept` for inclusion by default. For custom headers that require a manual choice, open the browser’s column selector. A header-only file represents zero trades.
+With `--compare`, each file can use recognized English or Korean column names and a comma, tab or semicolon separator. Use `--auto-columns` to apply the browser’s automatic column choices to both inputs. Existing comma-separated files with the exact headers `trade_id`, `gross` and `fees` continue to use only `kept` for inclusion by default. For manually selected columns, pass the settings JSON you downloaded from the browser with `--column-settings`. This checks the saved names and separators for both inputs. In this mode, line breaks inside quoted cells are read the same way as in the browser. A header-only file represents zero trades.
 
 ```sh
 node scripts/audit-ledger.mjs docs/sample-baseline.csv --compare docs/sample-candidate.csv
 node scripts/audit-ledger.mjs --format json docs/sample-baseline.csv --compare docs/sample-candidate.csv
 node scripts/audit-ledger.mjs --allow-cp949 --auto-columns docs/examples/korean-baseline.csv --compare docs/examples/korean-revision.txt
+node scripts/audit-ledger.mjs --column-settings backtest-columns.json baseline.csv --compare revised.tsv
 ```
 
 ## Reproduce a verdict
@@ -127,6 +132,12 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 
 ```sh
 node scripts/audit-ledger.mjs --lang ko --allow-cp949 --auto-columns docs/examples/korean-baseline.csv --compare docs/examples/korean-revision.txt
+```
+
+거래 ID나 손익 열을 직접 골랐다면, 다음번에 같은 탭에서 열 이름·순서·구분 문자가 같은 파일로 바꿀 때 그 선택을 다시 씁니다. 다음 작업에도 쓰려면 비교 결과 아래의 **로컬 열 설정 저장 (.json)**을 눌러 `backtest-columns.json`을 저장하세요. 새 원장 두 개를 고르고 이 파일을 불러오면 열 순서가 달라져도 이름으로 연결합니다. 설정 파일에는 양쪽에서 선택한 열 이름과 구분 문자만 담깁니다. CLI에서도 다음과 같이 같은 설정으로 비교할 수 있습니다.
+
+```sh
+node scripts/audit-ledger.mjs --lang ko --column-settings backtest-columns.json baseline.csv --compare revised.tsv
 ```
 
 휴대폰에서는 기준 파일과 수정 파일을 고른 뒤 **두 원장 비교 → 이 결과 공유**를 누르세요. 순손익과 거래 건수를 확인하고 결과 링크를 복사해 카카오톡에 붙여넣으세요. 추가·제외·공통 거래의 건수와 손익 변화도 선택해서 담을 수 있습니다. 링크를 전달받은 사람은 누구나 같은 숫자를 볼 수 있습니다. 거래 행과 파일명은 링크에 들어가지 않습니다. 받은 화면에서 자기 파일 두 개를 골라 새 비교를 시작할 수 있습니다. [받는 사람이 보는 예시](https://cynkai.github.io/backtest-review-lab/result.html?lang=ko#v1.-.4.2900.4.1400.end)
