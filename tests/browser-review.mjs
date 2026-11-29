@@ -7,6 +7,7 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyRunComparison } from "./browser-run-diff.mjs";
 import { verifyComparisonSharing } from "./browser-share.mjs";
+import { verifyResultLinkJourney } from "./browser-result-link.mjs";
 import { verifyPhoneFileFlow } from "./browser-mobile.mjs";
 
 const { chromium, devices, webkit } = createRequire(import.meta.url)("playwright");
@@ -399,12 +400,16 @@ try {
   await verifyPhoneFileFlow(androidPage, phoneUrl);
   await androidPage.close();
   console.log("Chromium phone file-chooser and sharing flows passed.");
+  await verifyResultLinkJourney(browser, devices["Pixel 7"], phoneUrl, server);
+  console.log("Chromium sender-to-recipient result links passed.");
   if (process.env.MOBILE_WEBKIT === "1") {
     const webkitBrowser = await webkit.launch();
     try {
       const phonePage = await webkitBrowser.newPage({...devices["iPhone 13"], locale:"ko-KR"});
       await verifyPhoneFileFlow(phonePage, phoneUrl);
-      console.log("WebKit phone file-chooser and sharing flows passed.");
+      await phonePage.close();
+      await verifyResultLinkJourney(webkitBrowser, devices["iPhone 13"], phoneUrl, server);
+      console.log("WebKit phone sharing and sender-to-recipient result links passed.");
     } finally {
       await webkitBrowser.close();
     }
