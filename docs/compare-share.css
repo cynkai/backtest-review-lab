@@ -64,3 +64,4 @@
 .share-other-exports { border-top: 1px solid var(--rule); padding-top: 1rem; margin-top: 1.5rem; }
 #share-link-preview { min-height: 5rem; overflow-wrap: anywhere; margin-top: .65rem; }
 #share-link-status:not(:empty) { margin-top: .4rem; }
+#share-kakao-help { margin-top: 1rem; }

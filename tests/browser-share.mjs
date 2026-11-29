@@ -159,6 +159,12 @@ export async function verifyComparisonSharing(page) {
   assert.equal(await page.locator("#share-link-groups").isChecked(), false);
   assert.equal(await page.locator("#share-link-overview > div").count(), 3);
   assert.equal(await page.evaluate(url => RESULT_LINK.decode(new URL(url).hash).attribution, link), null);
+  const kakaoLink = new URL(link);
+  kakaoLink.searchParams.set("via", "kakao");
+  await page.locator("#share-kakao-copy").click();
+  assert.equal(await page.evaluate(() => document.activeElement.id), "share-link-preview");
+  assert.equal(await page.locator("#share-link-preview").inputValue(), kakaoLink.href);
+  assert.equal(await page.locator("#share-link-preview").evaluate(node => node.selectionEnd - node.selectionStart), kakaoLink.href.length);
   await page.locator("#share-link-copy").click();
   assert.equal(await page.evaluate(() => document.activeElement.id), "share-link-preview");
   assert.equal(await page.locator("#share-link-preview").inputValue(), link);
@@ -184,6 +190,12 @@ export async function verifyComparisonSharing(page) {
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {configurable:true, value:{writeText:async text => {globalThis.copiedShareText = text;}}}));
   await page.locator("#share-link-copy").click();
   assert.equal(await page.evaluate(() => globalThis.copiedShareText), koreanLink);
+  const koreanKakaoLink = new URL(koreanLink);
+  koreanKakaoLink.searchParams.set("via", "kakao");
+  await page.locator("#share-kakao-copy").click();
+  assert.equal(await page.evaluate(() => globalThis.copiedShareText), koreanKakaoLink.href);
+  assert.equal(await page.locator("#share-link-open").getAttribute("href"), koreanLink);
+  assert.doesNotMatch(await page.locator("#share-preview").inputValue(), /via=kakao/);
   assert.equal(page.url(), address);
   await page.evaluate(() => {
     Object.defineProperty(navigator, "share", {configurable:true, value:payload => {

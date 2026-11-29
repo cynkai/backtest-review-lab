@@ -407,6 +407,9 @@
   get("compare-form").addEventListener("submit", event => {
     event.preventDefault();
     compare();
+    if (result && sides.every(side => inputs[side].status === "ready" && inputs[side].file.files.length === 1)) {
+      globalThis.PILOT_METRICS?.completed();
+    }
   });
   get("compare-sample").addEventListener("click", () => {
     setBoth(samples);
@@ -424,7 +427,7 @@
       event.preventDefault();
       const next = link.dataset.language;
       if (language === next) return;
-      history.pushState(null, "", (location.protocol === "file:" ? "#?lang=" : "?lang=") + next);
+      history.pushState(history.state, "", (location.protocol === "file:" ? "#?lang=" : "?lang=") + next);
       setLanguage(next);
     });
   }
