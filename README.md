@@ -36,7 +36,7 @@ Paste a CSV or select a file to compare every closed trade with the trades your 
 | `fees` | Nonnegative total fees for the trade |
 | `kept` | `1` if the filter would keep the trade, `0` if it would skip it |
 
-Use one account currency and order rows by closing time. Header order is flexible. Amounts use a decimal point and up to two decimal places. A win has strictly positive net P&L after fees. Drawdown is the largest drop from a prior peak on cumulative closed-trade net P&L, with the initial peak set to zero. The comparison uses the supplied trades and inclusion flags as recorded. You can enter up to 10,000 trades, select a UTF-8 file up to 1 MB, or paste up to one million characters. An amount can be at most 1,000,000,000 currency units in magnitude.
+Use one account currency and order rows by closing time. Header order is flexible. Amounts use a decimal point and up to two decimal places. A win has strictly positive net P&L after fees. Drawdown is the largest drop from a prior peak on cumulative closed-trade net P&L, with the initial peak set to zero. The comparison uses the supplied trades and inclusion flags as recorded. You can enter up to 10,000 trades, select a CSV file up to 1 MB, or paste up to one million characters. An amount can be at most 1,000,000,000 currency units in magnitude.
 
 To use the audit offline, open `docs/ledger.html` from a local copy of the repository.
 
@@ -52,7 +52,7 @@ node scripts/audit-ledger.mjs --format json docs/sample-ledger.csv
 node scripts/audit-ledger.mjs --lang ko - < docs/sample-ledger.csv
 ```
 
-In JSON, monetary fields are in hundredths of the account currency. Counts and wins are numbers of trades. A file path or `-` for standard input accepts the same UTF-8 CSV and 1 MB limit as file selection.
+In JSON, monetary fields are in hundredths of the account currency. Counts and wins are numbers of trades. Both file paths and standard input (`-`) accept UTF-8 or UTF-16 with a byte order mark (BOM), up to 1 MB per input. For a Korean Windows export, add `--allow-cp949`. The CLI and browser prefer UTF-8 when an unmarked file is valid in both encodings. If an ID looks wrong, re-export the original worksheet as CSV UTF-8.
 
 ## Compare two backtest runs
 
@@ -60,7 +60,7 @@ The sample revision earns 14 after fees. The baseline earns 29. A new trade adds
 
 **Try it with your own exports**
 
-1. Select the baseline and revised files, or paste cells from a spreadsheet, including the header row. Each side accepts comma-, tab- or semicolon-separated UTF-8 text. Keep both runs in the same currency and each run in closing order.
+1. Select the baseline and revised files, or paste cells from a spreadsheet, including the header row. Each side accepts comma-, tab- or semicolon-separated text. UTF-8 and UTF-16 with a BOM open directly. If a Korean Windows export prompts for an encoding, tap **Reopen as CP949** on that file. For an Excel workbook (.xlsx or .xls), export the worksheet as CSV first. Keep both runs in the same currency and each run in closing order.
 2. Check which columns supply the trade ID, profit or loss before fees, and total fees. Each file can have its own column names and order. IDs are case-sensitive and unique within a run. The same trade needs the same ID in both runs. A mapped inclusion column uses `1` for included trades and `0` for excluded trades.
 3. Tap **Compare runs**, then **Share this result** beside the net change. Check the two net totals and trade counts, then copy the result link into a chat. You can add a currency label and optionally include counts and net changes for added, removed and matched trades. The PNG, text summary and Markdown report are also available.
 
@@ -77,6 +77,7 @@ For the CLI, use comma-separated files with the headers `trade_id,gross,fees` an
 ```sh
 node scripts/audit-ledger.mjs docs/sample-baseline.csv --compare docs/sample-candidate.csv
 node scripts/audit-ledger.mjs --format json docs/sample-baseline.csv --compare docs/sample-candidate.csv
+node scripts/audit-ledger.mjs --allow-cp949 baseline.csv --compare revised.csv
 ```
 
 ## Reproduce a verdict
@@ -117,6 +118,8 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 누적 순손익 차트에서 거래 순번을 움직이면 해당 거래까지의 전체 손익과 필터 적용 손익을 확인할 수 있습니다. 화면에서 집계 리포트를 Markdown으로 내려받거나, 로컬 저장소에서 `node scripts/audit-ledger.mjs --lang ko docs/sample-ledger.csv`로 같은 리포트를 만들 수 있습니다.
 
 전략 수정 전후를 비교하려면 두 파일을 선택하거나 엑셀·스프레드시트에서 머리글과 거래 행을 함께 복사해 붙여넣으세요. 원장마다 거래 ID, 수수료 차감 전 손익, 총수수료에 해당하는 열을 고를 수 있습니다. 통화와 공통 거래의 ID는 양쪽에서 같아야 합니다. 비교 후 공유 미리보기에서 금액을 확인하고, 요약을 복사하거나 PNG를 내려받아 전달하세요. 개별 거래와 파일명은 공유물에서 빠집니다. [내 원장으로 비교](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko) · [예제 결과 보기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=1)
+
+한글 엑셀에서 저장한 CSV를 열 때 인코딩 안내가 나오면 해당 파일 아래의 **CP949로 다시 열기**를 누르세요. 파일을 다시 선택할 필요가 없습니다. UTF-8 파일과 BOM이 있는 UTF-16 파일(엑셀의 유니코드 텍스트 등)은 바로 열립니다. 엑셀 통합 문서(.xlsx, .xls)는 워크시트를 CSV로 저장한 뒤 선택하세요. CLI에서도 `--allow-cp949`로 같은 방식으로 읽습니다. 두 인코딩으로 모두 읽히는 파일은 UTF-8이 우선입니다. 거래 ID가 다르게 보이면 원본 시트를 ‘CSV UTF-8’로 다시 저장하세요.
 
 휴대폰에서는 기준 파일과 수정 파일을 고른 뒤 **두 원장 비교 → 이 결과 공유**를 누르세요. 순손익과 거래 건수를 확인하고 결과 링크를 복사해 카카오톡에 붙여넣으세요. 추가·제외·공통 거래의 건수와 손익 변화도 선택해서 담을 수 있습니다. 링크를 전달받은 사람은 누구나 같은 숫자를 볼 수 있습니다. 거래 행과 파일명은 링크에 들어가지 않습니다. 받은 화면에서 자기 파일 두 개를 골라 새 비교를 시작할 수 있습니다. [받는 사람이 보는 예시](https://cynkai.github.io/backtest-review-lab/result.html?lang=ko#v1.-.4.2900.4.1400.end)
 
