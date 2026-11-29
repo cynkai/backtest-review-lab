@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
 async function choose(page, input, name, buffer) {
   const [chooser] = await Promise.all([
@@ -88,6 +89,55 @@ export async function verifyLedgerFileEncodings(browser, device, compareUrl) {
     await ledger.locator("#audit-ledger").tap();
     assert.equal(await ledger.locator("[data-metric=net] [data-column=all]").textContent(), "10.00");
     assert.deepEqual(requests, [], "opening, comparing and preparing the share preview work offline");
+  } finally {
+    await context.close();
+  }
+}
+
+export async function verifyLocalExampleFiles(browser, device) {
+  const context = await browser.newContext({ ...device });
+  const requests = [];
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(10_000);
+    await blockNetwork(page, requests);
+    const compareUrl = new URL("../docs/compare.html?lang=ko", import.meta.url);
+    await page.goto(compareUrl.href);
+    await page.locator("#compare-format-summary").tap();
+    const paths = {
+      "korean-baseline-path": "examples/korean-baseline.csv",
+      "korean-revision-path": "examples/korean-revision.txt",
+      "english-baseline-path": "sample-baseline.csv",
+      "english-revision-path": "sample-candidate.csv"
+    };
+    for (const language of ["ko", "en", "ko"]) {
+      await page.locator("#compare-" + language).tap();
+      assert.equal(await page.locator("html").getAttribute("lang"), language);
+      assert.equal(await page.locator("#offline-example-paths").isVisible(), true);
+      assert.equal(await page.locator("[data-example-downloads] a:visible").count(), 0,
+        "local example guidance must not expose unsupported download controls");
+      for (const [id, path] of Object.entries(paths)) {
+        assert.equal(await page.locator("#" + id).isVisible(), true);
+        assert.equal(await page.locator("#" + id).textContent(), path);
+      }
+      assert.match(await page.locator("#korean-example-help").textContent(), /CP949/);
+    }
+    for (const [side, id] of [["baseline", "korean-baseline-path"], ["candidate", "korean-revision-path"]]) {
+      const relativePath = await page.locator("#" + id).textContent();
+      const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"), page.locator("#" + side + "-file").tap()
+      ]);
+      await chooser.setFiles(fileURLToPath(new URL(relativePath, compareUrl)));
+    }
+    await page.locator("#candidate-status").getByText(/UTF-16LE/).waitFor();
+    await page.locator("#baseline-retry-cp949").tap();
+    await page.locator("#baseline-status").getByText(/korean-baseline\.csv.*CP949/).waitFor();
+    await page.locator("#compare-submit").tap();
+    await page.locator("#compare-results").waitFor();
+    assert.deepEqual(await page.locator("#totals-rows [data-metric=net] td").allTextContents(), ["39.00", "34.00"]);
+    assert.equal(await page.locator("[data-net-delta]").textContent(), "-5.00");
+    assert.deepEqual(requests, [], "local file guidance and actual example selection require no network");
+    console.log("Local example paths, language toggles, file chooser and CP949 comparison passed.");
   } finally {
     await context.close();
   }
