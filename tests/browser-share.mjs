@@ -50,6 +50,7 @@ export async function verifyComparisonSharing(page) {
   assert.equal(await page.evaluate(() => document.activeElement.id), "share-currency");
   assert.ok((await page.locator("#share-preview").inputValue()).includes("Amounts in USD, after fees."));
   assert.ok((await page.locator("#share-preview").inputValue()).includes("+10.00"));
+  assert.deepEqual(await page.locator(".share-overview dd").allTextContents(), ["10.00 USD", "20.00 USD", "+10.00 USD"]);
   await page.evaluate(() => Object.defineProperty(navigator, "share", {configurable:true, value:async ({files}) => {
     globalThis.sharedImageBytes = [...new Uint8Array(await files[0].arrayBuffer())];
   }}));
@@ -72,6 +73,7 @@ export async function verifyComparisonSharing(page) {
   assert.equal(await page.locator("#share-preview").count(), 0);
   await page.evaluate(() => {
     const original = HTMLCanvasElement.prototype.toBlob;
+    Object.defineProperty(navigator, "canShare", {configurable:true, value:() => true});
     globalThis.shareBlobs = [];
     HTMLCanvasElement.prototype.toBlob = function (callback) { original.call(this, blob => globalThis.shareBlobs.push(() => callback(blob))); };
     const csv = "trade_id,gross,fees\nA,0,0\n";
@@ -81,10 +83,69 @@ export async function verifyComparisonSharing(page) {
     HTMLCanvasElement.prototype.toBlob = original;
   });
   await page.waitForFunction(() => globalThis.shareBlobs.length === 2);
+  assert.equal(await page.locator("#share-native").evaluate(button => button.hidden), true);
   await page.evaluate(() => { globalThis.shareBlobs[1](); globalThis.shareBlobs[0](); });
   assert.equal(await page.locator("#share-currency").inputValue(), "");
   assert.equal(await page.locator("#share-image").getAttribute("download"), "backtest-comparison-ko.png");
   assert.ok((await page.locator("#share-preview").inputValue()).includes("순손익 변화 · 0.00"));
+  await page.evaluate(() => {
+    globalThis.textShareCalls = [];
+    Object.defineProperty(navigator, "canShare", {configurable:true, value:payload => typeof payload.text === "string" && !payload.files});
+    Object.defineProperty(navigator, "share", {configurable:true, value:async payload => {globalThis.textShareCalls.push(payload);}});
+    const csv = "trade_id,gross,fees\nprivate-id-must-stay-local,11,1\n";
+    globalThis.COMPARE_SHARE.render(globalThis.LEDGER_AUDIT.compareRuns(csv,csv), "ko");
+    globalThis.COMPARE_SHARE.open();
+  });
+  assert.equal(await page.locator("#compare-share > details").evaluate(node => node.open), true);
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "비교 결과 공유");
+  assert.equal(await page.locator("#share-native").innerText(), "요약 공유…");
+  await page.locator("#share-image").waitFor({state:"visible"});
+  await page.locator("#share-native").click();
+  const sharedText = await page.locator("#share-preview").inputValue();
+  assert.deepEqual(await page.evaluate(() => globalThis.textShareCalls), [{text:sharedText}]);
+  assert.ok(!sharedText.includes("private-id-must-stay-local"));
+  assert.ok((await page.locator("#share-help").innerText()).includes("카카오톡"));
+  assert.equal(await page.locator("#share-full-size").getAttribute("href"), await page.locator("#share-image").getAttribute("href"));
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", {configurable:true, value:undefined});
+    Object.defineProperty(navigator, "share", {configurable:true, value:payload => {
+      globalThis.pendingSharePayload = payload;
+      return new Promise(resolve => {globalThis.finishShare = resolve;});
+    }});
+    const csv = "trade_id,gross,fees\nA,0,0\n";
+    globalThis.shareTestResult = globalThis.LEDGER_AUDIT.compareRuns(csv,csv);
+    globalThis.COMPARE_SHARE.render(globalThis.shareTestResult,"en");
+  });
+  await page.locator("#share-native").click();
+  await page.evaluate(() => globalThis.COMPARE_SHARE.render(globalThis.shareTestResult,"ko"));
+  assert.equal(await page.locator("#share-native").isDisabled(), true);
+  await page.evaluate(() => globalThis.finishShare());
+  await page.waitForFunction(() => !document.getElementById("share-native").disabled);
+  assert.equal(await page.locator("#share-status").innerText(), "");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator,"share",{configurable:true,value:undefined});
+    globalThis.COMPARE_SHARE.render(globalThis.shareTestResult,"ko");
+  });
+  assert.equal(await page.locator("#share-native").isHidden(), true);
+  assert.equal(await page.locator("#share-copy").isVisible(), true);
+  await page.locator("#share-image").waitFor({state:"visible"});
+  assert.ok((await page.locator("#share-help").innerText()).includes("해당 파일을 첨부"));
+  await page.evaluate(() => {
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = callback => callback(null);
+    Object.defineProperty(navigator, "share", {configurable:true, value:async payload => {globalThis.fallbackPayload = payload;}});
+    globalThis.COMPARE_SHARE.render(globalThis.shareTestResult, "en");
+    HTMLCanvasElement.prototype.toBlob = toBlob;
+  });
+  assert.equal(await page.locator("#share-image").isHidden(), true);
+  await page.locator("#share-native").click();
+  assert.deepEqual(await page.evaluate(() => globalThis.fallbackPayload), {text:await page.locator("#share-preview").inputValue()});
+  await page.evaluate(() => {
+    Object.defineProperty(navigator,"share",{configurable:true,value:async () => {throw new Error("must not be called");}});
+    Object.defineProperty(navigator,"canShare",{configurable:true,value:() => false});
+    globalThis.COMPARE_SHARE.render(globalThis.shareTestResult,"en");
+  });
+  assert.equal(await page.locator("#share-native").isHidden(), true);
   await page.evaluate(() => {
     globalThis.COMPARE_SHARE.render(null,"ko");
     for (const [key, descriptor] of Object.entries(globalThis.shareNavigatorDescriptors)) {
