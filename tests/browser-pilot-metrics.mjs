@@ -50,15 +50,32 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     const sending = await client();
     await sending.addInitScript(() => {
       Object.defineProperty(navigator, "clipboard", {value:{writeText: async value => { window.clip = value; }}});
+      Object.defineProperty(navigator, "canShare", {value: payload => typeof payload.url === "string"});
+      Object.defineProperty(navigator, "share", {value: async payload => {
+        if (window.cancelSheet) throw new DOMException("User cancelled", "AbortError");
+        window.sharedPayload = payload;
+      }});
     });
     const sender = await sending.newPage();
     const compare = site + "compare.html?lang=ko";
     await sender.goto(compare);
     await selectFiles(sender);
     await sender.locator("#compare-share-jump").click();
+    await sender.evaluate(() => { window.cancelSheet = true; });
+    await sender.locator("#share-kakao-native").click();
+    await sender.waitForLoadState("networkidle");
+    assert.deepEqual(await sender.evaluate(() => [window.clip, window.sharedPayload]), [undefined, undefined]);
+    assert.deepEqual(events, [], "dismissing the sender's share sheet is not an open");
+    await sender.evaluate(() => { window.cancelSheet = false; });
     await sender.locator("#share-kakao-copy").click();
-    const link = await sender.evaluate(() => window.clip);
+    const copied = await sender.evaluate(() => window.clip);
+    await sender.locator("#share-kakao-native").click();
+    const shared = await sender.evaluate(() => window.sharedPayload);
+    assert.deepEqual(shared, {url:copied});
+    const link = shared.url;
     const preview = await sender.locator("#share-link-open").getAttribute("href");
+    await sender.locator("#share-link-native").click();
+    assert.deepEqual(await sender.evaluate(() => window.sharedPayload), {url:preview});
     assert.equal(new URL(link).searchParams.get("via"), "kakao");
     assert.equal(new URL(preview).searchParams.has("via"), false);
     assert.equal(new URL(link).hash, new URL(preview).hash);
@@ -99,7 +116,7 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     await selectFiles(page);
     await waitForAck(2);
     await page.locator("#compare-submit").click();
-    await page.goto(link);
+    await page.goto(copied);
     await page.locator("#result-summary").waitFor();
     await page.waitForLoadState("networkidle");
     assert.deepEqual(events.map(event => event.body), ["open." + month + "." + receipt, "complete." + month + "." + receipt]);
