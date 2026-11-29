@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,6 +48,24 @@ function rejects(args, input, pattern, status = 1) {
 }
 
 try {
+  // Given the exact downloadable CP949 and UTF-16 examples, without conversion.
+  const downloadBase = fileURLToPath(new URL("../docs/examples/korean-baseline.csv", import.meta.url));
+  const downloadCandidate = fileURLToPath(new URL("../docs/examples/korean-revision.txt", import.meta.url));
+  const publishedDiff = {
+    baseline: { count: 2, wins: 2, gross: 4200, fees: 300, net: 3900, drawdown: 0 },
+    candidate: { count: 2, wins: 1, gross: 3800, fees: 400, net: 3400, drawdown: 500 },
+    netDelta: -500,
+    attribution: { added: { count: 1, impact: -500 }, removed: { count: 1, impact: -1100 }, matched: { count: 1, impact: 1100 } }
+  };
+  // When using paths, renamed copies, or either stdin side, then totals agree.
+  assert.deepEqual(report([optIn, downloadBase, "--compare", downloadCandidate]), publishedDiff);
+  writeFileSync(baseline, readFileSync(downloadBase));
+  writeFileSync(candidate, readFileSync(downloadCandidate));
+  assert.deepEqual(report([optIn, baseline, "--compare", candidate]), publishedDiff);
+  assert.deepEqual(report([optIn, "-", "--compare", candidate], readFileSync(downloadBase)), publishedDiff);
+  assert.deepEqual(report([optIn, baseline, "--compare", "-"], readFileSync(downloadCandidate)), publishedDiff);
+  rejects([baseline, "--compare", candidate], undefined, /Baseline.*--allow-cp949/);
+
   const baseTotals = { count: 1, wins: 1, gross: 350, fees: 25, net: 325, drawdown: 0 };
   const expectedAudit = { trades: 1, all: baseTotals, kept: baseTotals, missedGains: 0, avoidedLosses: 0 };
   const expectedDiff = {
@@ -93,6 +111,7 @@ try {
     const run = invoke(["--help", "--lang", lang]);
     assert.equal(run.status, 0);
     assert.match(run.stdout, /--allow-cp949/);
+    assert.match(run.stdout, /--auto-columns/);
     assert.match(run.stdout, lang === "ko" ? /표준 입력/ : /standard input/);
   }
 } finally {
