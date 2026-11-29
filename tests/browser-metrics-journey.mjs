@@ -50,6 +50,28 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     await page.locator("#compare-clear").click();
     await submit();
     assert.deepEqual(await calls(), [[]], "clear removes both file selections");
+
+    // File inputs work as soon as the HTML is parsed, even while deferred scripts are loading.
+    let releaseScript;
+    const paused = new Promise(resolve => { releaseScript = resolve; });
+    await page.route("**/compare-app.js*", async route => {
+      await paused;
+      await route.continue();
+    });
+    await page.goto(compareUrl + "&example=1", {waitUntil: "commit"});
+    try {
+      await page.locator("#baseline-file").setInputFiles({
+        name: "early.csv", mimeType: "text/csv", buffer: Buffer.from(csv)
+      });
+    } finally { releaseScript(); }
+    await page.waitForLoadState("load");
+    assert.equal(await page.locator("#baseline-file").evaluate(node => node.files[0]?.name), "early.csv",
+      "startup preserves a file selected before the deferred script ran");
+    await page.locator("#baseline-status").getByText("early.csv", {exact: false}).waitFor({timeout: 5000});
+    assert.equal(await page.locator("#candidate-text").inputValue(), "", "samples cannot mix with the early file");
+    await load("candidate", csv);
+    await submit();
+    assert.deepEqual(await calls(), [[]], "the early file qualifies for the own-file completion");
   } finally {
     await context.close();
   }
