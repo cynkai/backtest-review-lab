@@ -46,6 +46,9 @@ export async function verifyContributors(page, url) {
     await chooseLedger(page, "candidate", candidate, "PRIVATE_candidate.csv");
     await page.locator("#compare-submit").click();
     await inspect.click();
+    for (const control of [search, kind]) {
+      assert.ok((await control.boundingBox()).height >= 44, "Trade lookup controls need a full-size touch target");
+    }
     const largestFirst = [...numbered].reverse();
     assert.deepEqual(await ids(), largestFirst.slice(0, 10));
     assert.match(await count.innerText(), /25/);
