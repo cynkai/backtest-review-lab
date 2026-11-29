@@ -1,0 +1,118 @@
+const pagesOrigin = "https://cynkai.github.io";
+const noStore = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+const eventHeaders = { ...noStore, "Access-Control-Allow-Origin": pagesOrigin, "Vary": "Origin" };
+const maxBodyBytes = 49; // complete.YYYY-MM.<32 lowercase hex digits>
+
+async function readEvent(request) {
+  if (!/^text\/plain(?:\s*;\s*charset\s*=\s*"?utf-8"?)?$/i.test(request.headers.get("Content-Type") ?? "")
+      || request.headers.has("Content-Encoding")) return { error: 415 };
+  if (Number(request.headers.get("Content-Length")) > maxBodyBytes) return { error: 413 };
+  if (!request.body) return { error: 400 };
+
+  const reader = request.body.getReader();
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.byteLength > maxBodyBytes - text.length) {
+        void reader.cancel().catch(() => {});
+        return { error: 413 };
+      }
+      text += String.fromCharCode(...value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const match = /^(open|complete)\.(\d{4}-\d{2})\.([a-f0-9]{32})$/.exec(text);
+  if (!match || match[0] !== text || match[2] !== new Date().toISOString().slice(0, 7)) return { error: 400 };
+  return { month: match[2], receipt: match[3], completed: Number(match[1] === "complete") };
+}
+
+const prune = "DELETE FROM monthly_receipts WHERE month < strftime('%Y-%m', 'now')";
+async function record(db, { month, receipt, completed }) {
+  // D1 runs the batch sequentially in one transaction. Read the previous stage
+  // before updating its receipt so a retry cannot advance either total twice.
+  await db.batch([
+    db.prepare(prune),
+    db.prepare(`INSERT INTO monthly_totals (month, opened, completed)
+                SELECT ?1, 0, 0 WHERE ?1 = strftime('%Y-%m', 'now')
+                ON CONFLICT (month) DO NOTHING`).bind(month),
+    db.prepare(`UPDATE monthly_totals
+                SET opened = opened + NOT EXISTS (
+                      SELECT 1 FROM monthly_receipts WHERE month = ?1 AND receipt = ?2
+                    ),
+                    completed = completed + (?3 AND NOT EXISTS (
+                      SELECT 1 FROM monthly_receipts WHERE month = ?1 AND receipt = ?2 AND completed = 1
+                    ))
+                WHERE month = ?1 AND month = strftime('%Y-%m', 'now')`).bind(month, receipt, completed),
+    db.prepare(`INSERT INTO monthly_receipts (month, receipt, completed)
+                SELECT ?1, ?2, ?3 WHERE ?1 = strftime('%Y-%m', 'now')
+                ON CONFLICT (month, receipt) DO UPDATE SET completed = 1
+                WHERE excluded.completed = 1 AND monthly_receipts.completed = 0`).bind(month, receipt, completed)
+  ]);
+}
+
+async function eventResponse(request, env) {
+  if (request.headers.get("Origin") !== pagesOrigin || request.headers.has("Referer")) {
+    return new Response(null, { status: 403, headers: noStore });
+  }
+  if (request.method === "OPTIONS") {
+    const allowedMethod = request.headers.get("Access-Control-Request-Method") === "POST";
+    const requestedHeaders = request.headers.get("Access-Control-Request-Headers") ?? "";
+    if (!allowedMethod || (requestedHeaders && requestedHeaders.toLowerCase().trim() !== "content-type")) {
+      return new Response(null, { status: 403, headers: noStore });
+    }
+    return new Response(null, { status: 204, headers: {
+      ...eventHeaders, "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type"
+    } });
+  }
+  if (request.method !== "POST") return new Response(null, { status: 405, headers: eventHeaders });
+  let event;
+  try {
+    event = await readEvent(request);
+  } catch {
+    return new Response(null, { status: 400, headers: eventHeaders });
+  }
+  if (event.error) return new Response(null, { status: event.error, headers: eventHeaders });
+  try {
+    await record(env.DB, event);
+    return new Response(null, { status: 204, headers: eventHeaders });
+  } catch {
+    return new Response(null, { status: 503, headers: eventHeaders });
+  }
+}
+
+function authorized(header, key) {
+  if (typeof key !== "string" || !key || !header?.startsWith("Bearer ") || header.length !== key.length + 7) return false;
+  let mismatch = 0;
+  for (let i = 0; i < key.length; i++) mismatch |= key.charCodeAt(i) ^ header.charCodeAt(i + 7);
+  return mismatch === 0;
+}
+
+async function reportResponse(request, env) {
+  if (request.method !== "GET") return new Response(null, { status: 405, headers: noStore });
+  if (!authorized(request.headers.get("Authorization"), env.REPORT_KEY)) {
+    return new Response(null, { status: 401, headers: noStore });
+  }
+  try {
+    const [, totals] = await env.DB.batch([
+      env.DB.prepare(prune),
+      env.DB.prepare("SELECT month, opened, completed FROM monthly_totals ORDER BY month DESC")
+    ]);
+    return Response.json({ months: totals.results }, { headers: noStore });
+  } catch {
+    return new Response(null, { status: 503, headers: noStore });
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.search || url.hash) return new Response(null, { status: 400, headers: noStore });
+    if (url.pathname === "/v1/event") return eventResponse(request, env);
+    if (url.pathname === "/v1/report") return reportResponse(request, env);
+    return new Response(null, { status: 404, headers: noStore });
+  }
+};

@@ -7,6 +7,8 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyRunComparison } from "./browser-run-diff.mjs";
 import { verifyComparisonSharing } from "./browser-share.mjs";
+import { verifyPilotMetrics } from "./browser-pilot-metrics.mjs";
+import { verifyFileCompletionHook } from "./browser-metrics-journey.mjs";
 import { verifyResultLinkJourney } from "./browser-result-link.mjs";
 import { verifyPhoneFileFlow } from "./browser-mobile.mjs";
 
@@ -401,7 +403,9 @@ try {
   await androidPage.close();
   console.log("Chromium phone file-chooser and sharing flows passed.");
   await verifyResultLinkJourney(browser, devices["Pixel 7"], phoneUrl, server);
-  console.log("Chromium sender-to-recipient result links passed.");
+  await verifyFileCompletionHook(browser, devices["Pixel 7"], phoneUrl);
+  await verifyPilotMetrics(browser, devices["Pixel 7"], new URL(phoneUrl).origin);
+  console.log("Chromium result links and measured file comparisons passed.");
   if (process.env.MOBILE_WEBKIT === "1") {
     const webkitBrowser = await webkit.launch();
     try {
@@ -409,7 +413,9 @@ try {
       await verifyPhoneFileFlow(phonePage, phoneUrl);
       await phonePage.close();
       await verifyResultLinkJourney(webkitBrowser, devices["iPhone 13"], phoneUrl, server);
-      console.log("WebKit phone sharing and sender-to-recipient result links passed.");
+      await verifyFileCompletionHook(webkitBrowser, devices["iPhone 13"], phoneUrl);
+      await verifyPilotMetrics(webkitBrowser, devices["iPhone 13"], new URL(phoneUrl).origin);
+      console.log("WebKit sharing and measured file comparisons passed.");
     } finally {
       await webkitBrowser.close();
     }
