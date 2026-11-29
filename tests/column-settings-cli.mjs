@@ -85,11 +85,43 @@ try {
   writeFileSync(candidate, revisedText);
   writeFileSync(baseline, groupedBase.replace("1,002", "10,02"));
   rejects(compareArgs, /Baseline\. Line 2\./);
-  // An explicit v2 settings file is the only CLI path that opts into grouped amounts.
+  // Only an explicit saved setting opts into grouped amounts.
   writeFileSync(baseline, 'trade_id,gross,fees\nprivate-A,"1,030",2');
   for (const flags of [[], ["--auto-columns"]]) {
     rejects([...flags, baseline, "--compare", candidate], /Baseline\. Line 2\./);
   }
+
+  // Physical line numbers include blank lines and apply separately to each file.
+  const prefixedBase = 'private-title with "unclosed metadata\r\nsep=,\r\n\r\n' + baseText.replaceAll("\n", "\r\n");
+  const prefixedRevision = "private-account\rsep=;\r" + revisedText.replaceAll("\n", "\r");
+  const headerConfig = {
+    version: 3, baseline: { ...groupedConfig.baseline, headerLine: 4 },
+    candidate: { ...groupedConfig.candidate, headerLine: 3 }
+  };
+  writeFileSync(baseline, prefixedBase);
+  writeFileSync(candidate, prefixedRevision);
+  for (const args of [[], ["--auto-columns"]]) rejects([...args, baseline, "--compare", candidate], /Baseline\./);
+  save(headerConfig);
+  report();
+  report(["-", "--compare", candidate], prefixedBase);
+  report([baseline, "--compare", "-"], prefixedRevision);
+  writeFileSync(candidate, prefixedRevision.replace("private-C\t-4", "private-C\tprivate-bad"));
+  rejects(compareArgs, /Candidate\. Line 5\./);
+  writeFileSync(candidate, prefixedRevision);
+  writeFileSync(baseline, "\r\n" + prefixedBase);
+  rejects(compareArgs, /Baseline\..*settings do not match/i);
+  save({ ...headerConfig, baseline: { ...headerConfig.baseline, headerLine: 5 } });
+  report();
+  for (const headerLine of [null, true, "4", -1, 1.5, 51]) {
+    save({ ...headerConfig, baseline: { ...headerConfig.baseline, headerLine } });
+    rejects(compareArgs, /Invalid or unsupported column settings/);
+  }
+  writeFileSync(baseline, "private-preamble\n".repeat(49) + baseText);
+  writeFileSync(candidate, "\r\n" + revisedText);
+  save({ version: 3, baseline: { ...headerConfig.baseline, headerLine: 50 },
+    candidate: { ...headerConfig.candidate, headerLine: 0 } });
+  report();
+  writeFileSync(candidate, revisedText);
 
   // Explicit custom selections override otherwise valid canonical columns.
   writeFileSync(baseline, "trade_id,gross,fees,kept,private-id,private-profit,private-cost,private-use\nprivate-wrong,999,0,0,private-A,30,2,1\nprivate-wrong2,999,0,0,private-B,12,1,1\n");
@@ -164,7 +196,7 @@ try {
     JSON.stringify({ ...config, candidate: undefined })
   ]) {
     writeFileSync(settings, invalid);
-    rejects(compareArgs, /Invalid or unsupported.*version 1/);
+    rejects(compareArgs, /Invalid or unsupported.*version(?:s)? 1.*2.*3/i);
   }
   writeFileSync(settings, Buffer.from([0xc3, 0x28]));
   rejects(compareArgs, /settings must be valid UTF-8 JSON/);
@@ -197,9 +229,10 @@ try {
     assert.match(help.stdout, /--column-settings FILE/);
     assert.match(help.stdout, lang === "ko" ? /열 이름.*구분 문자.*금액 형식/ : /column names.*separator.*amount format/);
     assert.match(help.stdout, /1,234\.50/);
+    assert.match(help.stdout, lang === "ko" ? /(?:머리글|헤더|열 이름).*(?:행|줄)/ : /header (?:line|row)/i);
   }
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }
 
-console.log("Column settings CLI passed: explicit mappings, per-side grouped amounts, reordered columns, both stdin sides, BOM, native downloaded encodings, multiline CRLF/CR header and ID normalization with exact matched attribution, unchanged legacy/auto/single modes, byte limits, side diagnostics, no fallback, and private output.");
+console.log("Column settings CLI passed: explicit header lines and mappings, per-side grouped amounts, shifted headers, reordered columns, both stdin sides, BOM, native encodings, multiline headers and IDs, legacy/auto/single modes, byte limits, physical line diagnostics and private output.");

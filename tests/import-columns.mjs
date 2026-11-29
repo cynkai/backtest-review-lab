@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import "../docs/ledger-core.js";
 
-const { inspectColumns, compareRuns, review } = globalThis.LEDGER_AUDIT;
+const { inspectColumns, compareRuns, review, headerLineOptions, headerOffset } = globalThis.LEDGER_AUDIT;
 const canonical = "trade_id,gross,fees\n001,10,1\n1,-2,0.25\n";
 const custom = "\uFEFF\r\n거래 번호\t수수료 차감 전 손익\t수수료\t포함 여부\t메모\r\n001\t10\t1\t1\t\"a,b;c\"\r\n1\t-2\t0.25\t1\t\"two\r\nlines\"\r\nX\t15\t1\t0\tignored\r\n";
 const columns = inspectColumns(custom);
@@ -40,6 +40,60 @@ assert.equal(inspectColumns("\n\r\ntrade_id;gross;fees\n").delimiter, ";");
 function rejects(fn, code, line, side) {
   assert.throws(fn, error => error instanceof Error && error.code === code && error.line === line && error.side === side);
 }
+
+const oneLine = "\uFEFFtrade_id,gross,fees";
+assert.deepEqual(inspectColumns(oneLine, { headerLine: 0 }), inspectColumns(oneLine));
+assert.deepEqual(inspectColumns(oneLine, { headerLine: 1 }), { ...inspectColumns(oneLine), headerLine: 1 });
+assert.equal(headerOffset(oneLine, 1), 0);
+assert.deepEqual(headerLineOptions(oneLine), [{ line: 1, preview: "trade_id,gross,fees" }]);
+assert.deepEqual(headerLineOptions("\uFEFF\r\n    \r\t\n"), []);
+const boundaryText = "\n".repeat(48) + "x".repeat(78) + "📈item\r\n" + oneLine.slice(1) + "\rsecret";
+assert.deepEqual(headerLineOptions(boundaryText), [
+  { line: 49, preview: "x".repeat(78) + "…" }, { line: 50, preview: "trade_id,gross,fees" }
+]);
+assert.equal(headerOffset(boundaryText), 0);
+assert.equal(headerOffset(boundaryText, 50), boundaryText.indexOf("trade_id"));
+assert.deepEqual(inspectColumns(boundaryText, { headerLine: 50 }).headers, ["trade_id", "gross", "fees"]);
+for (const invalid of [-1, 51, 1.5, NaN, Infinity, "", "2", null, false]) {
+  rejects(() => inspectColumns(canonical, { headerLine: invalid }), "headerLine");
+}
+for (const [input, line] of [["", 1], ["\uFEFF\rgross", 1], ["abc\n", 2], ["abc", 2], ["a\r\n   \rheader", 2]]) {
+  rejects(() => inspectColumns(input, { headerLine: line }), "headerLine", line);
+  rejects(() => compareRuns(canonical, input, { columns: { candidate: { headerLine: line } } }), "headerLine", line, "candidate");
+}
+rejects(() => headerLineOptions("x".repeat(1_000_001)), "tooLarge");
+rejects(() => headerOffset("x".repeat(1_000_001), 1), "tooLarge");
+
+const titled = "Private report\nsep=;\ntrade_id,gross,fees\n001,10,1";
+assert.deepEqual(inspectColumns(titled).headers, ["Private report"]);
+rejects(() => compareRuns(titled, canonical), "header", 1, "baseline");
+rejects(() => review("Private report\ngross,fees,kept\n1,0,1", { headerLine: 2 }), "header", 1);
+const titleColumns = inspectColumns(titled, { headerLine: 3 });
+assert.equal(titleColumns.delimiter, ",");
+assert.equal(compareRuns(canonical, titled, { columns: { candidate: titleColumns } }).candidate.net, 900);
+rejects(() => inspectColumns("sep=;\ntrade_id;gross;fees"), "header", 1);
+const ambiguousTitle = "Private report\r\ntrade_id,gross,fees;memo";
+rejects(() => inspectColumns(ambiguousTitle, { headerLine: 2 }), "delimiter", 2);
+assert.deepEqual(inspectColumns(ambiguousTitle, { headerLine: 2, delimiter: "," }).headers, ["trade_id", "gross", "fees;memo"]);
+
+for (const eol of ["\n", "\r\n", "\r"]) {
+  const prefixed = ['\uFEFFprivate;"', "", "sep=,", 'trade_id;"gross";fees;"extra', 'header"', '"001',
+    'part""two";12;1;ignored', "plain;1;0;ignored"].join(eol);
+  const selected = inspectColumns(prefixed, { headerLine: 4 });
+  assert.deepEqual(selected.headers, ["trade_id", "gross", "fees", "extra" + eol + "header"]);
+  assert.equal(selected.delimiter, ";");
+  const result = compareRuns(canonical, prefixed, { columns: { candidate: selected }, includeTrades: true });
+  assert.equal(result.candidate.net, 1200);
+  assert.ok(result.trades.some(trade => trade.id === "001" + eol + 'part"two' && trade.kind === "added"));
+  const failed = prefixed + eol + "invalid;bad;0;ignored";
+  rejects(() => compareRuns(failed, canonical, { columns: { baseline: selected } }), "gross", 9, "baseline");
+  rejects(() => compareRuns(canonical, prefixed + eol + "plain;2;0;ignored", { columns: { candidate: selected } }),
+    "duplicateId", 9, "candidate");
+}
+rejects(() => compareRuns(canonical, 'trade_id,gross,fees\n"one\rtwo",1,0\nnext,bad,0'), "gross", 4, "candidate");
+assert.equal(compareRuns(canonical, "Report\rtrade_id;gross;fees", {
+  columns: { candidate: inspectColumns("Report\rtrade_id;gross;fees", { headerLine: 2 }) }
+}).candidate.count, 0);
 rejects(() => inspectColumns("trade_id,gross,fees;note\n"), "delimiter");
 const ambiguous = "trade_id,gross,fees,note;unit\nA,2,1,usd\n";
 const resolved = inspectColumns(ambiguous, { delimiter: "," });
@@ -135,4 +189,4 @@ rejects(() => review('gross,fees,kept\n0,"1,234",1'), "fees", 2);
 
 rejects(() => compareRuns(canonical, explicit), "header", 1, "candidate");
 assert.equal(review("gross,fees,kept\n1,0,1").kept.net, 100);
-console.log("Column import passed for bilingual mapping, independent delimiters, exact IDs, exclusions, strict amounts, line diagnostics and limits.");
+console.log("Column import passed for explicit header lines, bilingual mapping, independent delimiters, exact IDs, strict amounts, line diagnostics and limits.");
