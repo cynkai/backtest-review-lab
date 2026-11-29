@@ -38,6 +38,11 @@
   cursor: pointer;
 }
 #compare-form [role=status] { margin-bottom: .75rem; }
+.compare-paste > summary { min-height: 2.75rem; padding-block: .6rem; font-size: .9rem; font-weight: 600; }
+.compare-paste > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#compare-next-file:empty { display: none; }
+#compare-next-file { margin-top: .75rem; }
+#compare-share-jump { font-size: .92rem; }
 #compare-form textarea {
   display: block;
   padding: .6rem .75rem;
@@ -105,7 +110,9 @@
 .compare-report-line { margin-top: .65rem; }
 .compare-report-line a { font-size: .92rem; }
 @media (max-width: 43rem) {
+  .ledger-page .case-head { padding-top: .75rem; padding-bottom: 1rem; }
   .compare-columns { grid-template-columns: minmax(0, 1fr); }
+  #compare-form textarea, .column-options select { font-size: 1rem; }
   #compare-form fieldset + fieldset { border-top: 1px solid var(--rule); }
   #contributor-table th:first-child { width: 40%; }
 }

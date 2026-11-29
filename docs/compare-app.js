@@ -21,6 +21,7 @@
       feesField: "Total fees for the trade, zero or more.",
       keptField: "Optional. Enter 1 to include a trade or 0 to exclude it. Without this column, all trades are included.",
       baseDownload: "Baseline CSV", candDownload: "Candidate CSV", baseline: "Baseline", candidate: "Candidate",
+      shareResult: "Share this result", nextFile: side => "Choose the " + side.toLowerCase() + " file, or paste its table.",
       file: "Choose a CSV or TSV file", paste: "Or paste a table with column names", compare: "Compare runs", sample: "Try the example", clear: "Clear",
       netChange: "Change in net P&L", direction: "Candidate minus baseline, after fees.",
       attribution: "Where the change came from", measure: "Measure", group: "Group", count: "Trades", impact: "Impact",
@@ -40,7 +41,9 @@
       grossError: "Gross must be between −1,000,000,000 and 1,000,000,000 with up to two decimal places.",
       feesError: "Fees must be between 0 and 1,000,000,000 with up to two decimal places.",
       kept: "Use 1 or 0 for kept.", tradeId: "Enter a trade ID without leading or trailing whitespace.",
-      duplicateId: "The trade ID appears more than once in this file.", fileRead: "Read failed. Select a UTF-8 CSV.",
+      duplicateId: "The trade ID appears more than once in this file.",
+      fileRead: "The file could not be opened. Download it to this device and select it again, or paste its table.",
+      fileEncoding: "The file is not valid UTF-8. Save it as a UTF-8 CSV and select it again.",
       unknown: "The comparison could not run. Reload the page and try again."
     },
     ko: {
@@ -62,6 +65,7 @@
       feesField: "거래에 든 총수수료. 0 이상입니다.",
       keptField: "선택 열입니다. 1이면 거래를 포함하고 0이면 제외합니다. 열을 생략하면 모든 거래를 포함합니다.",
       baseDownload: "기준 CSV", candDownload: "수정 CSV", baseline: "기준 원장", candidate: "수정 원장",
+      shareResult: "이 결과 공유", nextFile: side => side + " 파일을 선택하거나 표를 붙여넣으세요.",
       file: "CSV 또는 TSV 파일 선택", paste: "또는 열 이름을 포함한 표 붙여넣기", compare: "두 원장 비교", sample: "예제로 비교", clear: "지우기",
       netChange: "순손익 변화", direction: "수정 원장의 순손익에서 기준 원장의 순손익을 뺀 값입니다.",
       attribution: "차이가 생긴 거래", measure: "항목", group: "구분", count: "거래 수", impact: "손익 기여",
@@ -81,7 +85,9 @@
       grossError: "수수료 차감 전 손익은 −10억부터 10억까지 소수점 아래 두 자리 이내로 입력하세요.",
       feesError: "수수료는 0부터 10억까지 소수점 아래 두 자리 이내로 입력하세요.",
       kept: "kept에는 1 또는 0을 입력하세요.", tradeId: "앞뒤 공백 없이 거래 ID를 입력하세요.",
-      duplicateId: "같은 원장에서 거래 ID가 중복됩니다.", fileRead: "파일을 읽지 못했습니다. UTF-8 CSV를 선택하세요.",
+      duplicateId: "같은 원장에서 거래 ID가 중복됩니다.",
+      fileRead: "파일을 열지 못했습니다. 기기에 내려받아 다시 선택하거나 표를 붙여넣으세요.",
+      fileEncoding: "UTF-8 형식으로 읽을 수 없습니다. CSV를 UTF-8로 저장한 뒤 다시 선택하세요.",
       unknown: "비교를 실행하지 못했습니다. 페이지를 다시 열고 시도하세요."
     }
   };
@@ -93,7 +99,7 @@
   const get = id => document.getElementById(id);
   const sides = ["baseline", "candidate"];
   const inputs = Object.fromEntries(sides.map(side => [side, {
-    file: get(side + "-file"), text: get(side + "-text"), status: "", revision: 0, failure: null, columns: null, columnsFailure: null, delimiter: ""
+    file: get(side + "-file"), text: get(side + "-text"), status: "", filename: "", revision: 0, failure: null, columns: null, columnsFailure: null, delimiter: ""
   }]));
   const results = get("compare-results");
   const report = get("compare-report");
@@ -190,14 +196,21 @@
     const messageKey = { gross: "grossError", fees: "feesError" }[problem?.code] ?? problem?.code;
     const prefix = problem?.side ? terms[problem.side] + " · " : "";
     const line = problem?.line ? terms.line(problem.line) + " " : "";
-    get("compare-error").textContent = problem ? prefix + line + (terms[messageKey] ?? terms.unknown) : "";
+    const missingFile = problem?.code === "empty" && problem.side && !inputs[problem.side].text.value.trim() && !get(problem.side + "-paste").open;
+    get("compare-error").textContent = missingFile ? terms.nextFile(terms[problem.side])
+      : problem ? prefix + line + (terms[messageKey] ?? terms.unknown) : "";
     for (const side of sides) {
       const input = inputs[side];
-      get(side + "-status").textContent = terms[input.status] ?? "";
+      get(side + "-status").textContent = input.status === "ready"
+        ? input.filename + " · " + terms.ready : terms[input.status] ?? "";
       if (problem?.side === side) input.text.setAttribute("aria-invalid", "true");
       else input.text.removeAttribute("aria-invalid");
     }
-    get("compare-submit").disabled = sides.some(side => inputs[side].status === "reading");
+    const reading = sides.some(side => inputs[side].status === "reading");
+    get("compare-submit").disabled = reading;
+    const present = sides.filter(side => inputs[side].text.value.trim());
+    const missing = sides.find(side => !inputs[side].text.value.trim());
+    get("compare-next-file").textContent = !reading && present.length === 1 ? terms.nextFile(terms[missing]) : "";
   }
 
   function row(tableBody, label, ...values) {
@@ -288,8 +301,14 @@
           get(side + "-columns").open = true;
           const field = failure.column ?? mappingIssue(inputs[side].columns) ?? "trade_id";
           const control = get(side + (failure.code === "delimiter" ? "-delimiter" : "-column-" + field));
+          if (!control) get(side + "-paste").open = true;
           (control ?? inputs[side].text).focus();
-        } else inputs[side].text.focus();
+        } else if (failure.code === "empty" && !inputs[side].text.value.trim() && !get(side + "-paste").open) {
+          inputs[side].file.focus();
+        } else {
+          get(side + "-paste").open = true;
+          inputs[side].text.focus();
+        }
       }
     }
   }
@@ -299,9 +318,11 @@
       const input = inputs[side];
       input.revision++;
       input.status = "";
+      input.filename = "";
       input.failure = null;
       input.file.value = "";
       input.text.value = values[side];
+      get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
       input.delimiter = "";
       input.columns = null;
       get(side + "-columns").open = false;
@@ -316,6 +337,7 @@
     if (!file) return;
     const revision = ++input.revision;
     input.text.value = "";
+    input.filename = "";
     input.delimiter = "";
     input.columns = null;
     inspectColumns(side);
@@ -325,17 +347,26 @@
     if (file.size > 1_000_000) {
       input.failure = {code: "tooLarge", side};
     } else {
+      let bytes;
       try {
-        const bytes = await file.arrayBuffer();
-        if (revision !== input.revision) return;
-        input.text.value = new TextDecoder("utf-8", {fatal: true}).decode(bytes);
+        bytes = await file.arrayBuffer();
       } catch {
         if (revision !== input.revision) return;
         input.failure = {code: "fileRead", side};
       }
+      if (revision !== input.revision) return;
+      if (!input.failure) {
+        try {
+          input.text.value = new TextDecoder("utf-8", {fatal: true}).decode(bytes);
+        } catch {
+          input.failure = {code: "fileEncoding", side};
+        }
+      }
     }
     if (input.failure) input.file.value = "";
     input.status = input.failure ? "" : "ready";
+    input.filename = input.failure ? "" : file.name;
+    if (!input.failure && matchMedia("(max-width: 43rem)").matches) get(side + "-paste").open = false;
     inspectColumns(side);
     messages();
   }
@@ -361,10 +392,12 @@
 
   for (const side of sides) {
     const input = inputs[side];
+    get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
     input.file.addEventListener("change", () => loadFile(side));
     input.text.addEventListener("input", () => {
       input.revision++;
       input.file.value = "";
+      input.filename = "";
       input.failure = null;
       input.status = "";
       inspectColumns(side);
@@ -381,8 +414,9 @@
   });
   get("compare-clear").addEventListener("click", () => {
     setBoth({baseline: "", candidate: ""});
-    inputs.baseline.text.focus();
+    inputs.baseline.file.focus();
   });
+  get("compare-share-jump").addEventListener("click", () => globalThis.COMPARE_SHARE.open());
   const fromUrl = () => new URLSearchParams(location.hash.startsWith("#?") ? location.hash.slice(2) : location.search).get("lang") === "ko" ? "ko" : "en";
   for (const link of document.querySelectorAll("[data-language]")) {
     link.addEventListener("click", event => {

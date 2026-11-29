@@ -9,12 +9,12 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=2">
-  <link rel="stylesheet" href="compare-share.css">
+  <link rel="stylesheet" href="compare.css?v=3">
+  <link rel="stylesheet" href="compare-share.css?v=3">
   <script defer src="ledger-core.js?v=2"></script>
   <script defer src="ledger-report.js"></script>
-  <script defer src="compare-share.js"></script>
-  <script defer src="compare-app.js?v=2"></script>
+  <script defer src="compare-share.js?v=3"></script>
+  <script defer src="compare-app.js?v=3"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -32,6 +32,49 @@
       <p class="howto" data-label="intro">Match trades by ID to see where net P&amp;L changed. Both CSVs are processed in this tab.</p>
     </header>
     <noscript>Enable JavaScript to compare runs. 두 백테스트를 비교하려면 자바스크립트를 켜세요.</noscript>
+    <form id="compare-form" autocomplete="off">
+      <div class="compare-columns">
+        <fieldset>
+          <legend data-label="baseline">Baseline</legend>
+          <label for="baseline-file" data-label="file">Choose a CSV or TSV file</label>
+          <input type="file" id="baseline-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" aria-describedby="baseline-status">
+          <p id="baseline-status" class="fine" role="status"></p>
+          <details class="compare-paste" id="baseline-paste">
+            <summary data-label="paste">Or paste a table with column names</summary>
+          <label for="baseline-text" data-label="paste">Or paste a table with column names</label>
+          <textarea id="baseline-text" rows="6" wrap="off" placeholder="trade_id,gross,fees" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="compare-error"></textarea>
+          </details>
+          <details class="compare-mapping evidence" id="baseline-columns" hidden>
+            <summary id="baseline-columns-title"></summary>
+            <div class="column-options" id="baseline-column-options"></div>
+            <p class="fine" id="baseline-columns-note"></p>
+          </details>
+        </fieldset>
+        <fieldset>
+          <legend data-label="candidate">Candidate</legend>
+          <label for="candidate-file" data-label="file">Choose a CSV or TSV file</label>
+          <input type="file" id="candidate-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" aria-describedby="candidate-status">
+          <p id="candidate-status" class="fine" role="status"></p>
+          <details class="compare-paste" id="candidate-paste">
+            <summary data-label="paste">Or paste a table with column names</summary>
+          <label for="candidate-text" data-label="paste">Or paste a table with column names</label>
+          <textarea id="candidate-text" rows="6" wrap="off" placeholder="trade_id,gross,fees" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="compare-error"></textarea>
+          </details>
+          <details class="compare-mapping evidence" id="candidate-columns" hidden>
+            <summary id="candidate-columns-title"></summary>
+            <div class="column-options" id="candidate-column-options"></div>
+            <p class="fine" id="candidate-columns-note"></p>
+          </details>
+        </fieldset>
+      </div>
+      <p id="compare-next-file" class="fine" role="status"></p>
+      <div class="compare-actions">
+        <button class="action" type="submit" id="compare-submit" data-label="compare">Compare runs</button>
+        <button class="action secondary" type="button" id="compare-sample" data-label="sample">Try the example</button>
+        <button class="action secondary" type="button" id="compare-clear" data-label="clear">Clear</button>
+      </div>
+      <p class="ledger-error" id="compare-error" role="alert"></p>
+    </form>
     <details class="compare-format evidence">
       <summary data-label="format">File format and examples</summary>
       <div class="evidence-body">
@@ -48,42 +91,6 @@
         </div>
       </div>
     </details>
-    <form id="compare-form" autocomplete="off">
-      <div class="compare-columns">
-        <fieldset>
-          <legend data-label="baseline">Baseline</legend>
-          <label for="baseline-file" data-label="file">Choose a CSV or TSV file</label>
-          <input type="file" id="baseline-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" aria-describedby="baseline-status">
-          <p id="baseline-status" class="fine" role="status"></p>
-          <label for="baseline-text" data-label="paste">Or paste a table with column names</label>
-          <textarea id="baseline-text" rows="6" wrap="off" placeholder="trade_id,gross,fees" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="compare-error"></textarea>
-          <details class="compare-mapping evidence" id="baseline-columns" hidden>
-            <summary id="baseline-columns-title"></summary>
-            <div class="column-options" id="baseline-column-options"></div>
-            <p class="fine" id="baseline-columns-note"></p>
-          </details>
-        </fieldset>
-        <fieldset>
-          <legend data-label="candidate">Candidate</legend>
-          <label for="candidate-file" data-label="file">Choose a CSV or TSV file</label>
-          <input type="file" id="candidate-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" aria-describedby="candidate-status">
-          <p id="candidate-status" class="fine" role="status"></p>
-          <label for="candidate-text" data-label="paste">Or paste a table with column names</label>
-          <textarea id="candidate-text" rows="6" wrap="off" placeholder="trade_id,gross,fees" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="compare-error"></textarea>
-          <details class="compare-mapping evidence" id="candidate-columns" hidden>
-            <summary id="candidate-columns-title"></summary>
-            <div class="column-options" id="candidate-column-options"></div>
-            <p class="fine" id="candidate-columns-note"></p>
-          </details>
-        </fieldset>
-      </div>
-      <div class="compare-actions">
-        <button class="action" type="submit" id="compare-submit" data-label="compare">Compare runs</button>
-        <button class="action secondary" type="button" id="compare-sample" data-label="sample">Try the example</button>
-        <button class="action secondary" type="button" id="compare-clear" data-label="clear">Clear</button>
-      </div>
-      <p class="ledger-error" id="compare-error" role="alert"></p>
-    </form>
     <section id="compare-results" aria-labelledby="result-title" hidden>
       <header class="compare-result-head">
         <div>
@@ -91,6 +98,7 @@
           <p class="fine" data-label="direction">Candidate minus baseline, after fees.</p>
         </div>
         <strong class="delta" data-net-delta></strong>
+        <button type="button" class="action secondary" id="compare-share-jump" data-label="shareResult">Share this result</button>
       </header>
       <div class="compare-columns compare-tables">
         <section><h3 id="attr-title" data-label="attribution">Where the change came from</h3>

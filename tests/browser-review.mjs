@@ -7,8 +7,9 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyRunComparison } from "./browser-run-diff.mjs";
 import { verifyComparisonSharing } from "./browser-share.mjs";
+import { verifyPhoneFileFlow } from "./browser-mobile.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
+const { chromium, devices, webkit } = createRequire(import.meta.url)("playwright");
 const docs = resolve(fileURLToPath(new URL("../docs/", import.meta.url)));
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 const server = createServer(async (request, response) => {
@@ -393,6 +394,21 @@ try {
   await verifyComparisonSharing(sharingPage);
   await sharingPage.close();
   console.log("Share image, clipboard and share-sheet capability checks passed.");
+  const phoneUrl = "http://127.0.0.1:" + server.address().port + "/compare.html?lang=ko";
+  const androidPage = await browser.newPage({...devices["Pixel 7"], locale:"ko-KR"});
+  await verifyPhoneFileFlow(androidPage, phoneUrl);
+  await androidPage.close();
+  console.log("Chromium phone file-chooser and sharing flows passed.");
+  if (process.env.MOBILE_WEBKIT === "1") {
+    const webkitBrowser = await webkit.launch();
+    try {
+      const phonePage = await webkitBrowser.newPage({...devices["iPhone 13"], locale:"ko-KR"});
+      await verifyPhoneFileFlow(phonePage, phoneUrl);
+      console.log("WebKit phone file-chooser and sharing flows passed.");
+    } finally {
+      await webkitBrowser.close();
+    }
+  }
 } finally {
   await browser?.close();
   await new Promise(resolveClose => server.close(resolveClose));
