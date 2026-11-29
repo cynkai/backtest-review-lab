@@ -21,6 +21,8 @@
 #result-groups dd { margin: 0; text-align: end; align-self: center; font: 500 1rem/1.5 var(--mono); overflow-wrap: anywhere; }
 .result-provenance { margin-block: 1.5rem; max-width: 70ch; font-size: .88rem; }
 .result-page .case-head .action { margin-top: 1rem; }
+#result-counting { margin-top: 1rem; max-width: 60ch; }
+#result-counting .action { margin-top: 0; font-size: .875rem; }
 .result-local-note { margin-top: 1.5rem; font-size: .88rem; }
 @media (max-width: 24rem) {
   .result-runs { grid-template-columns: minmax(0, 1fr); }
