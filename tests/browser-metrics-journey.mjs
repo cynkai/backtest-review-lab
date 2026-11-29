@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 // Observe only the interface between the ledger UI and the counter.
 export async function verifyFileCompletionHook(browser, device, compareUrl) {
@@ -15,11 +16,11 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     const submit = () => page.locator("#compare-submit").click();
     const calls = () => page.evaluate(() => window.completedCalls);
     const csv = "trade_id,gross,fees\nPRIVATE_TRADE,12345.67,1.23\n";
-    async function load(side, contents) {
-      const name = "PRIVATE_" + side + ".csv";
+    async function load(side, contents, name = "PRIVATE_" + side + ".csv", korean = false) {
       await page.locator("#" + side + "-file").setInputFiles({
         name, mimeType: "text/csv", buffer: Buffer.from(contents)
       });
+      if (korean) await page.locator("#" + side + "-retry-cp949").click();
       await page.locator("#" + side + "-status").getByText(name, {exact: false}).waitFor();
     }
 
@@ -27,6 +28,47 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     await page.locator("#compare-sample").click();
     await submit();
     assert.deepEqual(await calls(), [], "example mode and explicit comparison of sample data");
+
+    const examplePaths = ["sample-baseline.csv", "sample-candidate.csv",
+      "examples/korean-baseline.csv", "examples/korean-revision.txt"];
+    for (const path of examplePaths) {
+      const bytes = await readFile(new URL("../docs/" + path, import.meta.url));
+      const decoded = await page.evaluate(bytes => globalThis.LEDGER_FILE.decode(
+        new Uint8Array(bytes), {allowKorean: true}).text, [...bytes]);
+      const canonical = decoded.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+      for (const side of ["baseline", "candidate"]) {
+        const other = side === "baseline" ? "candidate" : "baseline";
+        await load(other, csv);
+        for (const [variant, contents] of [
+          ["original", bytes], ["LF", canonical],
+          ["CRLF-BOM", "\ufeff" + canonical.replace(/\n/g, "\r\n") + "\r\n\r\n"],
+          ["decoded-BOM", "\ufeff\ufeff" + canonical + "\n"],
+          ["CR", canonical.replace(/\n/g, "\r") + "\r"]
+        ]) {
+          await load(side, contents, "renamed-example.csv", path === "examples/korean-baseline.csv" && variant === "original");
+          await submit();
+          assert.equal(await page.locator("#compare-results").isVisible(), true, path + " remains comparable");
+          assert.deepEqual(await calls(), [], `${path} ${variant} on ${side} excluded`);
+        }
+      }
+      console.log("PASS example exclusion: " + path + " on either side, original/LF/CRLF-BOM/decoded-BOM/CR");
+    }
+    await load("baseline", await readFile(new URL("../docs/examples/korean-baseline.csv", import.meta.url)), "기준.csv", true);
+    await load("candidate", await readFile(new URL("../docs/examples/korean-revision.txt", import.meta.url)), "수정.txt");
+    await submit();
+    await page.locator("#compare-share-jump").click();
+    assert.match(await page.locator("#share-preview").inputValue(), /-5\.00/);
+    assert.deepEqual(await calls(), [], "two downloaded examples remain shareable without completion");
+
+    const ownBaseline = (await readFile(new URL("../docs/sample-baseline.csv", import.meta.url), "utf8")).replace("A,", "OWN_A,");
+    const ownCandidate = (await readFile(new URL("../docs/sample-candidate.csv", import.meta.url), "utf8")).replace("A,", "OWN_A,");
+    await load("baseline", ownBaseline, "sample-baseline.csv");
+    await load("candidate", ownCandidate, "sample-candidate.csv");
+    await submit();
+    assert.deepEqual(await calls(), [[]], "distinct own files with sample names and totals count with no raw arguments");
+    console.log("PASS own files: distinct contents with sample filenames and totals count; examples compare and share");
+    await page.evaluate(() => { window.completedCalls = []; });
+    await page.locator("#compare-sample").click();
 
     await load("baseline", csv);
     await submit();
@@ -37,7 +79,7 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     assert.equal(await page.locator("#compare-results").isHidden(), true);
     assert.deepEqual(await calls(), [], "failed comparison of two files");
 
-    await load("candidate", csv);
+    await load("candidate", csv.replace("12345.67", "12346.67"));
     await submit();
     assert.deepEqual(await calls(), [[]], "successful two-file comparison passes zero arguments");
 
