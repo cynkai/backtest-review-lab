@@ -4,8 +4,9 @@ import "../docs/ledger-core.js";
 import "../docs/ledger-report.js";
 
 const usage = [
-  "Usage: node scripts/audit-ledger.mjs [--format markdown|json] [--lang en|ko] FILE",
+  "Usage: node scripts/audit-ledger.mjs [--format markdown|json] [--lang en|ko] [--compare CANDIDATE] FILE",
   "Read a UTF-8 CSV file or pass - to read standard input.",
+  "With --compare, FILE is the baseline. Both inputs need trade_id, gross and fees in the same currency.",
   "Markdown in English is the default. JSON reports amounts in integer hundredths.",
   ""
 ].join("\n");
@@ -18,6 +19,7 @@ function readOptions(args) {
     options: {
       format: { type: "string", default: "markdown" },
       lang: { type: "string", default: "en" },
+      compare: { type: "string" },
       help: { type: "boolean", short: "h" }
     }
   });
@@ -25,7 +27,11 @@ function readOptions(args) {
   if (positionals.length !== 1) throw new Error("Provide one CSV file or - for standard input.");
   if (!["markdown", "json"].includes(values.format)) throw new Error("Choose markdown or json for --format.");
   if (!["en", "ko"].includes(values.lang)) throw new Error("Choose en or ko for --lang.");
-  return { filename: positionals[0], format: values.format, language: values.lang };
+  if (values.compare === "") throw new Error("Provide a candidate file or - for --compare.");
+  if (positionals[0] === "-" && values.compare === "-") {
+    throw new Error("Only one comparison input can read from standard input.");
+  }
+  return { filename: positionals[0], compare: values.compare, format: values.format, language: values.lang };
 }
 
 async function readCsv(filename) {
@@ -49,6 +55,15 @@ async function readCsv(filename) {
   }
 }
 
+async function readRun(filename, side) {
+  try {
+    return await readCsv(filename);
+  } catch (error) {
+    error.side = side;
+    throw error;
+  }
+}
+
 async function main() {
   let options;
   try {
@@ -62,16 +77,26 @@ async function main() {
     process.stdout.write(usage);
     return;
   }
-  const csv = await readCsv(options.filename);
-  const result = globalThis.LEDGER_AUDIT.review(csv);
+  let result;
+  let toMarkdown;
+  if (options.compare !== undefined) {
+    const baseline = await readRun(options.filename, "baseline");
+    const candidate = await readRun(options.compare, "candidate");
+    result = globalThis.LEDGER_AUDIT.compareRuns(baseline, candidate);
+    toMarkdown = globalThis.LEDGER_REPORT.compareMarkdown;
+  } else {
+    result = globalThis.LEDGER_AUDIT.review(await readCsv(options.filename));
+    toMarkdown = globalThis.LEDGER_REPORT.toMarkdown;
+  }
   const report = options.format === "json"
     ? JSON.stringify(result, null, 2) + "\n"
-    : globalThis.LEDGER_REPORT.toMarkdown(result, options.language);
+    : toMarkdown(result, options.language);
   process.stdout.write(report);
 }
 
 main().catch(error => {
+  const side = { baseline: "Baseline. ", candidate: "Candidate. " }[error.side] ?? "";
   const line = error.line === undefined ? "" : "Line " + error.line + ". ";
-  process.stderr.write(line + error.message + "\n");
+  process.stderr.write(side + line + error.message + "\n");
   process.exitCode = 1;
 });
