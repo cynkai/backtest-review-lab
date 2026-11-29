@@ -40,6 +40,20 @@ Use one account currency and order rows by closing time. Header order is flexibl
 
 To use the audit offline, open `docs/ledger.html` from a local copy of the repository.
 
+### Inspect and save a comparison
+
+The chart aligns both cumulative net P&L series on the same closed-trade index. The filtered series stays flat at skipped rows. Move the chart's slider or use the arrow keys to inspect the values after any trade. The Markdown download contains the aggregate metrics and their definitions. It can be attached to a pull request or kept with your research notes. The downloaded report contains financial totals.
+
+From a local clone with Node.js 20 or later, reproduce the Markdown report or get integer-valued JSON for a script. Both the browser and command line use the same calculation.
+
+```sh
+node scripts/audit-ledger.mjs docs/sample-ledger.csv > audit.md
+node scripts/audit-ledger.mjs --format json docs/sample-ledger.csv
+node scripts/audit-ledger.mjs --lang ko - < docs/sample-ledger.csv
+```
+
+In JSON, monetary fields are in hundredths of the account currency. Counts and wins are numbers of trades. A file path or `-` for standard input accepts the same UTF-8 CSV and 1 MB limit as file selection.
+
 ## Reproduce a verdict
 
 Open the code panel after a verdict. Choose a language and download its source file. Each file runs independently with the standard library. From the directory containing the downloaded file, use the command for your language.
@@ -74,6 +88,8 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 거래 원장에서는 판정 뒤 A~E 거래를 직접 선택해 승률과 순손익을 비교할 수 있습니다. 체결 명세서에서는 매도 수수료를 조절해 순손익이 0이 되는 지점을 찾습니다. 선택한 값은 검산 코드의 실행 명령에도 반영되며, 기존 첫 판정과 세션 기록은 보존됩니다.
 
 내 거래를 비교할 때는 청산 순서대로 `gross`(수수료 전 손익), `fees`(거래당 총수수료), `kept`(필터 통과 1, 제외 0)를 넣으세요. 전체 거래와 필터 통과 거래의 승률, 순손익, 실현 손익 기준 최대 낙폭을 비교할 수 있습니다. 계산은 브라우저에서 이루어집니다. [내 거래 원장 검토](https://cynkai.github.io/backtest-review-lab/ledger.html?lang=ko)
+
+누적 순손익 차트에서 거래 순번을 움직이면 해당 거래까지의 전체 손익과 필터 적용 손익을 확인할 수 있습니다. 화면에서 집계 리포트를 Markdown으로 내려받거나, 로컬 저장소에서 `node scripts/audit-ledger.mjs --lang ko docs/sample-ledger.csv`로 같은 리포트를 만들 수 있습니다.
 
 문제 목록에서 답한 문제 수를 확인할 수 있습니다. 모든 문제에 답하면 최종 검토 화면에서 문제별 첫 판정과 검토자 판정을 비교할 수 있습니다. 전체 판정, 문제별 활동 시간, 판정 전 근거 열람 여부를 스프레드시트용 TSV로 복사하거나 내려받을 수 있습니다. 결과는 현재 페이지를 열어 둔 동안만 메모리에 남습니다.
 
