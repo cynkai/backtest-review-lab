@@ -13,6 +13,20 @@
       keptRequired: "Include trade",
       selectColumn: "Choose a column", includeAll: "All trades",
       mappingHelp: "Match each field to a different column. Use P&L before fees and a total fee amount. The original file stays as it is.",
+      columnSettingsTitle: "Load saved column settings",
+      columnSettingsHelp: "Choose both ledgers, then load backtest-columns.json. You can save this file beside the Markdown report after a comparison.",
+      columnSettingsPrivacy: "The settings file contains the selected column names and separators for each ledger.",
+      columnSettingsLoad: "Load column settings (.json)", columnSettingsSave: "Save local column settings (.json)",
+      columnSettingsReading: "Reading column settings…",
+      columnSettingsReady: "Column settings applied to both ledgers. Choose Compare runs to see the result.",
+      columnSettingsSaved: "Saved backtest-columns.json.",
+      columnSettings: "Choose a valid backtest-columns.json saved from this page.",
+      columnSettingsSize: "Use a settings JSON no larger than 64 KiB. Shorten unusually long selected column names and save again.",
+      columnSettingsMismatch: "The saved column names or separator do not match. Choose the matching ledger, or map its columns manually.",
+      columnSettingsEncoding: "Save the settings JSON as UTF-8 and select it again.",
+      columnSettingsRead: "Download the settings JSON to this device and select it again.",
+      columnSettingsInputs: "Select or paste both ledgers and wait for them to finish loading, then choose the settings JSON again.",
+      columnSettingsRetry: "Compare again to use your current column choices.",
       mapping: "Choose distinct columns for trade ID, P&L before fees, fees, and any existing include/exclude column.",
       delimiter: "Choose the separator used in this file.",
       wideColumns: "This file has more than 500 columns. Remove unused columns to choose mappings here. Recognized columns can still be compared.",
@@ -64,6 +78,20 @@
       keptRequired: "거래 포함 여부",
       selectColumn: "열 선택", includeAll: "모든 거래 포함",
       mappingHelp: "각 항목에 서로 다른 열을 연결하세요. 수수료 차감 전 손익과 수수료 금액을 사용합니다. 원본 파일은 그대로 유지합니다.",
+      columnSettingsTitle: "저장한 열 설정 불러오기",
+      columnSettingsHelp: "두 원장을 고른 뒤 backtest-columns.json을 불러오세요. 설정은 비교 결과 아래에서 저장할 수 있습니다.",
+      columnSettingsPrivacy: "설정 파일에는 각 원장에서 선택한 열 이름과 구분 문자만 담깁니다.",
+      columnSettingsLoad: "열 설정 불러오기 (.json)", columnSettingsSave: "로컬 열 설정 저장 (.json)",
+      columnSettingsReading: "열 설정을 읽는 중…",
+      columnSettingsReady: "두 원장에 열 설정을 적용했습니다. ‘두 원장 비교’를 눌러 결과를 확인하세요.",
+      columnSettingsSaved: "backtest-columns.json을 저장했습니다.",
+      columnSettings: "이 페이지에서 저장한 올바른 backtest-columns.json을 선택하세요.",
+      columnSettingsSize: "64KiB 이하의 설정 JSON을 사용하세요. 선택한 열 이름이 지나치게 길면 줄인 뒤 다시 저장하세요.",
+      columnSettingsMismatch: "저장한 열 이름이나 구분 문자가 맞지 않습니다. 설정에 맞는 원장을 선택하거나 열을 직접 연결하세요.",
+      columnSettingsEncoding: "설정 JSON을 UTF-8로 저장한 뒤 다시 선택하세요.",
+      columnSettingsRead: "설정 JSON을 기기에 내려받은 뒤 다시 선택하세요.",
+      columnSettingsInputs: "두 원장을 선택하거나 붙여넣고 읽기가 끝나면 설정 JSON을 다시 선택하세요.",
+      columnSettingsRetry: "현재 선택한 열로 진행하려면 다시 비교하세요.",
       mapping: "거래 ID, 수수료 차감 전 손익, 수수료에 서로 다른 열을 선택하세요. 포함·제외 열이 있으면 함께 선택하세요.",
       delimiter: "이 파일에서 열을 나누는 문자를 선택하세요.",
       wideColumns: "이 파일에는 열이 500개 넘게 있습니다. 열을 직접 연결하려면 사용하지 않는 열을 줄여 주세요. 자동으로 연결된 열은 바로 비교할 수 있습니다.",
@@ -130,12 +158,24 @@
   const get = id => document.getElementById(id);
   const sides = ["baseline", "candidate"];
   const inputs = Object.fromEntries(sides.map(side => [side, {
-    file: get(side + "-file"), text: get(side + "-text"), status: "", fileLabel: "", revision: 0, failure: null, columns: null, columnsFailure: null, delimiter: ""
+    file: get(side + "-file"), text: get(side + "-text"), status: "", fileLabel: "", revision: 0, failure: null, columns: null, columnsFailure: null, delimiter: "", successfulColumns: null
   }]));
   const results = get("compare-results");
   const report = get("compare-report");
   const details = get("compare-contributors");
   let language, terms, result, reportUrl, failure;
+  let settingsRevision = 0, settingsStatus = "", settingsFailure = null, settingsUrl = null;
+
+  function settingsMessages() {
+    const saved = settingsStatus === "columnSettingsSaved";
+    const errorText = settingsFailure ? terms[settingsFailure.code] ?? terms.columnSettings : "";
+    const prefix = settingsFailure?.side ? terms[settingsFailure.side] + " · " : "";
+    get("column-settings-status").textContent = saved ? "" : terms[settingsStatus] ?? "";
+    get("column-settings-error").textContent = settingsFailure?.import ? prefix + errorText + " " + terms.columnSettingsRetry : "";
+    get("column-settings-save-status").textContent = saved ? terms.columnSettingsSaved : settingsFailure?.import ? "" : errorText;
+    if (settingsFailure?.import) get("column-settings-file").setAttribute("aria-invalid", "true");
+    else get("column-settings-file").removeAttribute("aria-invalid");
+  }
 
   function mappingIssue(columns) {
     if (!columns) return "trade_id";
@@ -182,6 +222,7 @@
     addSelect(container, side + "-delimiter", terms.separator,
       [["", autoLabel], [",", terms.comma], ["\t", terms.tab], [";", terms.semicolon]], input.delimiter, value => {
         input.delimiter = value;
+        input.successfulColumns = null;
         inspectColumns(side);
         invalidate();
       });
@@ -194,6 +235,7 @@
       const caption = key === "kept" && !optional ? terms.keptRequired : terms[label];
       addSelect(container, side + "-column-" + key, caption, choices, mapping[key], value => {
         input.columns.mapping[key] = value;
+        input.successfulColumns = null;
         get(side + "-columns-title").textContent = mappingIssue(input.columns) ? terms.columnsNeeded : terms.columns;
         invalidate();
       });
@@ -243,7 +285,8 @@
       else input.text.removeAttribute("aria-invalid");
     }
     const reading = sides.some(side => inputs[side].status === "reading");
-    get("compare-submit").disabled = reading;
+    get("compare-submit").disabled = reading || settingsStatus === "columnSettingsReading";
+    settingsMessages();
     const present = sides.filter(side => inputs[side].text.value.trim());
     const missing = sides.find(side => !inputs[side].text.value.trim());
     get("compare-next-file").textContent = !reading && !problem && present.length === 1 ? terms.nextFile(terms[missing]) : "";
@@ -261,6 +304,7 @@
 
   function renderResult() {
     results.hidden = !result;
+    get("column-settings-download").hidden = !result;
     globalThis.COMPARE_SHARE.render(result, language);
     const totals = get("totals-rows");
     const attribution = get("attr-rows");
@@ -307,6 +351,11 @@
   }
 
   function invalidate() {
+    settingsRevision++;
+    settingsStatus = "";
+    settingsFailure = null;
+    if (settingsUrl) URL.revokeObjectURL(settingsUrl);
+    settingsUrl = null;
     result = null;
     failure = null;
     renderResult();
@@ -314,6 +363,9 @@
   }
 
   function compare(focusResult = true) {
+    settingsRevision++;
+    settingsStatus = "";
+    settingsFailure = null;
     failure = null;
     result = null;
     if (!sides.some(side => inputs[side].failure || inputs[side].status === "reading")) {
@@ -323,6 +375,12 @@
         }
         const columns = Object.fromEntries(sides.map(side => [side, inputs[side].columns ?? undefined]));
         result = globalThis.LEDGER_AUDIT.compareRuns(inputs.baseline.text.value, inputs.candidate.text.value, {includeTrades: true, columns});
+        for (const side of sides) {
+          const selected = inputs[side].columns;
+          inputs[side].successfulColumns = selected ? {
+            headers: [...selected.headers], delimiter: selected.delimiter, mapping: {...selected.mapping}
+          } : null;
+        }
       } catch (error) {
         failure = error;
       }
@@ -353,6 +411,68 @@
     }
   }
 
+  async function loadSettings() {
+    const control = get("column-settings-file");
+    const file = control.files[0];
+    if (!file) return;
+    control.value = "";
+    invalidate();
+    const revision = settingsRevision;
+    settingsStatus = "columnSettingsReading";
+    messages();
+    try {
+      if (sides.some(side => !inputs[side].text.value.trim() || inputs[side].failure || inputs[side].status === "reading")) {
+        throw {code: "columnSettingsInputs"};
+      }
+      if (file.size > globalThis.COLUMN_SETTINGS.maxBytes) throw {code: "columnSettingsSize"};
+      let bytes;
+      try { bytes = await file.arrayBuffer(); }
+      catch { throw {code: "columnSettingsRead"}; }
+      if (revision !== settingsRevision) return;
+      if (bytes.byteLength > globalThis.COLUMN_SETTINGS.maxBytes) throw {code: "columnSettingsSize"};
+      let text;
+      try { text = new TextDecoder("utf-8", {fatal: true}).decode(bytes); }
+      catch { throw {code: "columnSettingsEncoding"}; }
+      const settings = globalThis.COLUMN_SETTINGS.parse(text);
+      const resolved = Object.fromEntries(sides.map(side => [side,
+        globalThis.COLUMN_SETTINGS.resolve(inputs[side].text.value, settings[side], side)]));
+      for (const side of sides) {
+        inputs[side].columns = resolved[side];
+        inputs[side].delimiter = resolved[side].delimiter;
+        inputs[side].columnsFailure = null;
+        inputs[side].successfulColumns = null;
+        renderColumns(side);
+      }
+      settingsStatus = "columnSettingsReady";
+    } catch (error) {
+      if (revision !== settingsRevision) return;
+      settingsStatus = "";
+      settingsFailure = {code: error.code, side: error.side, import: true};
+    }
+    messages();
+  }
+
+  function downloadSettings() {
+    if (!result) return;
+    settingsFailure = null;
+    settingsStatus = "";
+    try {
+      const text = globalThis.COLUMN_SETTINGS.stringify(inputs.baseline.columns, inputs.candidate.columns);
+      if (settingsUrl) URL.revokeObjectURL(settingsUrl);
+      settingsUrl = URL.createObjectURL(new Blob([text], {type: "application/json;charset=utf-8"}));
+      const link = document.createElement("a");
+      link.href = settingsUrl;
+      link.download = "backtest-columns.json";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      settingsStatus = "columnSettingsSaved";
+    } catch (error) {
+      settingsFailure = {code: error.code, side: error.side};
+    }
+    settingsMessages();
+  }
+
   function setBoth(values) {
     for (const side of sides) {
       const input = inputs[side];
@@ -365,6 +485,7 @@
       get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
       input.delimiter = "";
       input.columns = null;
+      input.successfulColumns = null;
       get(side + "-columns").open = false;
       inspectColumns(side);
     }
@@ -411,7 +532,22 @@
     if (input.failure && input.failure.code !== "fileEncoding") input.file.value = "";
     input.status = input.failure ? "" : "ready";
     if (!input.failure && matchMedia("(max-width: 43rem)").matches) get(side + "-paste").open = false;
-    inspectColumns(side);
+    let reusedColumns = false;
+    if (!input.failure && input.successfulColumns) {
+      const previous = input.successfulColumns;
+      try {
+        const columns = globalThis.LEDGER_AUDIT.inspectColumns(input.text.value, previous);
+        if (JSON.stringify(columns.headers) === JSON.stringify(previous.headers)) {
+          input.columns = columns;
+          input.delimiter = columns.delimiter;
+          reusedColumns = true;
+        }
+      } catch {
+        // A different layout continues through the ordinary column chooser below.
+      }
+    }
+    if (reusedColumns) renderColumns(side);
+    else inspectColumns(side);
     messages();
   }
 
@@ -471,6 +607,8 @@
     inputs.baseline.file.focus();
   });
   get("compare-share-jump").addEventListener("click", () => globalThis.COMPARE_SHARE.open());
+  get("column-settings-file").addEventListener("change", loadSettings);
+  get("column-settings-download").addEventListener("click", downloadSettings);
   const fromUrl = () => new URLSearchParams(location.hash.startsWith("#?") ? location.hash.slice(2) : location.search).get("lang") === "ko" ? "ko" : "en";
   for (const link of document.querySelectorAll("[data-language]")) {
     link.addEventListener("click", event => {
