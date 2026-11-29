@@ -14,11 +14,11 @@
   <link rel="stylesheet" href="compare-share.css?v=6">
   <script defer src="ledger-core.js?v=2"></script>
   <script defer src="ledger-file.js?v=1"></script>
-  <script defer src="ledger-report.js"></script>
+  <script defer src="ledger-report.js?v=2"></script>
   <script defer src="result-link.js?v=1"></script>
   <script defer src="compare-share.js?v=6"></script>
   <script defer src="pilot-metrics.js?v=2"></script>
-  <script defer src="compare-app.js?v=6"></script>
+  <script defer src="compare-app.js?v=7"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -81,11 +81,16 @@
       </div>
       <p class="ledger-error" id="compare-error" role="alert"></p>
     </form>
-    <details class="compare-format evidence">
-      <summary data-label="format">File format and examples</summary>
+    <details class="compare-format evidence" id="compare-format">
+      <summary id="compare-format-summary" data-label="format">File format and sample downloads</summary>
       <div class="evidence-body">
         <p data-label="guide">Use the same account currency and list closed trades in closing order. Each file can contain up to 10,000 trades (1 MB). Use comma, tab or semicolon separators, or paste cells from a spreadsheet.</p>
         <p data-label="formats">UTF-8 and UTF-16 with a byte-order mark open automatically. For a Korean Windows CSV (CP949), choose “Reopen as CP949” when prompted. For an Excel workbook (.xlsx), open the trade sheet and use Save As → CSV UTF-8.</p>
+        <p id="korean-example-help" data-label="koreanExampleHelp">Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&amp;L falls from 39.00 to 34.00 (−5.00).</p>
+        <div class="compare-links">
+          <a class="ledger-sample" id="korean-baseline-download" href="examples/korean-baseline.csv" download="korean-baseline.csv" type="text/csv" data-label="koreanBaseDownload">Korean baseline CSV (CP949)</a>
+          <a class="ledger-sample" id="korean-revision-download" href="examples/korean-revision.txt" download="korean-revision.txt" type="text/plain" data-label="koreanRevisionDownload">Korean revision TXT (UTF-16)</a>
+        </div>
         <dl class="ledger-fields">
           <div><dt><code>trade_id</code></dt><dd data-label="idField">Use one unique ID per row. A trade shared across runs must have the same ID in both files.</dd></div>
           <div><dt><code>gross</code></dt><dd data-label="grossField">Profit or loss before fees, up to two decimal places.</dd></div>
