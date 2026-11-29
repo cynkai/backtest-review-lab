@@ -10,7 +10,7 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=3">
+  <link rel="stylesheet" href="compare.css?v=4">
   <link rel="stylesheet" href="compare-share.css?v=6">
   <script defer src="ledger-core.js?v=3"></script>
   <script defer src="column-settings.js?v=1"></script>
@@ -19,7 +19,7 @@
   <script defer src="result-link.js?v=1"></script>
   <script defer src="compare-share.js?v=6"></script>
   <script defer src="pilot-metrics.js?v=2"></script>
-  <script defer src="compare-app.js?v=9"></script>
+  <script defer src="compare-app.js?v=10"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -148,11 +148,39 @@
       </div>
       <details id="compare-contributors" class="evidence">
         <summary data-label="contributors">Inspect individual trades</summary>
-        <p id="contributor-count" class="fine"></p>
-        <table id="contributor-table" aria-describedby="contributor-count" aria-label="Individual trades">
-          <thead><tr><th scope="col">trade_id</th><th scope="col" data-label="group">Group</th><th scope="col" data-label="impact">Impact</th></tr></thead>
-          <tbody id="contributor-rows"></tbody>
+        <div id="contributor-controls">
+          <div>
+            <label for="contributor-search" data-label="searchId">Search trade ID (case-sensitive)</label>
+            <input id="contributor-search" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-controls="contributor-table">
+          </div>
+          <div>
+            <label for="contributor-kind" data-label="group">Group</label>
+            <select id="contributor-kind" autocomplete="off" aria-controls="contributor-table">
+              <option value="" data-label="allGroups">All groups</option>
+              <option value="added" data-label="added">Added</option>
+              <option value="removed" data-label="removed">Removed</option>
+              <option value="matched" data-label="matched">In both</option>
+            </select>
+          </div>
+        </div>
+        <div class="contributor-pages">
+          <p id="contributor-count" class="fine" role="status" aria-atomic="true"></p>
+          <div id="contributor-navigation" hidden>
+            <button class="action secondary" type="button" id="contributor-prev" aria-controls="contributor-table" data-label="previousPage" disabled>Previous</button>
+            <button class="action secondary" type="button" id="contributor-next" aria-controls="contributor-table" data-label="nextPage" disabled>Next</button>
+          </div>
+        </div>
+        <table id="contributor-table" role="table" aria-describedby="contributor-note" aria-label="Individual trades">
+          <thead role="rowgroup"><tr role="row">
+            <th scope="col" role="columnheader" data-label="idColumn">Trade ID</th>
+            <th scope="col" role="columnheader" data-label="group">Group</th>
+            <th scope="col" role="columnheader" data-label="baselineNet">Baseline net</th>
+            <th scope="col" role="columnheader" data-label="candidateNet">Candidate net</th>
+            <th scope="col" role="columnheader" data-label="impact">Impact</th>
+          </tr></thead>
+          <tbody id="contributor-rows" role="rowgroup"></tbody>
         </table>
+        <p id="contributor-note" class="fine" data-label="contributorNote">Largest absolute impact first. A dash (—) means the trade is absent from that run.</p>
       </details>
       <section id="compare-share" hidden></section>
       <div class="compare-report-line">
