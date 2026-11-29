@@ -24,6 +24,8 @@ for (const secret of ["unused-private-header", "private-ledger-id", "private-not
   assert.equal(serialized.includes(secret), false, secret);
 }
 assert.deepEqual(parse(serialized), expected);
+assert.equal(serialized, JSON.stringify(expected, null, 2) + "\n");
+assert.equal(stringify({ ...baseline, amountFormat: "plain" }, { ...candidate, amountFormat: "plain" }), serialized);
 
 // Given the saved definitions, when resolved against reordered headers, both independent delimiters remain authoritative.
 const reorderedBaseline = 'extra;요금;" 거래 ID ";"수익;전"\nignored;1;private-ledger-id;12\n';
@@ -46,6 +48,39 @@ function rejects(fn, code = "columnSettings", side) {
     assert.equal(error.message.includes("private"), false);
     return true;
   });
+}
+
+const groupedCandidate = { ...candidate, amountFormat: "grouped", text: candidateText, filename: "private-ledger.csv" };
+const expectedV2 = {
+  version: 2,
+  baseline: { ...expected.baseline, amountFormat: "plain" },
+  candidate: { ...expected.candidate, amountFormat: "grouped" }
+};
+assert.deepEqual(JSON.parse(stringify(baseline, groupedCandidate)), expectedV2);
+assert.deepEqual(parse(stringify(baseline, groupedCandidate)), expectedV2);
+const regroupedCandidate = reorderedCandidate.replace("\t15\t", "\t1,500.50\t");
+const v2Columns = {
+  baseline: resolve(reorderedBaseline, expectedV2.baseline, "baseline"),
+  candidate: resolve(regroupedCandidate, expectedV2.candidate, "candidate")
+};
+assert.deepEqual(v2Columns.baseline, resolved.baseline);
+assert.equal(v2Columns.candidate.amountFormat, "grouped");
+assert.equal(compareRuns(reorderedBaseline, regroupedCandidate, { columns: v2Columns }).netDelta, 148850);
+assert.deepEqual(parse(stringify(v2Columns.baseline, v2Columns.candidate)), expectedV2);
+assert.equal(parse(stringify(groupedCandidate, baseline)).baseline.amountFormat, "grouped");
+assert.deepEqual(parse(stringify(groupedCandidate, groupedCandidate)).candidate, expectedV2.candidate);
+assert.deepEqual(parse(JSON.stringify({ ...expectedV2, candidate: { ...expected.candidate, amountFormat: "plain" } })),
+  { ...expectedV2, candidate: { ...expected.candidate, amountFormat: "plain" } });
+for (const invalidFormat of [null, "", "auto", false, 1, ["grouped"]]) {
+  rejects(() => parse(JSON.stringify({ ...expectedV2, candidate: { ...expected.candidate, amountFormat: invalidFormat } })));
+  rejects(() => stringify({ ...baseline, amountFormat: invalidFormat }, candidate));
+  rejects(() => resolve(candidateText, { ...expected.candidate, amountFormat: invalidFormat }, "candidate"),
+    "columnSettings", "candidate");
+}
+for (const invalid of [{ ...expectedV2, version: 3 }, { ...expectedV2, version: 1 },
+  { ...expected, baseline: expectedV2.baseline }, { ...expectedV2, baseline: expected.baseline },
+  { ...expectedV2, candidate: expected.candidate }, { ...expectedV2, candidate: { ...expectedV2.candidate, extra: true } }]) {
+  rejects(() => parse(JSON.stringify(invalid)));
 }
 
 // Given malformed or unsupported input, when parsed, only a stable settings error is exposed.

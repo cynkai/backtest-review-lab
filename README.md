@@ -70,11 +70,13 @@ Anyone with the link can read the selected figures and forward it. The figures a
 
 To measure a pilot, choose **Share KakaoTalk link…** and select KakaoTalk in the phone’s share sheet, or choose **Copy KakaoTalk link** and paste it into the chat. Both actions share the same measured link. The private report counts browsers that opened a valid result and those that followed the button and successfully compared two local files within one hour. Comparing an unchanged practice file in either slot skips the completion count, even when the file has been renamed. Each browser counts once per UTC month. The report measures links prepared for KakaoTalk wherever they are opened. [How the count works](metrics/README.md)
 
-For example, if your export contains `Ticket`, `Before costs` and `Execution cost`, select them for trade ID, gross P&L and fees respectively. Enter amounts as plain decimals, such as `-12.50`, with up to two places. Each file supports up to 10,000 trades and 1 MB. For manual column selection in an export wider than 500 columns, remove unused columns first.
+For example, if your export contains `Ticket`, `Before costs` and `Execution cost`, select them for trade ID, gross P&L and fees respectively. Each file supports up to 10,000 trades and 1 MB. For manual column selection in an export wider than 500 columns, remove unused columns first.
+
+**Amounts copied from a spreadsheet.** If one ledger uses amounts such as `1,234.50`, open its column settings and change **Amount format** to **Comma grouping (1,234.56)**. This reads `1,234` as 1234. Both formats use a decimal point and allow up to two decimal places. In a comma-separated CSV, a field containing a comma must be quoted (`"1,234.50"`). Cells pasted from a spreadsheet are usually tab-separated and need no extra quotes. The other ledger can use plain amounts.
 
 **Reuse your column selections.** After a successful comparison, replacing a file on the same side with the same headers, order and separator reuses its column choices in that tab. To use them on another day, choose **Save local column settings (.json)** below the results to download `backtest-columns.json`. On a new comparison, choose both ledgers, load the JSON, then compare. The saved file matches columns by their exact names, so you can reorder them or add unrelated columns. If either ledger no longer matches, the page identifies which side needs attention.
 
-The JSON contains the selected header names and separators for each ledger. Trade rows, amounts, filenames and unused columns stay out of this file. Settings are loaded from your device and do not enter the shared result or pilot counter.
+The JSON contains the selected header names and separators for each ledger. When you choose comma grouping, it also records the amount format for each side. Existing settings files use plain amounts. Trade rows, monetary values, filenames and unused columns stay out of this file. Settings are loaded from your device and do not enter the shared result or pilot counter.
 
 [![Example comparison card with four trades in each run and a net P&L change of minus 15.](docs/cards/comparison-example-en.png)](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1)
 
@@ -138,7 +140,9 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 node scripts/audit-ledger.mjs --lang ko --allow-cp949 --auto-columns docs/examples/korean-baseline.csv --compare docs/examples/korean-revision.txt
 ```
 
-거래 ID나 손익 열을 직접 골랐다면, 다음번에 같은 탭에서 열 이름·순서·구분 문자가 같은 파일로 바꿀 때 그 선택을 다시 씁니다. 다음 작업에도 쓰려면 비교 결과 아래의 **로컬 열 설정 저장 (.json)**을 눌러 `backtest-columns.json`을 저장하세요. 새 원장 두 개를 고르고 이 파일을 불러오면 열 순서가 달라져도 이름으로 연결합니다. 설정 파일에는 양쪽에서 선택한 열 이름과 구분 문자만 담깁니다. CLI에서도 다음과 같이 같은 설정으로 비교할 수 있습니다.
+금액에 `1,234.50`처럼 천 단위 쉼표가 있으면 해당 원장의 열 설정을 열고 **금액 형식**에서 **천 단위 쉼표 (1,234.56)**를 고르세요. 이 형식에서 `1,234`는 1234이며, 소수점은 마침표로 두 자리까지 입력합니다. 쉼표로 열을 나눈 CSV에서는 `"1,234.50"`처럼 금액을 큰따옴표로 감쌉니다. 엑셀에서 탭으로 나뉜 셀을 복사해 붙여넣을 때는 따옴표를 덧붙일 필요가 없습니다.
+
+거래 ID나 손익 열을 직접 골랐다면, 다음번에 같은 탭에서 열 이름·순서·구분 문자가 같은 파일로 바꿀 때 그 선택을 다시 씁니다. 다음 작업에도 쓰려면 비교 결과 아래의 **로컬 열 설정 저장 (.json)**을 눌러 `backtest-columns.json`을 저장하세요. 새 원장 두 개를 고르고 이 파일을 불러오면 열 순서가 달라져도 이름으로 연결합니다. 천 단위 쉼표를 사용하면 열 이름·구분 문자와 함께 원장별 금액 형식도 저장합니다. 기존 설정 파일은 쉼표 없는 금액에 그대로 쓸 수 있습니다. CLI에서도 다음과 같이 같은 설정으로 비교할 수 있습니다.
 
 ```sh
 node scripts/audit-ledger.mjs --lang ko --column-settings backtest-columns.json baseline.csv --compare revised.tsv
