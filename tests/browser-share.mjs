@@ -17,7 +17,7 @@ export async function verifyComparisonSharing(page) {
   const text = await page.locator("#share-preview").inputValue();
   assert.ok(text.includes("+10.00"));
   assert.ok(!text.includes("private-id-must-stay-local"));
-  assert.ok(text.includes("https://cynkai.github.io/backtest-review-lab/compare.html?lang=en"));
+  assert.ok(text.includes("https://cynkai.github.io/backtest-review-lab/result.html?lang=en#v1."));
   assert.equal(await page.locator("#share-image").getAttribute("href"), await page.locator("#share-card-preview").getAttribute("src"));
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#share-image").click()]);
   const chunks = [];
@@ -50,7 +50,7 @@ export async function verifyComparisonSharing(page) {
   assert.equal(await page.evaluate(() => document.activeElement.id), "share-currency");
   assert.ok((await page.locator("#share-preview").inputValue()).includes("Amounts in USD, after fees."));
   assert.ok((await page.locator("#share-preview").inputValue()).includes("+10.00"));
-  assert.deepEqual(await page.locator(".share-overview dd").allTextContents(), ["10.00 USD", "20.00 USD", "+10.00 USD"]);
+  assert.deepEqual(await page.locator(".share-overview dd").allTextContents(), ["10.00 USD · 1 trade", "20.00 USD · 1 trade", "+10.00 USD"]);
   await page.evaluate(() => Object.defineProperty(navigator, "share", {configurable:true, value:async ({files}) => {
     globalThis.sharedImageBytes = [...new Uint8Array(await files[0].arrayBuffer())];
   }}));
@@ -146,6 +146,63 @@ export async function verifyComparisonSharing(page) {
     globalThis.COMPARE_SHARE.render(globalThis.shareTestResult,"en");
   });
   assert.equal(await page.locator("#share-native").isHidden(), true);
+  assert.equal(await page.locator("#share-link-native").isHidden(), true);
+  const address = page.url();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", {configurable:true, value:payload => typeof payload.url === "string"});
+    Object.defineProperty(navigator, "share", {configurable:true, value:async payload => {globalThis.sharedLinkPayload = payload;}});
+    Object.defineProperty(navigator, "clipboard", {configurable:true, value:undefined});
+    globalThis.COMPARE_SHARE.render(globalThis.shareTestResult,"en");
+  });
+  const link = await page.locator("#share-link-open").getAttribute("href");
+  assert.ok(link.startsWith("https://cynkai.github.io/backtest-review-lab/result.html?lang=en#v1."));
+  assert.equal(await page.locator("#share-link-groups").isChecked(), false);
+  assert.equal(await page.locator("#share-link-overview > div").count(), 3);
+  assert.equal(await page.evaluate(url => RESULT_LINK.decode(new URL(url).hash).attribution, link), null);
+  await page.locator("#share-link-copy").click();
+  assert.equal(await page.evaluate(() => document.activeElement.id), "share-link-preview");
+  assert.equal(await page.locator("#share-link-preview").inputValue(), link);
+  assert.equal(await page.locator("#share-link-preview").evaluate(node => node.selectionEnd - node.selectionStart), link.length);
+  assert.equal(await page.locator("#share-link-preview").isVisible(), true);
+  await page.locator("#share-link-native").click();
+  assert.deepEqual(await page.evaluate(() => globalThis.sharedLinkPayload), {url:link});
+  await page.evaluate(() => Object.defineProperty(navigator, "share", {configurable:true, value:async () => {throw new DOMException("Dismissed", "AbortError");}}));
+  await page.locator("#share-link-native").click();
+  assert.equal(await page.locator("#share-link-status").innerText(), "Share dialog closed.");
+  assert.equal(await page.locator("#share-link-native").isEnabled(), true);
+  await page.locator("#share-link-groups").check();
+  assert.equal(await page.locator("#share-link-overview > div").count(), 6);
+  const expandedLink = await page.locator("#share-link-open").getAttribute("href");
+  assert.notEqual(expandedLink, link);
+  assert.notEqual(await page.evaluate(url => RESULT_LINK.decode(new URL(url).hash).attribution, expandedLink), null);
+  await page.locator("#share-currency").selectOption("KRW");
+  await page.evaluate(() => COMPARE_SHARE.render(globalThis.shareTestResult, "ko"));
+  assert.equal(await page.locator("#share-link-groups").isChecked(), true);
+  assert.equal(await page.locator("#share-currency").inputValue(), "KRW");
+  const koreanLink = await page.locator("#share-link-open").getAttribute("href");
+  assert.ok(koreanLink.includes("?lang=ko#"));
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {configurable:true, value:{writeText:async text => {globalThis.copiedShareText = text;}}}));
+  await page.locator("#share-link-copy").click();
+  assert.equal(await page.evaluate(() => globalThis.copiedShareText), koreanLink);
+  assert.equal(page.url(), address);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", {configurable:true, value:payload => {
+      globalThis.pendingSharePayload = payload;
+      return new Promise(resolve => {globalThis.finishShare = resolve;});
+    }});
+  });
+  await page.locator("#share-link-native").click();
+  await page.evaluate(() => COMPARE_SHARE.render(globalThis.shareTestResult, "en"));
+  assert.equal(await page.locator("#share-link-native").isDisabled(), true);
+  await page.evaluate(() => globalThis.finishShare());
+  await page.waitForFunction(() => !document.getElementById("share-link-native").disabled);
+  assert.equal(await page.locator("#share-link-status").innerText(), "");
+  await page.evaluate(() => {
+    COMPARE_SHARE.render(null, "en");
+    COMPARE_SHARE.render(globalThis.shareTestResult, "en");
+  });
+  assert.equal(await page.locator("#share-link-groups").isChecked(), false);
+  assert.equal(await page.locator("#share-currency").inputValue(), "");
   await page.evaluate(() => {
     globalThis.COMPARE_SHARE.render(null,"ko");
     for (const [key, descriptor] of Object.entries(globalThis.shareNavigatorDescriptors)) {
