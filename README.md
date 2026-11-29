@@ -2,7 +2,7 @@
 
 An entry filter takes a strategy’s win rate from 60.0% to 66.7%. The author says it made more money. Would you approve the change?
 
-[Try the five-trade case](https://cynkai.github.io/backtest-review-lab/?case=filter&lang=en) · [Audit your own CSV](https://cynkai.github.io/backtest-review-lab/ledger.html) · [한국어로 풀기](https://cynkai.github.io/backtest-review-lab/?case=filter&lang=ko)
+[Try the five-trade case](https://cynkai.github.io/backtest-review-lab/?case=filter&lang=en) · [Audit your own CSV](https://cynkai.github.io/backtest-review-lab/ledger.html) · [Compare two runs](https://cynkai.github.io/backtest-review-lab/compare.html) · [한국어로 풀기](https://cynkai.github.io/backtest-review-lab/?case=filter&lang=ko)
 
 [![Backtest Review Lab question card. The win rate went up. Did the profit?](docs/cards/filter-en.png)](https://cynkai.github.io/backtest-review-lab/?case=filter&lang=en)
 
@@ -54,6 +54,19 @@ node scripts/audit-ledger.mjs --lang ko - < docs/sample-ledger.csv
 
 In JSON, monetary fields are in hundredths of the account currency. Counts and wins are numbers of trades. A file path or `-` for standard input accepts the same UTF-8 CSV and 1 MB limit as file selection.
 
+## Compare two backtest runs
+
+The sample revision earns 14 after fees. The baseline earns 29. A new trade adds 8, a missing winner costs 20, and a trade present in both earns 3 less. Together these account for the entire change of −15. [Explore the worked example](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1) · [Baseline CSV](docs/sample-baseline.csv) · [Candidate CSV](docs/sample-candidate.csv)
+
+Supply one UTF-8 CSV per run in the same account currency. Use a stable `trade_id` for the same trade in both runs, unique within each file. IDs are case-sensitive text, so `001` and `1` are distinct. Each row needs `gross` and `fees`. If your export includes `kept`, the comparison uses rows marked `1`. Otherwise it includes every row. A header-only file represents a run with no trades. Keep each file in its own closing order for drawdown.
+
+The browser lists up to ten trades with the largest absolute impact. Its downloadable Markdown and the CLI's Markdown and JSON contain aggregates. Both input files are processed locally.
+
+```sh
+node scripts/audit-ledger.mjs docs/sample-baseline.csv --compare docs/sample-candidate.csv
+node scripts/audit-ledger.mjs --format json docs/sample-baseline.csv --compare docs/sample-candidate.csv
+```
+
 ## Reproduce a verdict
 
 Open the code panel after a verdict. Choose a language and download its source file. Each file runs independently with the standard library. From the directory containing the downloaded file, use the command for your language.
@@ -90,6 +103,8 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 내 거래를 비교할 때는 청산 순서대로 `gross`(수수료 전 손익), `fees`(거래당 총수수료), `kept`(필터 통과 1, 제외 0)를 넣으세요. 전체 거래와 필터 통과 거래의 승률, 순손익, 실현 손익 기준 최대 낙폭을 비교할 수 있습니다. 계산은 브라우저에서 이루어집니다. [내 거래 원장 검토](https://cynkai.github.io/backtest-review-lab/ledger.html?lang=ko)
 
 누적 순손익 차트에서 거래 순번을 움직이면 해당 거래까지의 전체 손익과 필터 적용 손익을 확인할 수 있습니다. 화면에서 집계 리포트를 Markdown으로 내려받거나, 로컬 저장소에서 `node scripts/audit-ledger.mjs --lang ko docs/sample-ledger.csv`로 같은 리포트를 만들 수 있습니다.
+
+전략 수정 전후를 비교할 때는 같은 통화로 작성한 두 CSV에 `trade_id,gross,fees`를 넣으세요. 같은 거래에는 양쪽에 같은 ID를 씁니다. 예제에서는 승률이 75%로 같아도 순손익은 29에서 14로 줄어듭니다. 신규·제외·공통 거래가 각각 얼마를 더하고 뺐는지 확인해 보세요. [한국어 예제로 두 백테스트 비교](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=1)
 
 문제 목록에서 답한 문제 수를 확인할 수 있습니다. 모든 문제에 답하면 최종 검토 화면에서 문제별 첫 판정과 검토자 판정을 비교할 수 있습니다. 전체 판정, 문제별 활동 시간, 판정 전 근거 열람 여부를 스프레드시트용 TSV로 복사하거나 내려받을 수 있습니다. 결과는 현재 페이지를 열어 둔 동안만 메모리에 남습니다.
 

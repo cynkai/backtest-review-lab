@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { verifyRunComparison } from "./browser-run-diff.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const docs = resolve(fileURLToPath(new URL("../docs/", import.meta.url)));
@@ -187,6 +188,7 @@ async function verifyExperiments(page, origin) {
   assert.equal(await page.locator("#ledger-review").isHidden(), true);
   await page.getByRole("button", { name: "Request changes", exact: true }).click();
   assert.equal(await page.locator("#ledger-review").getAttribute("href"), "ledger.html?lang=en");
+  assert.equal(await page.locator("#compare-runs").getAttribute("href"), "compare.html?lang=en");
   const sheet = page.locator("#experiment");
   const value = key => sheet.locator('[data-value="' + key + '"]').textContent();
   assert.equal(await value("net"), "+$5");
@@ -209,6 +211,7 @@ async function verifyExperiments(page, origin) {
   await page.locator("#korean").click();
   assert.equal(await value("net"), "+$25");
   assert.equal(await page.locator("#ledger-review").getAttribute("href"), "ledger.html?lang=ko");
+  assert.equal(await page.locator("#compare-runs").getAttribute("href"), "compare.html?lang=ko");
   assert.equal(await page.locator("#choices [aria-pressed=true]").textContent(), "수정 요청");
   for (const input of await sheet.getByRole("checkbox").all()) await input.uncheck();
   assert.equal(await value("wins"), "해당 없음");
@@ -357,6 +360,7 @@ async function verifyOfflineReview(page) {
   await page.locator("#case-links a").first().click();
   assert.equal(await page.locator("#choices button[aria-pressed=true]").textContent(), "수정 요청");
   await verifyLedgerAudit(page, new URL("../docs/ledger.html?lang=en", import.meta.url).href, true);
+  await verifyRunComparison(page, new URL("../docs/compare.html?lang=en", import.meta.url).href);
   console.log("Offline browser review passed.");
 }
 
@@ -379,6 +383,8 @@ try {
   console.log("Filter and commission experiments passed.");
   await verifyLedgerAudit(page, "http://127.0.0.1:" + server.address().port + "/ledger.html?lang=en");
   console.log("CSV trade review passed.");
+  await verifyRunComparison(page, "http://127.0.0.1:" + server.address().port + "/compare.html?lang=en");
+  console.log("Two-run comparison passed.");
   await verifyOfflineReview(page);
   assert.deepEqual(pageErrors, []);
 } finally {

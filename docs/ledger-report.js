@@ -10,6 +10,10 @@
       drawdown: "Maximum drawdown",
       exclusions: "Excluded trades", amount: "Amount",
       missedGains: "Gains given up", avoidedLosses: "Losses avoided",
+      compareTitle: "Backtest run comparison", baseline: "Baseline", candidate: "Candidate",
+      source: "Trades by ID", impact: "Impact on net P&L", added: "Added", removed: "Removed", matched: "In both runs",
+      inclusion: "Each run includes rows with kept = 1, or all rows when kept is absent.",
+      netChange: "Change in net P&L", changeNote: "The impacts sum to candidate net P&L minus baseline net P&L. Both runs use the same account currency.",
       note: "Maximum drawdown is the largest drop from a prior peak in cumulative net P&L, starting at zero and following closed-trade row order."
     },
     ko: {
@@ -20,6 +24,10 @@
       drawdown: "최대 낙폭",
       exclusions: "제외 거래", amount: "금액",
       missedGains: "제외한 이익", avoidedLosses: "피한 손실",
+      compareTitle: "백테스트 실행 결과 비교", baseline: "기준", candidate: "수정 후",
+      source: "거래 ID 기준", impact: "순손익에 미친 영향", added: "추가 거래", removed: "제거 거래", matched: "공통 거래",
+      inclusion: "각 원장에서 kept가 1인 거래를 집계했습니다. kept 열이 없으면 모든 거래를 집계합니다.",
+      netChange: "순손익 변화", changeNote: "각 항목의 영향을 합하면 수정 후 순손익에서 기준 순손익을 뺀 값이 됩니다. 두 원장은 같은 통화 단위를 사용합니다.",
       note: "누적 순손익은 0에서 시작해 원장의 청산 순서대로 더합니다. 최대 낙폭은 누적 순손익이 앞선 고점에서 가장 크게 떨어진 금액입니다."
     }
   };
@@ -37,6 +45,19 @@
     return (tenths / 10).toFixed(1) + "%";
   }
 
+  function totalsTable(terms, leftHeading, rightHeading, left, right) {
+    return [
+      `| ${terms.measure} | ${leftHeading} | ${rightHeading} |`,
+      "| --- | ---: | ---: |",
+      `| ${terms.count} | ${left.count} | ${right.count} |`,
+      `| ${terms.winRate} | ${winRate(left)} | ${winRate(right)} |`,
+      `| ${terms.gross} | ${amount(left.gross)} | ${amount(right.gross)} |`,
+      `| ${terms.fees} | ${amount(left.fees)} | ${amount(right.fees)} |`,
+      `| ${terms.net} | ${amount(left.net)} | ${amount(right.net)} |`,
+      `| ${terms.drawdown} | ${amount(left.drawdown)} | ${amount(right.drawdown)} |`
+    ];
+  }
+
   function toMarkdown(result, language = "en") {
     const terms = language === "ko" ? labels.ko : labels.en;
     const { all, kept, missedGains, avoidedLosses } = result;
@@ -45,14 +66,7 @@
       "",
       terms.units,
       "",
-      `| ${terms.measure} | ${terms.all} | ${terms.kept} |`,
-      "| --- | ---: | ---: |",
-      `| ${terms.count} | ${all.count} | ${kept.count} |`,
-      `| ${terms.winRate} | ${winRate(all)} | ${winRate(kept)} |`,
-      `| ${terms.gross} | ${amount(all.gross)} | ${amount(kept.gross)} |`,
-      `| ${terms.fees} | ${amount(all.fees)} | ${amount(kept.fees)} |`,
-      `| ${terms.net} | ${amount(all.net)} | ${amount(kept.net)} |`,
-      `| ${terms.drawdown} | ${amount(all.drawdown)} | ${amount(kept.drawdown)} |`,
+      ...totalsTable(terms, terms.all, terms.kept, all, kept),
       "",
       `| ${terms.exclusions} | ${terms.amount} |`,
       "| --- | ---: |",
@@ -64,5 +78,29 @@
     ].join("\n");
   }
 
-  globalThis.LEDGER_REPORT = { toMarkdown };
+  function compareMarkdown(result, language = "en") {
+    const terms = language === "ko" ? labels.ko : labels.en;
+    const { baseline, candidate, netDelta, attribution } = result;
+    const impacts = ["added", "removed", "matched"].map(kind =>
+      `| ${terms[kind]} | ${attribution[kind].count} | ${amount(attribution[kind].impact)} |`);
+    return [
+      "# " + terms.compareTitle,
+      "",
+      terms.inclusion,
+      "",
+      ...totalsTable(terms, terms.baseline, terms.candidate, baseline, candidate),
+      "",
+      `| ${terms.source} | ${terms.count} | ${terms.impact} |`,
+      "| --- | ---: | ---: |",
+      ...impacts,
+      `| **${terms.netChange}** | | **${amount(netDelta)}** |`,
+      "",
+      terms.changeNote,
+      "",
+      terms.note,
+      ""
+    ].join("\n");
+  }
+
+  globalThis.LEDGER_REPORT = { toMarkdown, compareMarkdown };
 })();
