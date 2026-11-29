@@ -112,11 +112,15 @@
     return { rows, header };
   }
 
-  function inspectColumns(csvText, { delimiter } = {}) {
+  function inspectColumns(csvText, { delimiter, mapping: selectedMapping } = {}) {
     checkInput(csvText);
     delimiter ??= detectDelimiter(csvText);
     const { header } = readHeader(csvText, delimiter);
     const headers = header.fields;
+    if (selectedMapping !== undefined) {
+      const mapping = mappedNames(headers, selectedMapping, header.line);
+      return { headers, delimiter, mapping, requiresKept: matchingColumns(headers, "kept").length > 0 };
+    }
     const mapping = {};
     for (const field of Object.keys(columnAliases)) {
       const matches = matchingColumns(headers, field);
