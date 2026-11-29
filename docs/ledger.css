@@ -14,10 +14,18 @@
 .ledger-workspace {
   display: grid;
   grid-template-columns: minmax(0, .84fr) minmax(0, 1.16fr);
-  gap: clamp(1rem, 4.1vw, 3.8rem);
+  grid-template-areas: "input comparison" "chart chart" "guide guide";
+  gap: clamp(1.35rem, 2.65vw, 1.9rem) clamp(1rem, 4.1vw, 3.8rem);
   border-top: 1px solid var(--ink);
   padding-top: 1.2rem;
 }
+.ledger-workspace:has(#ledger-results[hidden]) {
+  grid-template-areas: "input guide";
+}
+#ledger-form { grid-area: input; min-width: 0; }
+#ledger-results { grid-area: comparison; min-width: 0; }
+#ledger-curve { grid-area: chart; min-width: 0; }
+#ledger-guide { grid-area: guide; }
 .ledger-workspace h2 {
   margin: 0 0 .65rem;
   font: 620 1.65rem/1.2 var(--serif);
@@ -89,9 +97,6 @@
 #ledger-status:not(:empty) {
   margin-top: .45rem;
 }
-.ledger-reading {
-  min-width: 0;
-}
 .ledger-guide {
   border-block: 1px solid var(--rule);
   padding: 1rem clamp(.9rem, 2.2vw, 1.55rem);
@@ -122,8 +127,20 @@
   font-size: .9rem;
   font-weight: 620;
 }
-.ledger-results {
-  margin-bottom: 1.15rem;
+.ledger-result-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 .55rem;
+  margin-bottom: .4rem;
+}
+.ledger-result-header h2 {
+  margin: 0;
+}
+.ledger-result-header .action {
+  padding-inline: 0;
+  font-size: .86rem;
 }
 .ledger-results table {
   table-layout: fixed;
@@ -168,7 +185,11 @@
 @media (max-width: 47rem) {
   .ledger-workspace {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "input" "comparison" "chart" "guide";
     gap: 1.35rem;
+  }
+  .ledger-workspace:has(#ledger-results[hidden]) {
+    grid-template-areas: "input" "guide";
   }
 }
 @media (max-width: 26rem) {
