@@ -83,6 +83,56 @@ assert.equal(configured(limit, config.mapping)().candidate.count, 10_000);
 rejects(configured(limit + "last;1;0;1", config.mapping), "tooMany", 10_002, "candidate");
 assert.equal(configured(mappedHeader, config.mapping)().candidate.count, 0);
 
+const commaCsv = 'trade_id,gross,fees,note\n"1,234","-1,234.50","1,000","4,500"\n1234,0.01,0,ignored\n';
+const plainCsv = "trade_id;gross;fees\n1,234;-1234.50;1000\n1234;0.01;0\n";
+const plainColumns = inspectColumns(plainCsv);
+const groupedColumns = inspectColumns(commaCsv, { amountFormat: "grouped" });
+assert.equal(groupedColumns.amountFormat, "grouped");
+assert.deepEqual(inspectColumns(commaCsv, { amountFormat: "plain" }), inspectColumns(commaCsv));
+assert.deepEqual(inspectColumns(commaCsv, groupedColumns), groupedColumns);
+const sameAmounts = compareRuns(commaCsv, plainCsv, {
+  columns: { baseline: groupedColumns, candidate: plainColumns }, includeTrades: true
+});
+assert.deepEqual(sameAmounts.baseline, sameAmounts.candidate);
+assert.equal(sameAmounts.baseline.net, -223449);
+assert.deepEqual(sameAmounts.attribution.matched, { count: 2, impact: 0 });
+assert.deepEqual(sameAmounts.trades, []);
+rejects(() => compareRuns(commaCsv, commaCsv, { columns: { candidate: groupedColumns } }),
+  "groupedAmount", 2, "baseline");
+rejects(() => compareRuns(commaCsv, commaCsv, { columns: { baseline: groupedColumns } }),
+  "groupedAmount", 2, "candidate");
+rejects(() => compareRuns(canonical, 'trade_id,gross,fees\nA,1,234,0',
+  { columns: { candidate: groupedColumns } }), "shape", 2, "candidate");
+rejects(() => inspectColumns(commaCsv, { amountFormat: "auto" }), "amountFormat");
+rejects(() => compareRuns(canonical, commaCsv, { columns: { candidate: { ...groupedColumns, amountFormat: null } } }),
+  "amountFormat", undefined, "candidate");
+
+const amountHeader = "trade_id;gross;fees\n";
+function compareAmount(gross, fees, amountFormat) {
+  const options = inspectColumns(amountHeader, { amountFormat });
+  return compareRuns(canonical, amountHeader + "A;" + gross + ";" + fees, { columns: { candidate: options } });
+}
+assert.equal(compareAmount("1,000,000,000.00", "999,999,999.99", "grouped").candidate.net, 1);
+assert.equal(compareAmount("-123,456.7", "8,765.4", "grouped").candidate.net, -13222210);
+assert.equal(compareAmount("00012.34", "000.01", "grouped").candidate.net, 1233);
+for (const format of ["plain", "grouped"]) {
+  for (const value of ["0,123", "01,234", "000,123", "1234,567", "1,00", "12,34,567", "1,,000",
+    "1.234,56", "1,234.567", "1,234.", "1,234e0", "$1,234", "+1,234", " 1,234", "1 234", "1,234 "]) {
+    rejects(() => compareAmount(value, "0", format), "gross", 2, "candidate");
+    rejects(() => compareAmount("0", value, format), "fees", 2, "candidate");
+  }
+  rejects(() => compareAmount("1,000,000,000.01", "0", format), "gross", 2, "candidate");
+  rejects(() => compareAmount("0", "1,000,000,001", format), "fees", 2, "candidate");
+  rejects(() => compareAmount("0", "-1,000", format), "fees", 2, "candidate");
+}
+rejects(() => compareAmount("0", "9,876.5", "plain"), "groupedAmount", 2, "candidate");
+const multiline = 'trade_id,gross,fees\n"multi\nline",0,0\nprivate-trade-id,"12,345",0';
+assert.throws(() => compareRuns(canonical, multiline), error =>
+  error.code === "groupedAmount" && error.side === "candidate" && error.line === 4 &&
+  error.message.includes("this ledger") && !error.message.includes("12,345") && !error.message.includes("private-trade-id"));
+rejects(() => review('gross,fees,kept\n"1,234",0,1'), "gross", 2);
+rejects(() => review('gross,fees,kept\n0,"1,234",1'), "fees", 2);
+
 rejects(() => compareRuns(canonical, explicit), "header", 1, "candidate");
 assert.equal(review("gross,fees,kept\n1,0,1").kept.net, 100);
 console.log("Column import passed for bilingual mapping, independent delimiters, exact IDs, exclusions, strict amounts, line diagnostics and limits.");

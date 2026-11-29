@@ -5,6 +5,7 @@
   const maxTrades = 10_000;
   const maxCents = 100_000_000_000;
   const amountPattern = /^-?[0-9]+(?:\.[0-9]{1,2})?$/;
+  const groupedAmountPattern = /^-?[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?$/;
 
   function fail(code, message, line) {
     const error = new Error(message);
@@ -112,21 +113,29 @@
     return { rows, header };
   }
 
-  function inspectColumns(csvText, { delimiter, mapping: selectedMapping } = {}) {
+  function checkAmountFormat(format = "plain") {
+    if (format !== "plain" && format !== "grouped") fail("amountFormat", "Choose a supported amount format.");
+    return format;
+  }
+
+  function inspectColumns(csvText, { delimiter, mapping: selectedMapping, amountFormat } = {}) {
     checkInput(csvText);
     delimiter ??= detectDelimiter(csvText);
     const { header } = readHeader(csvText, delimiter);
     const headers = header.fields;
-    if (selectedMapping !== undefined) {
-      const mapping = mappedNames(headers, selectedMapping, header.line);
-      return { headers, delimiter, mapping, requiresKept: matchingColumns(headers, "kept").length > 0 };
+    let mapping;
+    if (selectedMapping === undefined) {
+      mapping = {};
+      for (const field of Object.keys(columnAliases)) {
+        const matches = matchingColumns(headers, field);
+        mapping[field] = headers.includes(field) ? field : matches.length === 1 ? matches[0] : "";
+      }
+    } else {
+      mapping = mappedNames(headers, selectedMapping, header.line);
     }
-    const mapping = {};
-    for (const field of Object.keys(columnAliases)) {
-      const matches = matchingColumns(headers, field);
-      mapping[field] = headers.includes(field) ? field : matches.length === 1 ? matches[0] : "";
-    }
-    return { headers, delimiter, mapping, requiresKept: matchingColumns(headers, "kept").length > 0 };
+    const columns = { headers, delimiter, mapping, requiresKept: matchingColumns(headers, "kept").length > 0 };
+    if (checkAmountFormat(amountFormat) === "grouped") columns.amountFormat = amountFormat;
+    return columns;
   }
 
   function mappedNames(headers, mapping, line) {
@@ -143,14 +152,20 @@
     return mapping;
   }
 
-  function readCents(value, column, line) {
+  function readCents(value, column, line, amountFormat) {
     const negative = value.startsWith("-");
     const message = column === "gross" ? "Gross must be a signed decimal amount with up to two decimal places."
       : "Fees must be a nonnegative decimal amount with up to two decimal places.";
-    if (!amountPattern.test(value) || (column === "fees" && negative)) fail(column, message, line);
+    const grouped = value.includes(",");
+    const valid = grouped ? amountFormat !== undefined && groupedAmountPattern.test(value) : amountPattern.test(value);
+    if (!valid || (column === "fees" && negative)) fail(column, message, line);
+    if (grouped) value = value.replaceAll(",", "");
     const [whole, fraction = ""] = (negative ? value.slice(1) : value).split(".");
     const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
     if (cents > maxCents) fail(column, "Amount exceeds the per-trade limit of 1,000,000,000.", line);
+    if (grouped && amountFormat === "plain") {
+      fail("groupedAmount", "Choose the thousands-comma amount format for this ledger to read grouped amounts.", line);
+    }
     return negative && cents !== 0 ? -cents : cents;
   }
 
@@ -172,6 +187,7 @@
 
   function* readTrades(csvText, requireIds, columns) {
     checkInput(csvText);
+    const amountFormat = requireIds ? checkAmountFormat(columns?.amountFormat) : undefined;
     const { rows, header } = readHeader(csvText, columns?.delimiter ?? ",");
     const names = header.fields;
     const required = requireIds ? ["trade_id", "gross", "fees"] : ["gross", "fees", "kept"];
@@ -192,8 +208,8 @@
       count++;
       if (count > maxTrades) fail("tooMany", "The CSV exceeds 10,000 trades.", line);
       if (fields.length !== names.length) fail("shape", "The row has a different number of fields than the header.", line);
-      const gross = readCents(fields[grossIndex], "gross", line);
-      const fees = readCents(fields[feeIndex], "fees", line);
+      const gross = readCents(fields[grossIndex], "gross", line, amountFormat);
+      const fees = readCents(fields[feeIndex], "fees", line, amountFormat);
       const selection = keptIndex === -1 ? "1" : fields[keptIndex];
       if (selection !== "0" && selection !== "1") fail("kept", "Kept must be 0 or 1.", line);
       const id = fields[idIndex];
