@@ -13,6 +13,8 @@
       imageHelp: "Choose KakaoTalk in the share sheet, then a chat. If it is missing, save the image and attach that file in KakaoTalk.",
       textHelp: "Choose KakaoTalk in the share sheet, then a chat. You can also copy the summary and paste it into your chat.",
       localHelp: "Save the image and attach that file in KakaoTalk, or copy the summary and paste it into a chat.",
+      linkHeading: "What the link shows", linkNote: "Anyone with this link can see and forward these figures. It contains no trade rows, IDs or filenames. Nothing is uploaded; the figures are stored in the link itself.",
+      groups: "Include added, removed and shared trade totals", linkCopy: "Copy result link", linkNative: "Share result link…", linkOpen: "Open recipient preview ↗", linkPreview: "Result link", linkCopied: "Result link copied. Paste it into your KakaoTalk chat.", linkFallback: "Select and copy the link below, then paste it into your chat.", linkHelp: "The recipient can open the results without your files, then compare their own files.", otherExports: "Image and text exports include the grouped totals below.",
       fullSize: "Open the image at full size",
       copy: "Copy summary", image: "Download image (.png)", text: "Preview text", copied: "Summary copied.",
       fallback: "Select and copy the summary below.", failed: "Image could not be prepared. You can copy the summary.",
@@ -28,6 +30,8 @@
       imageHelp: "공유 창에서 카카오톡과 보낼 채팅방을 고르세요. 카카오톡이 없으면 이미지를 저장한 뒤 채팅방에서 해당 파일을 첨부하세요.",
       textHelp: "공유 창에서 카카오톡과 보낼 채팅방을 고르세요. 요약을 복사해 채팅방에 붙여넣을 수도 있습니다.",
       localHelp: "이미지를 저장한 뒤 카카오톡 채팅방에서 해당 파일을 첨부하거나, 요약을 복사해 붙여넣으세요.",
+      linkHeading: "링크로 공개되는 내용", linkNote: "링크를 가진 사람은 이 수치를 보고 다시 전달할 수 있습니다. 거래 행·식별자·파일명은 포함하지 않습니다. 서버에 업로드하지 않고 링크 자체에 수치를 담습니다.",
+      groups: "추가·제외·공통 거래의 건수와 변화 금액도 포함", linkCopy: "결과 링크 복사", linkNative: "결과 링크 공유…", linkOpen: "받는 사람 화면 미리보기 ↗", linkPreview: "결과 링크", linkCopied: "결과 링크를 복사했습니다. 카카오톡 채팅방에 붙여넣으세요.", linkFallback: "아래 링크를 선택해 복사한 뒤 채팅방에 붙여넣으세요.", linkHelp: "받은 사람은 파일 없이 결과를 열고, 바로 자기 파일로 비교할 수 있습니다.", otherExports: "이미지와 텍스트 요약에는 아래의 그룹별 집계도 포함됩니다.",
       fullSize: "이미지 크게 보기",
       copy: "요약 복사", image: "이미지 다운로드 (.png)", text: "복사할 내용 보기", copied: "요약을 복사했습니다.",
       fallback: "아래 요약을 선택해 복사하세요.", failed: "이미지를 준비하지 못했습니다. 요약을 복사할 수 있습니다.",
@@ -38,6 +42,7 @@
   let imageUrl;
   let currency = "";
   let sharePending = false;
+  let includeGroups = false;
 
   function supportedShare(payload) {
     if (typeof navigator.share !== "function") return false;
@@ -70,7 +75,8 @@
     const base = { value: money(result.baseline.net), count: count(result.baseline.count) };
     const candidate = { value: money(result.candidate.net), count: count(result.candidate.count) };
     const delta = signed(result.netDelta);
-    const link = toolUrl + "?lang=" + language;
+    const toolLink = toolUrl + "?lang=" + language;
+    const link = "https://cynkai.github.io/backtest-review-lab/result.html?lang=" + language + globalThis.RESULT_LINK.encode(result, currency, includeGroups);
     const text = [
       terms.heading,
       terms.baseline + " · " + base.value + " · " + base.count,
@@ -80,7 +86,7 @@
       ...rows.map(row => row.label + " · " + row.count + " · " + row.value),
       "", terms.units, "Backtest Review Lab", link
     ].join("\n");
-    return {terms, base, candidate, delta, rows, text, link};
+    return {terms, base, candidate, delta, rows, text, link, toolLink};
   }
 
   function drawCard(data) {
@@ -131,7 +137,7 @@
       write(row.value, 1136, y, 30, 450, {align:"right", family:serif, weight:600});
       line(y + 24);
     }
-    write(data.link, 64, 915, 22, 1072, {color:palette.muted});
+    write(data.toolLink, 64, 915, 22, 1072, {color:palette.muted});
     return canvas;
   }
 
@@ -147,6 +153,7 @@
     host.hidden = !result;
     if (!result) {
       currency = "";
+      includeGroups = false;
       return;
     }
     const data = snapshot(result, language);
@@ -177,13 +184,99 @@
       render(result, language);
       document.getElementById("share-currency").focus({preventScroll:true});
     });
+    body.append(element("h3", terms.linkHeading, "share-link-heading"));
+    const linkNote = element("p", terms.linkNote, "fine");
+    linkNote.id = "share-link-disclosure";
+    body.append(linkNote);
+    const groupLabel = element("label", undefined, "share-group-choice");
+    const groupChoice = element("input");
+    groupChoice.type = "checkbox";
+    groupChoice.id = "share-link-groups";
+    groupChoice.checked = includeGroups;
+    groupChoice.setAttribute("aria-describedby", linkNote.id);
+    groupLabel.append(groupChoice, element("span", terms.groups));
+    body.append(groupLabel);
+    groupChoice.addEventListener("change", () => {
+      includeGroups = groupChoice.checked;
+      render(result, language);
+      document.getElementById("share-link-groups").focus({preventScroll:true});
+    });
     const overview = element("dl", undefined, "share-overview");
-    for (const [label, amount] of [[terms.baseline, data.base.value], [terms.candidate, data.candidate.value], [terms.delta, data.delta]]) {
+    overview.id = "share-link-overview";
+    const unit = currency ? " " + currency : "";
+    const sharedRows = [
+      [terms.baseline, data.base.value + unit + " · " + data.base.count],
+      [terms.candidate, data.candidate.value + unit + " · " + data.candidate.count],
+      [terms.delta, data.delta + unit]
+    ];
+    if (includeGroups) sharedRows.push(...data.rows.map(row => [row.label, row.value + unit + " · " + row.count]));
+    for (const [label, value] of sharedRows) {
       const row = element("div");
-      row.append(element("dt", label), element("dd", amount + (currency ? " " + currency : "")));
+      row.append(element("dt", label), element("dd", value));
       overview.append(row);
     }
-    body.append(overview);
+    body.append(overview, element("p", terms.units, "fine"));
+    const linkActions = element("div", undefined, "share-actions");
+    const linkCopy = element("button", terms.linkCopy, "action");
+    linkCopy.id = "share-link-copy";
+    linkCopy.type = "button";
+    const linkNative = element("button", terms.linkNative, "action secondary");
+    linkNative.id = "share-link-native";
+    linkNative.type = "button";
+    linkNative.hidden = !supportedShare({url:data.link});
+    linkNative.disabled = sharePending;
+    const linkOpen = element("a", terms.linkOpen, "action secondary");
+    linkOpen.id = "share-link-open";
+    linkOpen.href = data.link;
+    linkOpen.target = "_blank";
+    linkOpen.rel = "noopener noreferrer";
+    linkActions.append(linkCopy, linkNative, linkOpen);
+    const linkStatus = element("p", "", "fine");
+    linkStatus.id = "share-link-status";
+    linkStatus.setAttribute("role", "status");
+    const linkPreview = element("textarea");
+    linkPreview.id = "share-link-preview";
+    linkPreview.readOnly = true;
+    linkPreview.rows = 3;
+    linkPreview.value = data.link;
+    linkPreview.setAttribute("aria-label", terms.linkPreview);
+    linkPreview.spellcheck = false;
+    linkPreview.hidden = true;
+    body.append(linkActions, element("p", terms.linkHelp, "fine"), linkStatus, linkPreview);
+    linkCopy.addEventListener("click", async () => {
+      if (current !== revision) return;
+      linkCopy.disabled = true;
+      try {
+        await navigator.clipboard.writeText(data.link);
+        if (current === revision) linkStatus.textContent = terms.linkCopied;
+      } catch {
+        if (current === revision) {
+          linkStatus.textContent = terms.linkFallback;
+          linkPreview.hidden = false;
+          linkPreview.focus();
+          linkPreview.select();
+        }
+      } finally {
+        if (current === revision) linkCopy.disabled = false;
+      }
+    });
+    function setSharePending(value) {
+      sharePending = value;
+      for (const button of host.querySelectorAll("#share-native, #share-link-native")) button.disabled = value;
+    }
+    linkNative.addEventListener("click", async () => {
+      if (current !== revision || sharePending) return;
+      setSharePending(true);
+      try {
+        await navigator.share({url:data.link});
+        if (current === revision) linkStatus.textContent = terms.shared;
+      } catch (error) {
+        if (current === revision) linkStatus.textContent = error.name === "AbortError" ? terms.cancelled : terms.shareFailed;
+      } finally {
+        setSharePending(false);
+      }
+    });
+    body.append(element("p", terms.otherExports, "share-other-exports fine"));
     const image = element("img");
     image.id = "share-card-preview";
     image.width = 1200;
@@ -213,18 +306,15 @@
     native.disabled = sharePending;
     let sharePayload;
     native.addEventListener("click", async () => {
-      if (sharePending || !sharePayload) return;
-      sharePending = true;
-      native.disabled = true;
+      if (current !== revision || sharePending || !sharePayload) return;
+      setSharePending(true);
       try {
         await navigator.share(sharePayload);
         if (current === revision) status.textContent = terms.shared;
       } catch (error) {
         if (current === revision) status.textContent = error.name === "AbortError" ? terms.cancelled : terms.shareFailed;
       } finally {
-        sharePending = false;
-        const activeButton = host.querySelector("#share-native");
-        if (activeButton) activeButton.disabled = false;
+        setSharePending(false);
       }
     });
     actions.append(native, copy, download);
@@ -252,6 +342,7 @@
     disclosure.append(body);
     host.append(disclosure);
     copy.addEventListener("click", async () => {
+      if (current !== revision) return;
       copy.disabled = true;
       try {
         await navigator.clipboard.writeText(data.text);

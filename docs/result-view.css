@@ -1,0 +1,34 @@
+.result-page { --page: 54rem; }
+.result-page .brand { gap: .3em; flex-wrap: wrap; }
+.result-page h1 { font-size: clamp(2.3rem, 5.5vw, 4rem); }
+.result-page h2 { font: 580 1.3rem/1.35 var(--serif); letter-spacing: -.025em; }
+.result-page .case-head { padding-bottom: 1.5rem; }
+.result-message { padding: 1.5rem 0; border-block: 1px solid var(--rule); }
+.result-message p { margin-top: .5rem; max-width: 60ch; }
+.result-delta { border-top: 1px solid var(--ink); padding-block: 1.5rem; }
+.result-delta .result-amount { margin-block: .5rem; font-size: clamp(1.7rem, 4vw, 3rem); }
+.result-amount { font: 550 clamp(1.15rem, 2.6vw, 1.8rem)/1.4 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.result-runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; padding-block: 1.5rem; border-block: 1px solid var(--rule); }
+.result-runs section { min-width: 0; }
+.result-runs dl { margin: .75rem 0 0; }
+.result-runs dt { color: var(--muted); font-size: .88rem; }
+.result-runs dd { margin: .2rem 0 .75rem; font-variant-numeric: tabular-nums; }
+#result-attribution { padding-block: 1.5rem; }
+#result-attribution > p { margin-top: .5rem; }
+#result-groups { margin: 1rem 0 0; }
+#result-groups > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: .5rem 1rem; padding-block: .75rem; border-bottom: 1px solid var(--rule); }
+#result-groups dt span { display: block; color: var(--muted); font-size: .88rem; }
+#result-groups dd { margin: 0; text-align: end; align-self: center; font: 500 1rem/1.5 var(--mono); overflow-wrap: anywhere; }
+.result-provenance { margin-block: 1.5rem; max-width: 70ch; font-size: .88rem; }
+.result-page .case-head .action { margin-top: 1rem; }
+.result-local-note { margin-top: 1.5rem; font-size: .88rem; }
+@media (max-width: 24rem) {
+  .result-runs { grid-template-columns: minmax(0, 1fr); }
+  .result-runs section + section { padding-top: 1rem; border-top: 1px solid var(--rule); }
+}
+
+@media (max-width: 43rem) {
+  .result-wide-amounts .result-delta .result-amount { font-size: clamp(1.1rem, 3vw, 1.8rem); }
+  .result-wide-amounts .result-runs { grid-template-columns: minmax(0, 1fr); }
+  .result-wide-amounts .result-runs section + section { padding-top: 1rem; border-top: 1px solid var(--rule); }
+}

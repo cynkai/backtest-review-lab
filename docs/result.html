@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="View a shared backtest comparison summary, then compare your own files locally.">
+  <meta property="og:title" content="백테스트 비교 결과 · Backtest comparison">
+  <meta property="og:description" content="개별 거래 내역 없이 공유하는 비교 요약. Compare results, then try your own files locally.">
+  <meta property="og:type" content="website">
+  <title>Shared comparison · Backtest Review Lab</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="result-view.css">
+  <script defer src="result-link.js"></script>
+  <script defer src="result-view.js"></script>
+</head>
+<body class="result-page">
+  <a class="skip-link" href="#result-main" id="result-skip">Skip to comparison</a>
+  <header class="masthead"><div class="mast-inner">
+    <a class="brand" id="result-home" href="index.html?lang=en">Backtest Review <i>Lab</i></a>
+    <nav class="language" aria-label="Language">
+      <a id="result-en" href="?lang=en" lang="en">EN</a><span aria-hidden="true">/</span>
+      <a id="result-ko" href="?lang=ko" lang="ko">한국어</a>
+    </nav>
+  </div></header>
+  <main class="shell" id="result-main" tabindex="-1">
+    <header class="case-head">
+      <h1 data-copy="heading">Backtest comparison</h1>
+      <p class="howto" data-copy="intro" hidden>Shared aggregate results, without individual trade records.</p>
+      <a class="action" id="result-own-files" href="compare.html?lang=en" data-copy="own">Compare my files</a>
+    </header>
+    <section id="result-error" class="result-message" aria-live="polite">
+      <h2 id="result-error-title">Open a shared result link</h2>
+      <p id="result-error-copy">Ask the sender for the complete link, or compare your own files.</p>
+    </section>
+    <section id="result-summary" aria-label="Shared comparison totals" hidden>
+      <div class="result-delta">
+        <h2 data-copy="delta">Net change</h2>
+        <p id="result-delta-value" class="result-amount"></p>
+        <p class="fine" data-copy="deltaNote">Revised ledger minus baseline, after fees.</p>
+        <p class="fine" id="result-currency"></p>
+      </div>
+      <div class="result-runs">
+        <section><h2 data-copy="baseline">Baseline ledger</h2><dl><dt data-copy="net">Net P&amp;L</dt><dd class="result-amount" id="result-baseline-net"></dd><dt data-copy="count">Trades</dt><dd id="result-baseline-count"></dd></dl></section>
+        <section><h2 data-copy="candidate">Revised ledger</h2><dl><dt data-copy="net">Net P&amp;L</dt><dd class="result-amount" id="result-candidate-net"></dd><dt data-copy="count">Trades</dt><dd id="result-candidate-count"></dd></dl></section>
+      </div>
+      <section id="result-attribution" hidden>
+        <h2 data-copy="groups">Where the difference appears</h2>
+        <p class="fine" data-copy="groupsNote">Arithmetic contributions by trade group. These do not establish what caused the change.</p>
+        <dl id="result-groups"></dl>
+      </section>
+      <p class="result-provenance fine" data-copy="provenance">These are sender-provided totals, not independently verified results. Anyone with this link can view them.</p>
+    </section>
+    <p class="fine result-local-note" data-copy="startNote">Choose two CSV files on your device. Comparison runs in your browser without uploading your files.</p>
+    <noscript><p>JavaScript is required to display the shared summary. / 공유 결과를 보려면 JavaScript를 켜 주세요.</p></noscript>
+  </main>
+  <footer class="footer"><span>Backtest Review Lab</span><a id="result-about" href="index.html?lang=en" data-copy="about">About the lab</a></footer>
+</body>
+</html>
