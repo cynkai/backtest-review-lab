@@ -15,7 +15,7 @@
   const hour = 60 * 60 * 1000;
   const monthNow = () => new Date().toISOString().slice(0, 7);
   let openedMonth = "";
-  let lastStage = 0;
+  let retryTimer;
   let queue = Promise.resolve();
 
   function excluded() {
@@ -50,14 +50,14 @@
   }
 
   // The same-origin lock gives two simultaneously opened tabs the same monthly receipt.
-  function updateReceipt(change) {
+  function updateReceipt(month, change, create = false) {
     return navigator.locks.request(monthlyKey, () => {
-      if (excluded()) return null;
-      const month = monthNow();
+      if (excluded() || monthNow() !== month) return null;
       let row;
       try { row = JSON.parse(localStorage.getItem(monthlyKey)); } catch { /* Replace unreadable state. */ }
       if (row?.month !== month || typeof row.id !== "string" || !/^[0-9a-f]{32}$/.test(row.id)
           || ![0, 1, 2].includes(row.sent) || ![0, 1, 2].includes(row.wanted) || row.sent > row.wanted) {
+        if (!create) return null;
         row = { month, id: crypto.randomUUID().replaceAll("-", ""), sent: 0, wanted: 0 };
       }
       change(row);
@@ -68,26 +68,47 @@
 
   async function send(stage, month) {
     if (excluded() || monthNow() !== month) return;
-    const row = await updateReceipt(current => { current.wanted = Math.max(current.wanted, stage); });
+    const row = await updateReceipt(month, current => { current.wanted = Math.max(current.wanted, stage); }, stage > 0);
     if (!row || row.month !== month || row.sent >= row.wanted || excluded()) return;
     const type = row.wanted === 2 ? "complete" : "open";
-    const response = await fetch(endpoint, {
-      method: "POST", mode: "cors", credentials: "omit", referrerPolicy: "no-referrer",
-      cache: "no-store", redirect: "error", keepalive: true,
-      headers: { "Content-Type": "text/plain;charset=UTF-8" },
-      body: type + "." + month + "." + row.id
-    });
+    let response;
+    try {
+      response = await fetch(endpoint, {
+        method: "POST", mode: "cors", credentials: "omit", referrerPolicy: "no-referrer",
+        cache: "no-store", redirect: "error", keepalive: true,
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: type + "." + month + "." + row.id
+      });
+    } catch { return "retry"; }
+    if (response.status >= 500) return "retry";
     if (response.status === 204) {
-      await updateReceipt(current => {
-        if (current.month === month && current.id === row.id) current.sent = Math.max(current.sent, row.wanted);
+      await updateReceipt(month, current => {
+        if (current.id === row.id) current.sent = Math.max(current.sent, row.wanted);
       });
     }
   }
 
-  function record(stage) {
+  function canResume() {
+    return ((tagged && openedMonth === monthNow()) || currentJourney())
+      && document.visibilityState === "visible" && !excluded();
+  }
+
+  function record(stage, allowRetry = true) {
     const month = monthNow();
-    lastStage = stage;
-    queue = queue.then(() => send(stage, month)).catch(() => {});
+    queue = queue.then(async () => {
+      const outcome = await send(stage, month);
+      if (outcome !== "retry" || !allowRetry || retryTimer || !canResume()) return;
+      // One delayed attempt per interruption; further recovery waits for navigation or connectivity.
+      retryTimer = setTimeout(() => {
+        retryTimer = undefined;
+        if (month === monthNow() && canResume()) record(0, false);
+      }, 4000);
+    }).catch(() => {});
+  }
+
+  function resumePending() {
+    // Stage zero only delivers work already saved by a valid open or successful file comparison.
+    if (canResume()) record(0);
   }
 
   function opened() {
@@ -109,11 +130,14 @@
       sessionStorage.removeItem(handoffKey);
     } catch { /* Storage-restricted browsers are already excluded. */ }
     openedMonth = "";
-    lastStage = 0;
+    clearTimeout(retryTimer);
+    retryTimer = undefined;
   }
 
-  window.addEventListener("online", () => {
-    if ((lastStage === 1 && tagged && openedMonth === monthNow()) || (lastStage === 2 && currentJourney())) record(lastStage);
-  });
+  window.addEventListener("online", resumePending);
+  if (comparePage) {
+    window.addEventListener("pageshow", resumePending);
+    document.addEventListener("visibilitychange", resumePending);
+  }
   globalThis.PILOT_METRICS = Object.freeze({ opened, follow, completed, excluded, optOut });
 })();
