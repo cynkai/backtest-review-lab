@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -259,10 +260,21 @@ async function verifyLedgerAudit(page, url, fileMode = false) {
   assert.equal(await metric("drawdown", "all").textContent(), "6.00");
   assert.match(await metric("missed-gains").textContent(), /20\.00/);
   assert.match(await metric("avoided-losses").textContent(), /3\.00/);
+  const curve = page.locator("#ledger-curve");
+  const slider = curve.locator("[data-equity-slider]");
+  const report = page.locator("#ledger-download-report");
+  const values = async () => Promise.all(["index", "all", "kept"].map(key => curve.locator("[data-equity-" + key + "]").textContent()));
+  assert.equal(await curve.isVisible(), true);
+  assert.deepEqual(await values(), ["5", "22.00", "5.00"]);
+  await slider.press("Home");
+  assert.deepEqual(await values(), ["0", "0.00", "0.00"]);
+  for (let row = 0; row < 3; row++) await slider.press("ArrowRight");
+  assert.deepEqual(await values(), ["3", "28.00", "8.00"]);
   if (fileMode) {
     await page.locator("#ledger-ko").click();
     assert.equal(await page.locator("h1").textContent(), "내 거래 원장 검토");
     assert.equal(await metric("net", "kept").textContent(), "5.00");
+    assert.deepEqual(await values(), ["3", "28.00", "8.00"]);
     return;
   }
   const sample = await page.request.get(new URL("sample-ledger.csv", url).href);
@@ -271,6 +283,14 @@ async function verifyLedgerAudit(page, url, fileMode = false) {
   await page.locator("#ledger-ko").click();
   assert.equal(await page.locator("h1").textContent(), "내 거래 원장 검토");
   assert.equal(await metric("net", "kept").textContent(), "5.00");
+  assert.deepEqual(await values(), ["3", "28.00", "8.00"]);
+  const [download] = await Promise.all([page.waitForEvent("download"), report.click()]);
+  assert.equal(download.suggestedFilename(), "backtest-ledger-report.md");
+  const parts = [];
+  for await (const chunk of await download.createReadStream()) parts.push(chunk);
+  const script = fileURLToPath(new URL("../scripts/audit-ledger.mjs", import.meta.url));
+  const samplePath = resolve(docs, "sample-ledger.csv");
+  assert.deepEqual(Buffer.concat(parts), execFileSync(process.execPath, [script, "--lang", "ko", samplePath]));
   await page.goBack();
   assert.equal(await page.locator("h1").textContent(), "Audit your trade ledger");
   assert.equal(await metric("net", "kept").textContent(), "5.00");
@@ -282,6 +302,8 @@ async function verifyLedgerAudit(page, url, fileMode = false) {
   try {
     await text.fill("gross,fees,kept\n1.00,broken,1");
     assert.equal(await results.isHidden(), true);
+    assert.equal(await curve.isHidden(), true);
+    assert.equal(await report.getAttribute("href"), null);
     await page.locator("#audit-ledger").click();
     assert.equal(await error.isVisible(), true);
     assert.match(await error.textContent(), /2/);
@@ -297,6 +319,7 @@ async function verifyLedgerAudit(page, url, fileMode = false) {
     assert.equal(await metric("net", "kept").textContent(), "0.00");
     assert.equal(await metric("drawdown", "all").textContent(), "2.25");
     assert.equal(await metric("win-rate", "kept").textContent(), "—");
+    assert.deepEqual(await values(), ["2", "0.50", "0.00"]);
     await page.locator("#ledger-file").setInputFiles({
       name: "invalid-utf8.csv",
       mimeType: "text/csv",

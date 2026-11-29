@@ -6,7 +6,7 @@
       skip: "Skip to the audit",
       back: "← Review a case",
       title: "Audit your trade ledger",
-      intro: "Compare the trades your filter kept with the full ledger. The file and results stay in this browser tab.",
+      intro: "Compare the trades your filter kept with the full ledger. Your CSV is processed in this browser tab.",
       input: "Trade data",
       file: "Choose a local CSV",
       fileHint: "UTF-8, up to 1 MB and 10,000 trades.",
@@ -21,6 +21,7 @@
       fieldKept: "Enter 1 to keep a trade or 0 to skip it",
       download: "Download sample CSV",
       comparison: "Ledger comparison",
+      report: "Download report (.md)",
       metricIntro: "Win rate uses profit after fees. Amounts use the currency of your CSV.",
       metric: "Measure", all: "All trades", kept: "Kept trades",
       count: "Trades", winRate: "Win rate", gross: "Gross P&L", fees: "Fees", net: "Net P&L", drawdown: "Max drawdown",
@@ -36,7 +37,7 @@
       skip: "거래 검토로 건너뛰기",
       back: "← 검토 문제 풀기",
       title: "내 거래 원장 검토",
-      intro: "전체 거래와 필터에 남긴 거래를 비교하세요. 파일과 결과는 이 브라우저 탭에만 남습니다.",
+      intro: "전체 거래와 필터를 통과한 거래를 비교하세요. CSV는 이 브라우저 탭에서 처리됩니다.",
       input: "거래 기록",
       file: "내 컴퓨터에서 CSV 선택",
       fileHint: "UTF-8 형식, 최대 1MB와 거래 10,000건.",
@@ -51,6 +52,7 @@
       fieldKept: "포함할 거래는 1, 제외할 거래는 0",
       download: "예제 CSV 다운로드",
       comparison: "거래 원장 비교",
+      report: "리포트 다운로드 (.md)",
       metricIntro: "승률은 수수료를 뺀 뒤 이익이 난 거래의 비율입니다. 금액은 CSV에 사용한 통화 단위입니다.",
       metric: "항목", all: "전체 거래", kept: "포함 거래",
       count: "거래 수", winRate: "승률", gross: "수수료 차감 전 손익", fees: "수수료", net: "순손익", drawdown: "최대 낙폭",
@@ -107,6 +109,8 @@
   const textInput = get("ledger-text");
   const compareButton = get("audit-ledger");
   const results = get("ledger-results");
+  const chart = get("ledger-curve");
+  const report = get("ledger-download-report");
   const errorMessage = get("ledger-error");
   const statusMessage = get("ledger-status");
   const languageLinks = document.querySelectorAll("[data-language]");
@@ -120,6 +124,7 @@
   let error = null;
   let status = null;
   let revision = 0;
+  let reportUrl = null;
 
   function showMessages() {
     const terms = labels[language];
@@ -132,11 +137,19 @@
   function showResults() {
     const cells = results.querySelectorAll("td, dd");
     results.hidden = result === null;
+    chart.hidden = results.hidden;
+    globalThis.renderLedgerChart(chart, result?.curve ?? null, language);
+    if (reportUrl !== null) URL.revokeObjectURL(reportUrl);
+    reportUrl = null;
     if (result === null) {
+      report.removeAttribute("href");
       for (const cell of cells) cell.textContent = "";
       return;
     }
 
+    const markdown = globalThis.LEDGER_REPORT.toMarkdown(result, language);
+    reportUrl = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
+    report.href = reportUrl;
     const locale = language === "ko" ? "ko-KR" : "en-US";
     const units = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const count = new Intl.NumberFormat(locale);
@@ -195,7 +208,7 @@
   function compare() {
     resetReview();
     try {
-      result = globalThis.LEDGER_AUDIT.review(textInput.value);
+      result = globalThis.LEDGER_AUDIT.review(textInput.value, { includeCurve: true });
     } catch (failure) {
       error = failure;
       if (failure.code) textInput.setAttribute("aria-invalid", "true");

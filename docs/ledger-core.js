@@ -92,7 +92,7 @@
     totals.drawdown = Math.max(totals.drawdown, ledger.peak - totals.net);
   }
 
-  function review(csvText) {
+  function review(csvText, { includeCurve = false } = {}) {
     if (csvText.length > maxInputLength) fail("tooLarge", "CSV text exceeds 1,000,000 characters.");
     const rows = csvRows(csvText);
     const header = rows.next().value;
@@ -106,6 +106,7 @@
     const [grossIndex, feeIndex, keptIndex] = columns;
     const all = newLedger();
     const kept = newLedger();
+    const curve = includeCurve ? { all: [0], kept: [0] } : null;
     let missedGains = 0;
     let avoidedLosses = 0;
     for (const { fields, line } of rows) {
@@ -123,9 +124,15 @@
         missedGains += Math.max(0, net);
         avoidedLosses += Math.max(0, -net);
       }
+      if (curve) {
+        curve.all.push(all.totals.net);
+        curve.kept.push(kept.totals.net);
+      }
     }
     if (!all.totals.count) fail("empty", "The CSV needs at least one trade.");
-    return { trades: all.totals.count, all: all.totals, kept: kept.totals, missedGains, avoidedLosses };
+    const result = { trades: all.totals.count, all: all.totals, kept: kept.totals, missedGains, avoidedLosses };
+    if (curve) result.curve = curve;
+    return result;
   }
 
   globalThis.LEDGER_AUDIT = { review };

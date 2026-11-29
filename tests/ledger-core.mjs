@@ -5,7 +5,8 @@ const { review } = globalThis.LEDGER_AUDIT;
 const header = "gross,fees,kept\n";
 const zero = { count: 0, wins: 0, gross: 0, fees: 0, net: 0, drawdown: 0 };
 
-const mixed = review(header + "-2.00,0.25,1\n10.1,0.10,0\n7.00,1.25,1\n-1.1,0,0\n2,3.05,1");
+const mixedCsv = header + "-2.00,0.25,1\n10.1,0.10,0\n7.00,1.25,1\n-1.1,0,0\n2,3.05,1";
+const mixed = review(mixedCsv);
 assert.deepEqual(mixed, {
   trades: 5,
   all: { count: 5, wins: 2, gross: 1600, fees: 465, net: 1135, drawdown: 225 },
@@ -14,6 +15,12 @@ assert.deepEqual(mixed, {
   avoidedLosses: 110
 });
 assert.equal(mixed.kept.net - mixed.all.net, mixed.avoidedLosses - mixed.missedGains);
+assert.deepEqual(review(mixedCsv, { includeCurve: true }), {
+  ...mixed,
+  curve: { all: [0, -225, 775, 1350, 1240, 1135], kept: [0, -225, -225, 350, 350, 245] }
+});
+assert.deepEqual(review(header + "1,0,0\n-2,0,0", { includeCurve: true }).curve,
+  { all: [0, 100, -100], kept: [0, 0, 0] });
 
 const reordered = '\uFEFF\r\n' +
   '"kept","broker,note",fees,gross\r\n' +
@@ -68,6 +75,10 @@ const atCapacity = review(exactTrades);
 assert.equal(atCapacity.trades, 10_000);
 assert.equal(atCapacity.kept.net, -2_000_000_000_000_000);
 assert.equal(atCapacity.all.drawdown, 2_000_000_000_000_000);
+const fullCurve = review(exactTrades, { includeCurve: true }).curve;
+assert.equal(fullCurve.all.length, 10_001);
+assert.equal(fullCurve.all.at(-1), atCapacity.all.net);
+assert.deepEqual(fullCurve.all, fullCurve.kept);
 rejects(exactTrades + "0,0,1", "tooMany", 10_002);
 
 console.log("Ledger CSV, integer-cent totals, drawdowns, exclusions, error lines and limits passed.");
