@@ -69,6 +69,8 @@ assert.equal(compareRuns(reorderedBaseline, regroupedCandidate, { columns: v2Col
 assert.deepEqual(parse(stringify(v2Columns.baseline, v2Columns.candidate)), expectedV2);
 assert.equal(parse(stringify(groupedCandidate, baseline)).baseline.amountFormat, "grouped");
 assert.deepEqual(parse(stringify(groupedCandidate, groupedCandidate)).candidate, expectedV2.candidate);
+assert.equal(stringify({ ...baseline, headerLine: 0 }, candidate), serialized);
+assert.equal(stringify(baseline, { ...groupedCandidate, headerLine: 0 }), JSON.stringify(expectedV2, null, 2) + "\n");
 assert.deepEqual(parse(JSON.stringify({ ...expectedV2, candidate: { ...expected.candidate, amountFormat: "plain" } })),
   { ...expectedV2, candidate: { ...expected.candidate, amountFormat: "plain" } });
 for (const invalidFormat of [null, "", "auto", false, 1, ["grouped"]]) {
@@ -82,6 +84,44 @@ for (const invalid of [{ ...expectedV2, version: 3 }, { ...expectedV2, version: 
   { ...expectedV2, candidate: expected.candidate }, { ...expectedV2, candidate: { ...expectedV2.candidate, extra: true } }]) {
   rejects(() => parse(JSON.stringify(invalid)));
 }
+
+const expectedV3 = {
+  version: 3,
+  baseline: { ...expectedV2.baseline, headerLine: 3 },
+  candidate: { ...expectedV2.candidate, headerLine: 0 }
+};
+const savedLines = stringify({ ...baseline, headerLine: 3, preview: "private-preview", filename: "private-path" }, groupedCandidate);
+assert.equal(savedLines, JSON.stringify(expectedV3, null, 2) + "\n");
+assert.deepEqual(parse(savedLines), expectedV3);
+assert.deepEqual(parse(stringify(baseline, { ...candidate, headerLine: 1 })), {
+  version: 3, baseline: { ...expected.baseline, amountFormat: "plain", headerLine: 0 },
+  candidate: { ...expected.candidate, amountFormat: "plain", headerLine: 1 }
+});
+const withPreamble = 'private title with "quote\r\n\r\n' + reorderedBaseline;
+const v3Columns = {
+  baseline: resolve(withPreamble, expectedV3.baseline, "baseline"),
+  candidate: resolve(regroupedCandidate, expectedV3.candidate, "candidate")
+};
+assert.deepEqual(v3Columns.baseline, { ...v2Columns.baseline, headerLine: 3 });
+assert.deepEqual(v3Columns.candidate, v2Columns.candidate);
+assert.equal(compareRuns(withPreamble, regroupedCandidate, { columns: v3Columns }).netDelta, 148850);
+assert.equal(stringify(v3Columns.baseline, v3Columns.candidate), savedLines);
+for (const moved of [withPreamble.slice(withPreamble.indexOf("\r\n") + 2), "\n" + withPreamble,
+  withPreamble.replace("요금", "수수료"), withPreamble.replace("요금", "요금;요금"), "short file"]) {
+  rejects(() => resolve(moved, expectedV3.baseline, "baseline"), "columnSettingsMismatch", "baseline");
+}
+for (const badLine of [-1, 51, 2.5, "3", null, false, [], {}]) {
+  rejects(() => parse(JSON.stringify({ ...expectedV3, baseline: { ...expectedV3.baseline, headerLine: badLine } })));
+  rejects(() => stringify({ ...baseline, headerLine: badLine }, candidate));
+  rejects(() => resolve(withPreamble, { ...expectedV3.baseline, headerLine: badLine }, "baseline"), "columnSettings", "baseline");
+}
+for (const badSettings of [{ ...expectedV3, version: 2 }, { ...expectedV3, candidate: expectedV2.candidate },
+  { ...expectedV3, candidate: { ...expected.candidate, headerLine: 3 } },
+  { ...expectedV3, candidate: { ...expectedV3.candidate, amountFormat: "auto" } },
+  { ...expectedV3, baseline: { ...expectedV3.baseline, preview: "private-preview" } }]) {
+  rejects(() => parse(JSON.stringify(badSettings)));
+}
+assert.equal(parse(stringify({ ...baseline, headerLine: 50 }, { ...candidate, headerLine: 50 })).candidate.headerLine, 50);
 
 // Given malformed or unsupported input, when parsed, only a stable settings error is exposed.
 for (const value of [null, 1, [], {}, { ...expected, version: 2 }, { ...expected, version: "1" },
@@ -136,4 +176,4 @@ rejects(() => stringify({ ...baseline, mapping: { ...baseline.mapping, gross: "�
 const unusual = { delimiter: ",", mapping: { trade_id: " ID ", gross: '수익"\n전', fees: "요금\t;", kept: "✅" } };
 assert.deepEqual(parse(stringify(unusual, unusual)).baseline, unusual);
 assert.deepEqual(resolve('" ID ","수익""\n전","요금\t;",✅\n', unusual, "baseline").mapping, unusual.mapping);
-console.log("Column settings passed: allowlisted privacy, exact names, independent delimiters, reordered metadata, strict shape, stale inclusion aliases and UTF-8 size bounds.");
+console.log("Column settings passed for v1/v2 compatibility, v3 header lines, privacy, exact names, reordered metadata, stale mappings and UTF-8 size bounds.");

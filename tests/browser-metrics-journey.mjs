@@ -50,9 +50,27 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
           assert.equal(await page.locator("#compare-results").isVisible(), true, path + " remains comparable");
           assert.deepEqual(await calls(), [], `${path} ${variant} on ${side} excluded`);
         }
+        await load(side, "PRIVATE_ACCOUNT summary\n\n" + canonical, "private-prefixed.csv");
+        const settings = page.locator("#" + side + "-columns");
+        if (!await settings.evaluate(node => node.open)) await settings.locator("summary").click();
+        await page.locator("#" + side + "-header-line").selectOption("3");
+        await submit();
+        assert.equal(await page.locator("#compare-results").isVisible(), true);
+        assert.deepEqual(await calls(), [], `${path} with a title on ${side} remains a practice file`);
       }
-      console.log("PASS example exclusion: " + path + " on either side, original/LF/CRLF-BOM/decoded-BOM/CR");
+      console.log("PASS example exclusion: " + path + " on either side, original/LF/CRLF-BOM/decoded-BOM/CR/prefixed");
     }
+    await load("baseline", await readFile(new URL("../docs/sample-baseline.csv", import.meta.url)));
+    await load("candidate", csv);
+    const columns = page.locator("#baseline-columns");
+    if (!await columns.evaluate(node => node.open)) await columns.locator("summary").click();
+    await page.locator("#baseline-header-line").selectOption("2");
+    for (const [field, name] of [["trade_id", "A"], ["gross", "11"], ["fees", "1"]]) {
+      await page.locator("#baseline-column-" + field).selectOption(name);
+    }
+    await submit();
+    assert.equal(await page.locator("#compare-results").isVisible(), true);
+    assert.deepEqual(await calls(), [], "choosing a later row in an unchanged practice file does not make it an own file");
     await load("baseline", await readFile(new URL("../docs/examples/korean-baseline.csv", import.meta.url)), "기준.csv", true);
     await load("candidate", await readFile(new URL("../docs/examples/korean-revision.txt", import.meta.url)), "수정.txt");
     await submit();

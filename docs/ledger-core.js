@@ -2,6 +2,7 @@
   "use strict";
 
   const maxInputLength = 1_000_000;
+  const maxHeaderLine = 50;
   const maxTrades = 10_000;
   const maxCents = 100_000_000_000;
   const amountPattern = /^-?[0-9]+(?:\.[0-9]{1,2})?$/;
@@ -14,13 +15,14 @@
     throw error;
   }
 
-  function* csvRows(csv, delimiter = ",") {
-    let offset = csv.charCodeAt(0) === 0xFEFF ? 1 : 0;
-    let line = 1;
+  function* csvRows(csv, delimiter, offset, headerLine) {
+    if (offset === 0 && csv.charCodeAt(0) === 0xFEFF) offset++;
+    let line = headerLine || 1;
 
-    function consumeLineEnding() {
+    function consumeLineEnding(allowBareCR = headerLine > 0) {
       if (csv[offset] === "\n") offset++;
       else if (csv[offset] === "\r" && csv[offset + 1] === "\n") offset += 2;
+      else if (allowBareCR && csv[offset] === "\r") offset++;
       else return false;
       line++;
       return true;
@@ -43,8 +45,7 @@
           if (csv[offset] !== '"') return value;
           value += '"';
           start = ++offset;
-        } else {
-          if (csv[offset] === "\n") line++;
+        } else if (!consumeLineEnding(true)) {
           offset++;
         }
       }
@@ -82,11 +83,50 @@
     if (csvText.length > maxInputLength) fail("tooLarge", "CSV text exceeds 1,000,000 characters.");
   }
 
-  function detectDelimiter(csvText) {
+  function* headerLines(csvText) {
+    const endings = /\r\n?|\n/g;
+    let start = 0;
+    for (let line = 1; line <= maxHeaderLine && start < csvText.length; line++) {
+      const ending = endings.exec(csvText);
+      const label = csvText.slice(start, ending?.index ?? csvText.length).trim();
+      yield { line, start, label };
+      if (!ending) break;
+      start = endings.lastIndex;
+    }
+  }
+
+  function headerLineOptions(csvText) {
+    checkInput(csvText);
+    const options = [];
+    for (const { line, label } of headerLines(csvText)) {
+      if (!label) continue;
+      const preview = label.length <= 80 ? label : label.slice(0, 79).replace(/[\uD800-\uDBFF]$/u, "") + "…";
+      options.push({ line, preview });
+    }
+    return options;
+  }
+
+  function headerOffset(csvText, headerLine = 0) {
+    checkInput(csvText);
+    if (headerLine === 0) return 0;
+    if (!Number.isInteger(headerLine) || headerLine < 1 || headerLine > maxHeaderLine) {
+      fail("headerLine", "Choose a header from the first 50 physical lines.");
+    }
+    for (const { line, start, label } of headerLines(csvText)) {
+      if (line === headerLine) {
+        if (label) return start;
+        break;
+      }
+    }
+    fail("headerLine", "The selected header line is blank or missing.", headerLine);
+  }
+
+  function detectDelimiter(csvText, start, headerLine) {
     const found = new Set();
     let quoted = false;
     let started = false;
-    for (let offset = csvText.charCodeAt(0) === 0xFEFF ? 1 : 0; offset < csvText.length; offset++) {
+    if (start === 0 && csvText.charCodeAt(0) === 0xFEFF) start++;
+    for (let offset = start; offset < csvText.length; offset++) {
       const character = csvText[offset];
       if (!started && (character === "\r" || character === "\n")) continue;
       started = true;
@@ -98,19 +138,21 @@
         if ([",", "\t", ";"].includes(character)) found.add(character);
       }
     }
-    if (found.size > 1) fail("delimiter", "Choose the delimiter used by this file.");
+    if (found.size > 1) fail("delimiter", "Choose the delimiter used by this file.", headerLine || undefined);
     return found.values().next().value ?? ",";
   }
 
-  function readHeader(csvText, delimiter) {
+  function readHeader(csvText, delimiter, headerLine = 0) {
+    const offset = headerOffset(csvText, headerLine);
+    delimiter ??= detectDelimiter(csvText, offset, headerLine);
     if (![",", "\t", ";"].includes(delimiter)) fail("delimiter", "Choose comma, tab or semicolon.");
-    const rows = csvRows(csvText, delimiter);
+    const rows = csvRows(csvText, delimiter, offset, headerLine);
     const header = rows.next().value;
     if (!header) fail("empty", "The CSV needs a header row.");
     if (header.fields.some(name => !name.trim()) || new Set(header.fields).size !== header.fields.length) {
       fail("header", "Use unique, nonempty column names.", header.line);
     }
-    return { rows, header };
+    return { rows, header, delimiter };
   }
 
   function checkAmountFormat(format = "plain") {
@@ -118,10 +160,8 @@
     return format;
   }
 
-  function inspectColumns(csvText, { delimiter, mapping: selectedMapping, amountFormat } = {}) {
-    checkInput(csvText);
-    delimiter ??= detectDelimiter(csvText);
-    const { header } = readHeader(csvText, delimiter);
+  function inspectColumns(csvText, { delimiter: selectedDelimiter, mapping: selectedMapping, amountFormat, headerLine } = {}) {
+    const { header, delimiter } = readHeader(csvText, selectedDelimiter, headerLine);
     const headers = header.fields;
     let mapping;
     if (selectedMapping === undefined) {
@@ -135,6 +175,7 @@
     }
     const columns = { headers, delimiter, mapping, requiresKept: matchingColumns(headers, "kept").length > 0 };
     if (checkAmountFormat(amountFormat) === "grouped") columns.amountFormat = amountFormat;
+    if (headerLine) columns.headerLine = headerLine;
     return columns;
   }
 
@@ -188,7 +229,7 @@
   function* readTrades(csvText, requireIds, columns) {
     checkInput(csvText);
     const amountFormat = requireIds ? checkAmountFormat(columns?.amountFormat) : undefined;
-    const { rows, header } = readHeader(csvText, columns?.delimiter ?? ",");
+    const { rows, header } = readHeader(csvText, columns?.delimiter ?? ",", columns?.headerLine);
     const names = header.fields;
     const required = requireIds ? ["trade_id", "gross", "fees"] : ["gross", "fees", "kept"];
     const mapping = columns === undefined ? { trade_id: "trade_id", gross: "gross", fees: "fees", kept: "kept" }
@@ -299,5 +340,5 @@
     return result;
   }
 
-  globalThis.LEDGER_AUDIT = { review, compareRuns, inspectColumns };
+  globalThis.LEDGER_AUDIT = { review, compareRuns, inspectColumns, headerLineOptions, headerOffset };
 })();
