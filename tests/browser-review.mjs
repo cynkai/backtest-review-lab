@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyRunComparison } from "./browser-run-diff.mjs";
+import { verifyContributors } from "./browser-contributors.mjs";
 import { verifyComparisonSharing } from "./browser-share.mjs";
 import { verifyMetricsRecovery } from "./browser-metrics-recovery.mjs";
 import { verifyPilotMetrics } from "./browser-pilot-metrics.mjs";
@@ -369,6 +370,7 @@ async function verifyOfflineReview(page) {
   assert.equal(await page.locator("#choices button[aria-pressed=true]").textContent(), "수정 요청");
   await verifyLedgerAudit(page, new URL("../docs/ledger.html?lang=en", import.meta.url).href, true);
   await verifyRunComparison(page, new URL("../docs/compare.html?lang=en", import.meta.url).href);
+  await verifyContributors(page, new URL("../docs/compare.html?lang=en", import.meta.url).href);
   console.log("Offline browser review passed.");
 }
 
@@ -403,6 +405,7 @@ try {
   const phoneUrl = "http://127.0.0.1:" + server.address().port + "/compare.html?lang=ko";
   const androidPage = await browser.newPage({...devices["Pixel 7"], locale:"ko-KR"});
   await verifyPhoneFileFlow(androidPage, phoneUrl);
+  await verifyContributors(androidPage, phoneUrl);
   await androidPage.close();
   console.log("Chromium phone file-chooser and sharing flows passed.");
   await verifyResultLinkJourney(browser, devices["Pixel 7"], phoneUrl, server);
@@ -418,6 +421,7 @@ try {
     try {
       const phonePage = await webkitBrowser.newPage({...devices["iPhone 13"], locale:"ko-KR"});
       await verifyPhoneFileFlow(phonePage, phoneUrl);
+      await verifyContributors(phonePage, phoneUrl);
       await phonePage.close();
       await verifyResultLinkJourney(webkitBrowser, devices["iPhone 13"], phoneUrl, server);
       await verifyFileCompletionHook(webkitBrowser, devices["iPhone 13"], phoneUrl);
