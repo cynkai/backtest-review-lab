@@ -5,7 +5,8 @@
     en: {
       skip: "Skip to comparison", back: "← Audit one ledger", title: "Compare backtest runs",
       intro: "Match trades by ID to see where net P&L changed. Both CSVs are processed in this tab.",
-      format: "File format and sample downloads",
+      format: "File format and sample downloads", offlineFormat: "File format and sample locations",
+      offlineKoreanExampleHelp: "In the file chooser, start in the folder containing compare.html and select the files at the paths below. For the Korean pair, choose “Reopen as CP949” for the baseline. Net P&L falls from 39.00 to 34.00 (−5.00).",
       columns: "Check columns", columnsNeeded: "Choose columns to continue", separator: "Column separator",
       auto: "Detect automatically", comma: "Comma", tab: "Tab (spreadsheet)", semicolon: "Semicolon",
       idColumn: "Trade ID", grossColumn: "P&L before fees", feesColumn: "Total fees", keptColumn: "Include trade (optional)",
@@ -55,7 +56,8 @@
     ko: {
       skip: "비교로 건너뛰기", back: "← 거래 원장 검토", title: "두 백테스트 비교",
       intro: "거래 ID를 맞춰 어떤 거래에서 순손익 차이가 생겼는지 살펴봅니다. 두 CSV 모두 이 탭에서 처리합니다.",
-      format: "파일 형식과 예제 다운로드",
+      format: "파일 형식과 예제 다운로드", offlineFormat: "파일 형식과 예제 위치",
+      offlineKoreanExampleHelp: "파일 선택기에서 compare.html이 있는 폴더를 열고 아래 경로의 파일을 고르세요. 한글 기준 파일은 ‘CP949로 다시 열기’를 누르세요. 한글 예제의 순손익은 39.00에서 34.00으로 줄어듭니다(−5.00).",
       columns: "연결된 열 확인", columnsNeeded: "비교할 열을 선택하세요", separator: "열 구분 문자",
       auto: "자동 감지", comma: "쉼표", tab: "탭 (스프레드시트)", semicolon: "세미콜론",
       idColumn: "거래 ID", grossColumn: "수수료 차감 전 손익", feesColumn: "총수수료", keptColumn: "거래 포함 여부 (선택)",
@@ -422,7 +424,12 @@
     get("compare-home").href = "index.html?lang=" + language;
     get("compare-back").href = "ledger.html?lang=" + language;
     get("contributor-table").setAttribute("aria-label", terms.contributors);
-    for (const node of document.querySelectorAll("[data-label]")) node.textContent = terms[node.dataset.label];
+    const offline = location.protocol === "file:";
+    for (const node of document.querySelectorAll("[data-label]")) {
+      node.textContent = terms[offline && node.dataset.offlineLabel ? node.dataset.offlineLabel : node.dataset.label];
+    }
+    for (const node of document.querySelectorAll("[data-example-downloads]")) node.hidden = offline;
+    get("offline-example-paths").hidden = !offline;
     for (const link of document.querySelectorAll("[data-language]")) {
       if (link.dataset.language === language) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
