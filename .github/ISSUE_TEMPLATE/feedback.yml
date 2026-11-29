@@ -15,7 +15,8 @@ body:
         - Sent a case to someone · 동료에게 실제로 전달함
         - Used a case in a study group · 스터디에서 사용함
         - Compared my own ledger · 내 거래 원장을 검토했음
-        - Compared two backtest runs · 두 백테스트를 비교했음
+        - Compared my own two runs · 내 데이터로 두 백테스트를 비교했음
+        - Shared a comparison result with someone · 비교 결과를 다른 사람에게 전달했음
         - Have an idea or correction · 사례 제안 또는 정정
     validations:
       required: true
