@@ -12,6 +12,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - name: Install the browser test tools
         run: |
           npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
@@ -24,6 +28,8 @@ jobs:
           node tests/result-link.mjs
           node tests/import-columns.mjs
           node tests/run-diff-cli.mjs
+          node tests/metrics-worker.mjs
+          node tests/metrics-dashboard.mjs
           MOBILE_WEBKIT=1 node tests/browser-review.mjs
 
   reproduce:

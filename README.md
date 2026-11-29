@@ -66,6 +66,8 @@ The sample revision earns 14 after fees. The baseline earns 29. A new trade adds
 
 Anyone with the link can read the selected figures and forward it. The figures are encoded after the `#` and are read in the recipient’s browser. Filenames, trade IDs and source rows stay on the sender’s device. The recipient can open a fresh comparison and select their own two files. [Open a sample shared result](https://cynkai.github.io/backtest-review-lab/result.html?lang=en#v1.-.4.2900.4.1400.end)
 
+To measure a pilot, choose **Copy KakaoTalk link** and paste that link in chat. Only links from that button take part. The private report counts browsers that opened a valid result and those that followed the button and successfully compared two local files within one hour. Each browser counts once per UTC month. The report measures links prepared for KakaoTalk wherever they are opened. [How the count works](metrics/README.md)
+
 For example, if your export contains `Ticket`, `Before costs` and `Execution cost`, select them for trade ID, gross P&L and fees respectively. Enter amounts as plain decimals, such as `-12.50`, with up to two places. Each file supports up to 10,000 trades and 1 MB. For manual column selection in an export wider than 500 columns, remove unused columns first.
 
 [![Example comparison card with four trades in each run and a net P&L change of minus 15.](docs/cards/comparison-example-en.png)](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1)
@@ -117,6 +119,8 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 전략 수정 전후를 비교하려면 두 파일을 선택하거나 엑셀·스프레드시트에서 머리글과 거래 행을 함께 복사해 붙여넣으세요. 원장마다 거래 ID, 수수료 차감 전 손익, 총수수료에 해당하는 열을 고를 수 있습니다. 통화와 공통 거래의 ID는 양쪽에서 같아야 합니다. 비교 후 공유 미리보기에서 금액을 확인하고, 요약을 복사하거나 PNG를 내려받아 전달하세요. 개별 거래와 파일명은 공유물에서 빠집니다. [내 원장으로 비교](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko) · [예제 결과 보기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=1)
 
 휴대폰에서는 기준 파일과 수정 파일을 고른 뒤 **두 원장 비교 → 이 결과 공유**를 누르세요. 순손익과 거래 건수를 확인하고 결과 링크를 복사해 카카오톡에 붙여넣으세요. 추가·제외·공통 거래의 건수와 손익 변화도 선택해서 담을 수 있습니다. 링크를 전달받은 사람은 누구나 같은 숫자를 볼 수 있습니다. 거래 행과 파일명은 링크에 들어가지 않습니다. 받은 화면에서 자기 파일 두 개를 골라 새 비교를 시작할 수 있습니다. [받는 사람이 보는 예시](https://cynkai.github.io/backtest-review-lab/result.html?lang=ko#v1.-.4.2900.4.1400.end)
+
+파일럿 참여를 집계하려면 **카톡용 링크 복사**로 만든 주소를 보내세요. 집계에는 유효한 결과를 연 브라우저와 거기서 **내 파일로 비교하기**를 눌러 한 시간 안에 파일 두 개를 성공적으로 비교한 브라우저가 표시됩니다. 일반 링크·미리보기·예제 실행은 집계에서 빠집니다. 월별 중복을 가리기 위한 임의 번호를 사용하며, 측정 요청에는 거래 정보나 금액이 들어가지 않습니다. [집계 방식](metrics/README.md)
 
 문제 목록에서 답한 문제 수를 확인할 수 있습니다. 모든 문제에 답하면 최종 검토 화면에서 문제별 첫 판정과 검토자 판정을 비교할 수 있습니다. 전체 판정, 문제별 활동 시간, 판정 전 근거 열람 여부를 스프레드시트용 TSV로 복사하거나 내려받을 수 있습니다. 결과는 현재 페이지를 열어 둔 동안만 메모리에 남습니다.
 
