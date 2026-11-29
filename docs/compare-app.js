@@ -433,7 +433,10 @@
   }
   window.addEventListener("popstate", () => setLanguage(fromUrl()));
   setLanguage(fromUrl());
-  if (new URLSearchParams(location.search).get("example") === "1") {
+  const selectedSides = sides.filter(side => inputs[side].file.files.length > 0);
+  if (selectedSides.length) {
+    for (const side of selectedSides) loadFile(side);
+  } else if (new URLSearchParams(location.search).get("example") === "1") {
     setBoth(samples);
     compare(false);
   }
