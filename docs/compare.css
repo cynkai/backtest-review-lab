@@ -121,6 +121,7 @@
   border-radius: 2px;
   font: 1rem/1.4 var(--sans);
 }
+#contributor-kind { height: 2.75rem; }
 .contributor-pages, #contributor-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1rem; }
 .contributor-pages { justify-content: space-between; margin: .65rem 0; }
 #contributor-navigation .action { min-height: 2.75rem; min-width: 2.75rem; }
