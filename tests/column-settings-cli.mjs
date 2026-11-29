@@ -67,6 +67,30 @@ try {
   writeFileSync(settings, "\uFEFF" + JSON.stringify(config));
   report();
 
+  const groupedBase = baseText.replace(";30;2;", ";1,030;1,002;");
+  const groupedConfig = {
+    version: 2, baseline: { ...config.baseline, amountFormat: "grouped" },
+    candidate: { ...config.candidate, amountFormat: "plain" }
+  };
+  writeFileSync(baseline, groupedBase);
+  rejects(compareArgs, /Baseline\. Line 2\./);
+  save(groupedConfig);
+  const grouped = invoke([...compareArgs, "--format", "json"]);
+  assert.equal(grouped.status, 0, grouped.stderr);
+  assert.deepEqual(JSON.parse(grouped.stdout), {
+    ...expected, baseline: { ...expected.baseline, gross: 104200, fees: 100300 }
+  });
+  writeFileSync(candidate, revisedText.replace("1\t1\tprivate-C", "1,001\t1\tprivate-C"));
+  rejects(compareArgs, /Candidate\. Line 3\./);
+  writeFileSync(candidate, revisedText);
+  writeFileSync(baseline, groupedBase.replace("1,002", "10,02"));
+  rejects(compareArgs, /Baseline\. Line 2\./);
+  // An explicit v2 settings file is the only CLI path that opts into grouped amounts.
+  writeFileSync(baseline, 'trade_id,gross,fees\nprivate-A,"1,030",2');
+  for (const flags of [[], ["--auto-columns"]]) {
+    rejects([...flags, baseline, "--compare", candidate], /Baseline\. Line 2\./);
+  }
+
   // Explicit custom selections override otherwise valid canonical columns.
   writeFileSync(baseline, "trade_id,gross,fees,kept,private-id,private-profit,private-cost,private-use\nprivate-wrong,999,0,0,private-A,30,2,1\nprivate-wrong2,999,0,0,private-B,12,1,1\n");
   save({ ...config, baseline: { ...config.baseline, delimiter: "," } });
@@ -134,7 +158,11 @@ try {
   rejects([...compareArgs, "--private-secret"], /Invalid command-line options/, undefined, 2);
   rejects(["--column-settings", join(folder, "private-missing.json"), ...compareArgs.slice(2)], /settings file.*exists.*readable/);
 
-  for (const invalid of ["", "private-secret", '{"private-secret":', "null", "[]", "{}", JSON.stringify({ ...config, version: 2 }), JSON.stringify({ ...config, version: undefined }), JSON.stringify({ ...config, candidate: undefined })]) {
+  for (const invalid of [
+    "", "private-secret", '{"private-secret":', "null", "[]", "{}", JSON.stringify({ ...config, version: 2 }),
+    JSON.stringify({ ...groupedConfig, version: 3 }), JSON.stringify({ ...config, version: undefined }),
+    JSON.stringify({ ...config, candidate: undefined })
+  ]) {
     writeFileSync(settings, invalid);
     rejects(compareArgs, /Invalid or unsupported.*version 1/);
   }
@@ -167,10 +195,11 @@ try {
     const help = invoke(["--help", "--lang", lang]);
     assert.equal(help.status, 0);
     assert.match(help.stdout, /--column-settings FILE/);
-    assert.match(help.stdout, lang === "ko" ? /지정된 구분자와 열 이름/ : /exact separator and column name/);
+    assert.match(help.stdout, lang === "ko" ? /열 이름.*구분 문자.*금액 형식/ : /column names.*separator.*amount format/);
+    assert.match(help.stdout, /1,234\.50/);
   }
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }
 
-console.log("Column settings CLI passed: explicit mappings, reordered columns, both stdin sides, BOM, native downloaded encodings, multiline CRLF/CR header and ID normalization with exact matched attribution, unchanged legacy/auto/single modes, byte limits, side diagnostics, no fallback, and private output.");
+console.log("Column settings CLI passed: explicit mappings, per-side grouped amounts, reordered columns, both stdin sides, BOM, native downloaded encodings, multiline CRLF/CR header and ID normalization with exact matched attribution, unchanged legacy/auto/single modes, byte limits, side diagnostics, no fallback, and private output.");

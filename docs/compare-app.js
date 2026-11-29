@@ -7,15 +7,18 @@
       intro: "Match trades by ID to see where net P&L changed. Both CSVs are processed in this tab.",
       format: "File format and sample downloads", offlineFormat: "File format and sample locations",
       offlineKoreanExampleHelp: "In the file chooser, start in the folder containing compare.html and select the files at the paths below. For the Korean pair, choose “Reopen as CP949” for the baseline. Net P&L falls from 39.00 to 34.00 (−5.00).",
-      columns: "Check columns", columnsNeeded: "Choose columns to continue", separator: "Column separator",
+      columns: "Check columns and amount format", columnsNeeded: "Choose columns to continue", separator: "Column separator",
       auto: "Detect automatically", comma: "Comma", tab: "Tab (spreadsheet)", semicolon: "Semicolon",
+      amountFormat: "Amount format", plain: "No grouping", grouped: "Comma grouping",
+      groupedAmount: "Choose “Comma grouping” if 1,234 means 1234. Use a dot for decimals.",
+      groupedSyntax: "In grouped amounts such as 1,234.56, each comma starts a group of three digits. Use a dot for decimals.",
       idColumn: "Trade ID", grossColumn: "P&L before fees", feesColumn: "Total fees", keptColumn: "Include trade (optional)",
       keptRequired: "Include trade",
       selectColumn: "Choose a column", includeAll: "All trades",
       mappingHelp: "Match each field to a different column. Use P&L before fees and a total fee amount. The original file stays as it is.",
       columnSettingsTitle: "Load saved column settings",
       columnSettingsHelp: "Choose both ledgers, then load backtest-columns.json. You can save this file beside the Markdown report after a comparison.",
-      columnSettingsPrivacy: "The settings file contains the selected column names and separators for each ledger.",
+      columnSettingsPrivacy: "The settings file contains each ledger’s selected column names, separator and amount format. Version 1 settings use amounts without grouping.",
       columnSettingsLoad: "Load column settings (.json)", columnSettingsSave: "Save local column settings (.json)",
       columnSettingsReading: "Reading column settings…",
       columnSettingsReady: "Column settings applied to both ledgers. Choose Compare runs to see the result.",
@@ -32,6 +35,7 @@
       wideColumns: "This file has more than 500 columns. Remove unused columns to choose mappings here. Recognized columns can still be compared.",
       guide: "Use the same account currency and list closed trades in closing order. Each file can contain up to 10,000 trades (1 MB). Use comma, tab or semicolon separators, or paste cells from a spreadsheet.",
       formats: "UTF-8 and UTF-16 with a byte-order mark open automatically. For a Korean Windows CSV (CP949), choose “Reopen as CP949” when prompted. For an Excel workbook (.xlsx), open the trade sheet and use Save As → CSV UTF-8.",
+      amountGuide: 'For amounts like 1,234.56, open that ledger’s column settings and choose “Comma grouping”. A comma separates thousands (1,234 means 1234), and a dot marks decimals. In comma-separated CSV, quote the whole amount as "1,234.56". In tab- or semicolon-separated files, enter 1,234.56 directly.',
       idField: "Use one unique ID per row. A trade shared across runs must have the same ID in both files.",
       grossField: "Profit or loss before fees, up to two decimal places.",
       feesField: "Total fees for the trade, zero or more.",
@@ -77,15 +81,18 @@
       intro: "거래 ID를 맞춰 어떤 거래에서 순손익 차이가 생겼는지 살펴봅니다. 두 CSV 모두 이 탭에서 처리합니다.",
       format: "파일 형식과 예제 다운로드", offlineFormat: "파일 형식과 예제 위치",
       offlineKoreanExampleHelp: "파일 선택기에서 compare.html이 있는 폴더를 열고 아래 경로의 파일을 고르세요. 한글 기준 파일은 ‘CP949로 다시 열기’를 누르세요. 한글 예제의 순손익은 39.00에서 34.00으로 줄어듭니다(−5.00).",
-      columns: "연결된 열 확인", columnsNeeded: "비교할 열을 선택하세요", separator: "열 구분 문자",
+      columns: "연결된 열과 금액 형식 확인", columnsNeeded: "비교할 열을 선택하세요", separator: "열 구분 문자",
       auto: "자동 감지", comma: "쉼표", tab: "탭 (스프레드시트)", semicolon: "세미콜론",
+      amountFormat: "금액 형식", plain: "쉼표 없음", grouped: "천 단위 쉼표",
+      groupedAmount: "1,234가 1234를 뜻하면 ‘천 단위 쉼표’를 선택하세요. 소수점은 마침표로 표시하세요.",
+      groupedSyntax: "1,234.56처럼 쉼표 뒤에는 숫자 세 자리를 쓰고, 소수점은 마침표(.)로 표시하세요.",
       idColumn: "거래 ID", grossColumn: "수수료 차감 전 손익", feesColumn: "총수수료", keptColumn: "거래 포함 여부 (선택)",
       keptRequired: "거래 포함 여부",
       selectColumn: "열 선택", includeAll: "모든 거래 포함",
       mappingHelp: "각 항목에 서로 다른 열을 연결하세요. 수수료 차감 전 손익과 수수료 금액을 사용합니다. 원본 파일은 그대로 유지합니다.",
       columnSettingsTitle: "저장한 열 설정 불러오기",
       columnSettingsHelp: "두 원장을 고른 뒤 backtest-columns.json을 불러오세요. 설정은 비교 결과 아래에서 저장할 수 있습니다.",
-      columnSettingsPrivacy: "설정 파일에는 각 원장에서 선택한 열 이름과 구분 문자만 담깁니다.",
+      columnSettingsPrivacy: "설정 파일에는 각 원장에서 선택한 열 이름, 열 구분 문자, 금액 형식이 담깁니다. 버전 1 설정을 불러오면 금액 형식은 ‘쉼표 없음’입니다.",
       columnSettingsLoad: "열 설정 불러오기 (.json)", columnSettingsSave: "로컬 열 설정 저장 (.json)",
       columnSettingsReading: "열 설정을 읽는 중…",
       columnSettingsReady: "두 원장에 열 설정을 적용했습니다. ‘두 원장 비교’를 눌러 결과를 확인하세요.",
@@ -102,6 +109,7 @@
       wideColumns: "이 파일에는 열이 500개 넘게 있습니다. 열을 직접 연결하려면 사용하지 않는 열을 줄여 주세요. 자동으로 연결된 열은 바로 비교할 수 있습니다.",
       guide: "두 원장의 통화를 맞추고 거래를 청산 순서로 적으세요. 파일 하나당 최대 1MB, 거래 10,000건까지 읽습니다. 쉼표·탭·세미콜론으로 나눈 파일이나 스프레드시트에서 복사한 표를 넣으세요.",
       formats: "UTF-8과 바이트 순서 표시(BOM)가 있는 UTF-16은 자동으로 읽습니다. 한글 Windows에서 저장한 CSV(CP949)는 안내가 뜨면 ‘CP949로 다시 열기’를 누르세요. Excel 통합 문서(.xlsx)는 거래가 있는 시트를 열고 ‘다른 이름으로 저장’에서 ‘CSV UTF-8’을 고르세요.",
+      amountGuide: '금액이 1,234.56처럼 표시되면 해당 원장의 열 설정을 열고 ‘천 단위 쉼표’를 선택하세요. 이 형식에서 1,234는 1234를 뜻하며 소수점은 마침표(.)를 씁니다. 쉼표로 나눈 CSV에서는 "1,234.56"처럼 금액 전체를 큰따옴표로 묶으세요. 탭이나 세미콜론으로 나눈 표에는 1,234.56을 그대로 적으세요.',
       idField: "원장 안에서는 행마다 고유한 ID를 씁니다. 두 원장에서 같은 거래에는 같은 ID를 쓰세요.",
       grossField: "수수료 차감 전 손익. 소수점 아래 두 자리까지 입력합니다.",
       feesField: "거래에 든 총수수료. 0 이상입니다.",
@@ -221,6 +229,13 @@
     });
     field.append(caption, select);
     container.append(field);
+    return select;
+  }
+
+  function renderColumnsTitle(side) {
+    const columns = inputs[side].columns;
+    const title = mappingIssue(columns) ? terms.columnsNeeded : terms.columns;
+    get(side + "-columns-title").textContent = columns?.amountFormat === "grouped" ? title + " · " + terms.grouped : title;
   }
 
   function renderColumns(side) {
@@ -230,8 +245,7 @@
     disclosure.hidden = !input.text.value;
     container.replaceChildren();
     const mapping = input.columns?.mapping;
-    const missing = mappingIssue(input.columns);
-    get(side + "-columns-title").textContent = missing ? terms.columnsNeeded : terms.columns;
+    renderColumnsTitle(side);
     if (disclosure.hidden) return;
     const detected = {",": terms.comma, "\t": terms.tab, ";": terms.semicolon}[input.columns?.delimiter];
     const autoLabel = detected ? terms.auto + " · " + detected : terms.auto;
@@ -244,7 +258,21 @@
       });
     const wide = input.columns?.headers.length > 500;
     get(side + "-columns-note").textContent = wide ? terms.wideColumns : terms.mappingHelp;
-    if (!mapping || wide) return;
+    if (!mapping) return;
+    const amountSelect = addSelect(container, side + "-amount-format", terms.amountFormat,
+      [["plain", terms.plain + " (1234.56)"], ["grouped", terms.grouped + " (1,234.56)"]], input.columns.amountFormat ?? "plain", value => {
+        if (value === "grouped") input.columns.amountFormat = value;
+        else delete input.columns.amountFormat;
+        input.successfulColumns = null;
+        renderColumnsTitle(side);
+        invalidate();
+      });
+    const amountError = document.createElement("p");
+    amountError.id = side + "-amount-error";
+    amountError.className = "ledger-error";
+    amountSelect.setAttribute("aria-describedby", amountError.id);
+    amountSelect.after(amountError);
+    if (wide) return;
     for (const [key, label] of [["trade_id", "idColumn"], ["gross", "grossColumn"], ["fees", "feesColumn"], ["kept", "keptColumn"]]) {
       const optional = key === "kept" && !input.columns.requiresKept;
       const choices = [["", optional ? terms.includeAll : terms.selectColumn], ...input.columns.headers.map(name => [name, name])];
@@ -252,7 +280,7 @@
       addSelect(container, side + "-column-" + key, caption, choices, mapping[key], value => {
         input.columns.mapping[key] = value;
         input.successfulColumns = null;
-        get(side + "-columns-title").textContent = mappingIssue(input.columns) ? terms.columnsNeeded : terms.columns;
+        renderColumnsTitle(side);
         invalidate();
       });
     }
@@ -269,6 +297,7 @@
         input.columns = globalThis.LEDGER_AUDIT.inspectColumns(input.text.value, options);
         if (previous?.delimiter === input.columns.delimiter && JSON.stringify(previous.headers) === JSON.stringify(input.columns.headers)) {
           input.columns.mapping = previous.mapping;
+          if (previous.amountFormat === "grouped") input.columns.amountFormat = previous.amountFormat;
         }
       } catch (error) {
         error.side = side;
@@ -285,9 +314,11 @@
     const messageKey = { gross: "grossError", fees: "feesError" }[problem?.code] ?? problem?.code;
     const prefix = problem?.side ? terms[problem.side] + " · " : "";
     const line = problem?.line ? terms.line(problem.line) + " " : "";
+    const groupedField = ["gross", "fees"].includes(problem?.code) && inputs[problem.side]?.columns?.amountFormat === "grouped";
+    const problemText = problem ? prefix + line + (terms[messageKey] ?? terms.unknown) + (groupedField ? " " + terms.groupedSyntax : "") : "";
     const missingFile = problem?.code === "empty" && problem.side && !inputs[problem.side].text.value.trim() && !get(problem.side + "-paste").open;
     get("compare-error").textContent = missingFile ? terms.nextFile(terms[problem.side])
-      : problem ? prefix + line + (terms[messageKey] ?? terms.unknown) : "";
+      : problemText;
     for (const side of sides) {
       const input = inputs[side];
       const status = get(side + "-status");
@@ -297,7 +328,14 @@
       get(side + "-retry-cp949").hidden = input.failure?.code !== "fileEncoding";
       if (input.failure) input.file.setAttribute("aria-invalid", "true");
       else input.file.removeAttribute("aria-invalid");
-      if (!input.failure && problem?.side === side) input.text.setAttribute("aria-invalid", "true");
+      const amountControl = get(side + "-amount-format");
+      const groupedProblem = problem?.side === side && problem.code === "groupedAmount";
+      if (amountControl) {
+        get(side + "-amount-error").textContent = groupedProblem ? problemText : "";
+        if (groupedProblem) amountControl.setAttribute("aria-invalid", "true");
+        else amountControl.removeAttribute("aria-invalid");
+      }
+      if (!input.failure && problem?.side === side && !groupedProblem) input.text.setAttribute("aria-invalid", "true");
       else input.text.removeAttribute("aria-invalid");
     }
     const reading = sides.some(side => inputs[side].status === "reading");
@@ -434,14 +472,16 @@
     if (!sides.some(side => inputs[side].failure || inputs[side].status === "reading")) {
       try {
         for (const side of sides) {
-          if (inputs[side].columnsFailure) throw inputs[side].columnsFailure;
+          const input = inputs[side];
+          if (input.text.value && !input.columns && !input.columnsFailure) inspectColumns(side);
+          if (input.columnsFailure) throw input.columnsFailure;
         }
         const columns = Object.fromEntries(sides.map(side => [side, inputs[side].columns ?? undefined]));
         result = globalThis.LEDGER_AUDIT.compareRuns(inputs.baseline.text.value, inputs.candidate.text.value, {includeTrades: true, columns});
         for (const side of sides) {
           const selected = inputs[side].columns;
           inputs[side].successfulColumns = selected ? {
-            headers: [...selected.headers], delimiter: selected.delimiter, mapping: {...selected.mapping}
+            ...selected, headers: [...selected.headers], mapping: {...selected.mapping}
           } : null;
         }
       } catch (error) {
@@ -458,7 +498,12 @@
         control.focus();
       } else if (failure?.side) {
         const side = failure.side;
-        if (["mapping", "delimiter"].includes(failure.code)) {
+        if (failure.code === "groupedAmount") {
+          get(side + "-columns").open = true;
+          const format = get(side + "-amount-format");
+          format.focus({preventScroll: true});
+          format.parentElement.scrollIntoView({block: "nearest"});
+        } else if (["mapping", "delimiter"].includes(failure.code)) {
           get(side + "-columns").open = true;
           const field = failure.column ?? mappingIssue(inputs[side].columns) ?? "trade_id";
           const control = get(side + (failure.code === "delimiter" ? "-delimiter" : "-column-" + field));
