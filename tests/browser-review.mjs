@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyRunComparison } from "./browser-run-diff.mjs";
+import { verifyComparisonSharing } from "./browser-share.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const docs = resolve(fileURLToPath(new URL("../docs/", import.meta.url)));
@@ -387,6 +388,11 @@ try {
   console.log("Two-run comparison passed.");
   await verifyOfflineReview(page);
   assert.deepEqual(pageErrors, []);
+  const sharingPage = await browser.newPage();
+  await sharingPage.goto("http://127.0.0.1:" + server.address().port + "/compare.html");
+  await verifyComparisonSharing(sharingPage);
+  await sharingPage.close();
+  console.log("Share image, clipboard and share-sheet capability checks passed.");
 } finally {
   await browser?.close();
   await new Promise(resolveClose => server.close(resolveClose));
