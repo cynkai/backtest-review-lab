@@ -6,6 +6,7 @@
       skip: "Skip to the audit",
       back: "← Review a case",
       title: "Audit your trade ledger",
+      compareRuns: "Compare two backtest runs ↗",
       intro: "Compare the trades your filter kept with the full ledger. Your CSV is processed in this browser tab.",
       input: "Trade data",
       file: "Choose a local CSV",
@@ -37,6 +38,7 @@
       skip: "거래 검토로 건너뛰기",
       back: "← 검토 문제 풀기",
       title: "내 거래 원장 검토",
+      compareRuns: "두 백테스트 비교 ↗",
       intro: "전체 거래와 필터를 통과한 거래를 비교하세요. CSV는 이 브라우저 탭에서 처리됩니다.",
       input: "거래 기록",
       file: "내 컴퓨터에서 CSV 선택",
@@ -186,6 +188,8 @@
     const homeUrl = "index.html?case=filter&lang=" + language;
     get("ledger-home").href = homeUrl;
     get("ledger-back").href = homeUrl;
+    get("compare-runs-link").href = "compare.html?lang=" + language;
+    get("compare-runs-link").setAttribute("aria-label", language === "ko" ? "두 백테스트 비교 (새 탭)" : "Compare two backtest runs (new tab)");
     get("ledger-languages").setAttribute("aria-label", language === "ko" ? "언어" : "Language");
     for (const link of languageLinks) {
       if (link.dataset.language === language) link.setAttribute("aria-current", "true");

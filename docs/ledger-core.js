@@ -92,32 +92,52 @@
     totals.drawdown = Math.max(totals.drawdown, ledger.peak - totals.net);
   }
 
-  function review(csvText, { includeCurve = false } = {}) {
+  function* readTrades(csvText, requireIds) {
+    if (typeof csvText !== "string") fail("empty", "Provide the ledger as CSV text.");
     if (csvText.length > maxInputLength) fail("tooLarge", "CSV text exceeds 1,000,000 characters.");
     const rows = csvRows(csvText);
     const header = rows.next().value;
-    if (!header) fail("empty", "The CSV needs a header and at least one trade.");
+    if (!header) fail("empty", requireIds ? "The CSV needs a header row." : "The CSV needs a header and at least one trade.");
     const names = header.fields;
-    const columns = ["gross", "fees", "kept"].map(name => names.indexOf(name));
-    if (columns.includes(-1) || names.some(name => !name.trim()) || new Set(names).size !== names.length) {
-      fail("header", "The CSV needs unique column names and must include gross, fees and kept.", header.line);
+    const required = requireIds ? ["trade_id", "gross", "fees"] : ["gross", "fees", "kept"];
+    if (required.some(name => !names.includes(name)) || names.some(name => !name.trim()) || new Set(names).size !== names.length) {
+      fail("header", requireIds ? "Use unique column names and include trade_id, gross and fees."
+        : "The CSV needs unique column names and must include gross, fees and kept.", header.line);
     }
 
-    const [grossIndex, feeIndex, keptIndex] = columns;
+    const grossIndex = names.indexOf("gross");
+    const feeIndex = names.indexOf("fees");
+    const keptIndex = names.indexOf("kept");
+    const idIndex = names.indexOf("trade_id");
+    const ids = requireIds ? new Set() : null;
+    let count = 0;
+    for (const { fields, line } of rows) {
+      count++;
+      if (count > maxTrades) fail("tooMany", "The CSV exceeds 10,000 trades.", line);
+      if (fields.length !== names.length) fail("shape", "The row has a different number of fields than the header.", line);
+      const gross = readCents(fields[grossIndex], "gross", line);
+      const fees = readCents(fields[feeIndex], "fees", line);
+      const selection = keptIndex === -1 ? "1" : fields[keptIndex];
+      if (selection !== "0" && selection !== "1") fail("kept", "Kept must be 0 or 1.", line);
+      const id = fields[idIndex];
+      if (ids) {
+        if (!id || id !== id.trim()) fail("tradeId", "Trade IDs must be nonempty and have no surrounding whitespace.", line);
+        if (ids.has(id)) fail("duplicateId", "Use each trade ID only once in this run.", line);
+        ids.add(id);
+      }
+      yield { id, gross, fees, included: selection === "1" };
+    }
+  }
+
+  function review(csvText, { includeCurve = false } = {}) {
     const all = newLedger();
     const kept = newLedger();
     const curve = includeCurve ? { all: [0], kept: [0] } : null;
     let missedGains = 0;
     let avoidedLosses = 0;
-    for (const { fields, line } of rows) {
-      if (all.totals.count === maxTrades) fail("tooMany", "The CSV exceeds 10,000 trades.", line);
-      if (fields.length !== names.length) fail("shape", "The row has a different number of fields than the header.", line);
-      const gross = readCents(fields[grossIndex], "gross", line);
-      const fees = readCents(fields[feeIndex], "fees", line);
-      const selection = fields[keptIndex];
-      if (selection !== "0" && selection !== "1") fail("kept", "Kept must be 0 or 1.", line);
+    for (const { gross, fees, included } of readTrades(csvText, false)) {
       record(all, gross, fees);
-      if (selection === "1") {
+      if (included) {
         record(kept, gross, fees);
       } else {
         const net = gross - fees;
@@ -135,5 +155,56 @@
     return result;
   }
 
-  globalThis.LEDGER_AUDIT = { review };
+  function readRun(csvText, side) {
+    const ledger = newLedger();
+    const byId = new Map();
+    try {
+      for (const { id, gross, fees, included } of readTrades(csvText, true)) {
+        if (!included) continue;
+        record(ledger, gross, fees);
+        byId.set(id, gross - fees);
+      }
+    } catch (error) {
+      error.side = side;
+      throw error;
+    }
+    return { totals: ledger.totals, byId };
+  }
+
+  function compareRuns(baselineCsv, candidateCsv, { includeTrades = false } = {}) {
+    const baseline = readRun(baselineCsv, "baseline");
+    const candidate = readRun(candidateCsv, "candidate");
+    const attribution = {
+      added: { count: 0, impact: 0 },
+      removed: { count: 0, impact: 0 },
+      matched: { count: 0, impact: 0 }
+    };
+    const result = {
+      baseline: baseline.totals,
+      candidate: candidate.totals,
+      netDelta: candidate.totals.net - baseline.totals.net,
+      attribution
+    };
+    if (includeTrades) result.trades = [];
+    const ids = new Set([...baseline.byId.keys(), ...candidate.byId.keys()]);
+    for (const id of ids) {
+      const baselineNet = baseline.byId.get(id) ?? null;
+      const candidateNet = candidate.byId.get(id) ?? null;
+      const kind = baselineNet === null ? "added" : candidateNet === null ? "removed" : "matched";
+      const impact = (candidateNet ?? 0) - (baselineNet ?? 0);
+      attribution[kind].count++;
+      attribution[kind].impact += impact;
+      if (includeTrades && impact !== 0) result.trades.push({ id, kind, baselineNet, candidateNet, impact });
+    }
+    if (includeTrades) {
+      result.trades.sort((a, b) => {
+        const difference = Math.abs(b.impact) - Math.abs(a.impact);
+        if (difference !== 0 || a.id === b.id) return difference;
+        return a.id < b.id ? -1 : 1;
+      });
+    }
+    return result;
+  }
+
+  globalThis.LEDGER_AUDIT = { review, compareRuns };
 })();
