@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#faf9f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1d1d1a" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Match trades from two backtest runs and see which trades changed net P&amp;L. Both CSVs are processed in your browser.">
+  <title>Compare backtest runs · Backtest Review Lab</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="ledger.css">
+  <link rel="stylesheet" href="compare.css">
+  <script defer src="ledger-core.js"></script>
+  <script defer src="ledger-report.js"></script>
+  <script defer src="compare-app.js"></script>
+</head>
+<body class="ledger-page">
+  <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
+  <header class="masthead"><div class="mast-inner">
+    <a class="brand" id="compare-home" href="index.html?lang=en"><span>Backtest Review <i>Lab</i></span></a>
+    <nav class="language" id="compare-languages" aria-label="Language">
+      <a id="compare-en" data-language="en" href="?lang=en" lang="en" aria-current="true">EN</a>
+      <span aria-hidden="true">/</span><a id="compare-ko" data-language="ko" href="?lang=ko" lang="ko">한국어</a>
+    </nav>
+  </div></header>
+  <main class="shell" id="compare-main" tabindex="-1">
+    <header class="case-head">
+      <a class="ledger-back" id="compare-back" href="ledger.html?lang=en" data-label="back">← Audit one ledger</a>
+      <h1 data-label="title">Compare backtest runs</h1>
+      <p class="howto" data-label="intro">Match trades by ID to see where net P&amp;L changed. Both CSVs are processed in this tab.</p>
+    </header>
+    <noscript>Enable JavaScript to compare runs. 두 백테스트를 비교하려면 자바스크립트를 켜세요.</noscript>
+    <details class="compare-format evidence">
+      <summary data-label="format">CSV format and example files</summary>
+      <div class="evidence-body">
+        <p data-label="guide">Use the same account currency and list closed trades in closing order. Provide up to 10,000 rows per UTF-8 file (1 MB).</p>
+        <dl class="ledger-fields">
+          <div><dt><code>trade_id</code></dt><dd data-label="idField">Use one unique ID per row. A trade shared across runs must have the same ID in both files.</dd></div>
+          <div><dt><code>gross</code></dt><dd data-label="grossField">Profit or loss before fees, up to two decimal places.</dd></div>
+          <div><dt><code>fees</code></dt><dd data-label="feesField">Total fees for the trade, zero or more.</dd></div>
+          <div><dt><code>kept</code></dt><dd data-label="keptField">Optional. Enter 1 to include or 0 to exclude. Without this column, all trades are included.</dd></div>
+        </dl>
+        <div class="compare-links">
+          <a class="ledger-sample" href="sample-baseline.csv" download data-label="baseDownload">Baseline CSV</a>
+          <a class="ledger-sample" href="sample-candidate.csv" download data-label="candDownload">Candidate CSV</a>
+        </div>
+      </div>
+    </details>
+    <form id="compare-form" autocomplete="off">
+      <div class="compare-columns">
+        <fieldset>
+          <legend data-label="baseline">Baseline</legend>
+          <label for="baseline-file" data-label="file">Choose a CSV file</label>
+          <input type="file" id="baseline-file" accept=".csv,text/csv,.txt,text/plain" aria-describedby="baseline-status">
+          <p id="baseline-status" class="fine" role="status"></p>
+          <label for="baseline-text" data-label="paste">Or paste CSV</label>
+          <textarea id="baseline-text" rows="6" wrap="off" placeholder="trade_id,gross,fees" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="compare-error"></textarea>
+        </fieldset>
+        <fieldset>
+          <legend data-label="candidate">Candidate</legend>
+          <label for="candidate-file" data-label="file">Choose a CSV file</label>
+          <input type="file" id="candidate-file" accept=".csv,text/csv,.txt,text/plain" aria-describedby="candidate-status">
+          <p id="candidate-status" class="fine" role="status"></p>
+          <label for="candidate-text" data-label="paste">Or paste CSV</label>
+          <textarea id="candidate-text" rows="6" wrap="off" placeholder="trade_id,gross,fees" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="compare-error"></textarea>
+        </fieldset>
+      </div>
+      <div class="compare-actions">
+        <button class="action" type="submit" id="compare-submit" data-label="compare">Compare runs</button>
+        <button class="action secondary" type="button" id="compare-sample" data-label="sample">Try the example</button>
+        <button class="action secondary" type="button" id="compare-clear" data-label="clear">Clear</button>
+      </div>
+      <p class="ledger-error" id="compare-error" role="alert"></p>
+    </form>
+    <section id="compare-results" aria-labelledby="result-title" hidden>
+      <header class="compare-result-head">
+        <div>
+          <h2 id="result-title" tabindex="-1" data-label="netChange">Change in net P&amp;L</h2>
+          <p class="fine" data-label="direction">Candidate minus baseline, after fees.</p>
+        </div>
+        <strong class="delta" data-net-delta></strong>
+      </header>
+      <div class="compare-columns compare-tables">
+        <section><h3 id="attr-title" data-label="attribution">Where the change came from</h3>
+          <table aria-labelledby="attr-title">
+            <thead><tr><th scope="col" data-label="group">Group</th><th scope="col" data-label="count">Trades</th><th scope="col" data-label="impact">Impact</th></tr></thead>
+            <tbody id="attr-rows"></tbody>
+          </table>
+          <p class="fine" data-label="attrNote">Removed trades contribute the opposite of their baseline net P&amp;L. Matched trades contribute the change in net P&amp;L.</p>
+        </section>
+        <section><h3 id="totals-title" data-label="summary">Run totals</h3>
+          <table aria-labelledby="totals-title">
+            <thead><tr><th scope="col" data-label="measure">Measure</th><th scope="col" data-label="baseline">Baseline</th><th scope="col" data-label="candidate">Candidate</th></tr></thead>
+            <tbody id="totals-rows"></tbody>
+          </table>
+          <p class="fine" data-label="ddNote">Drawdown follows each run’s closing order, starting from zero.</p>
+        </section>
+      </div>
+      <details id="compare-contributors" class="evidence">
+        <summary data-label="contributors">Inspect individual trades</summary>
+        <p id="contributor-count" class="fine"></p>
+        <table id="contributor-table" aria-describedby="contributor-count" aria-label="Individual trades">
+          <thead><tr><th scope="col">trade_id</th><th scope="col" data-label="group">Group</th><th scope="col" data-label="impact">Impact</th></tr></thead>
+          <tbody id="contributor-rows"></tbody>
+        </table>
+      </details>
+      <div class="compare-report-line">
+        <a class="action secondary" id="compare-report" download="backtest-run-comparison.md" data-label="report">Download report (.md)</a>
+        <span class="fine" data-label="reportNote">The report contains aggregate figures only.</span>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><span>Backtest Review Lab</span><nav>
+    <a href="https://github.com/cynkai/backtest-review-lab/issues/new?template=feedback.yml" data-label="feedback">Send feedback</a>
+    <a href="https://github.com/cynkai/backtest-review-lab">GitHub</a>
+  </nav></footer>
+</body>
+</html>

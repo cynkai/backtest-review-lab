@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
+const localFile = relative => fileURLToPath(new URL(relative, import.meta.url));
+const cli = localFile("../scripts/audit-ledger.mjs");
+const baseline = localFile("../docs/sample-baseline.csv");
+const candidate = localFile("../docs/sample-candidate.csv");
+
+export async function verifyRunComparison(page, url) {
+  await page.goto(url);
+  const input = side => page.locator("#" + side + "-text");
+  const results = page.locator("#compare-results");
+  const report = page.locator("#compare-report");
+  const delta = async () => Number((await results.locator("[data-net-delta]").innerText()).replace("−", "-"));
+  const error = page.locator("#compare-error");
+  const requests = [];
+  const remember = request => { if (/^https?:/.test(request.url())) requests.push(request.method()); };
+  page.on("request", remember);
+  await page.context().setOffline(true);
+  try {
+    assert.equal(await results.isHidden(), true);
+    await page.locator("#compare-sample").click();
+    assert.equal(await input("baseline").inputValue(), await readFile(baseline, "utf8"));
+    assert.equal(await input("candidate").inputValue(), await readFile(candidate, "utf8"));
+    assert.equal(await delta(), -15);
+    await page.locator("#compare-ko").click();
+    assert.equal(await page.locator("html").getAttribute("lang"), "ko");
+    assert.equal(await delta(), -15);
+    const [download] = await Promise.all([page.waitForEvent("download"), report.click()]);
+    assert.equal(download.suggestedFilename(), "backtest-run-comparison.md");
+    const chunks = [];
+    for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+    assert.deepEqual(Buffer.concat(chunks), execFileSync(process.execPath, [cli, "--lang", "ko", baseline, "--compare", candidate]));
+    await page.locator("#compare-en").click();
+    const header = "trade_id,gross,fees\n";
+    await input("baseline").fill(header);
+    assert.equal(await results.isHidden(), true);
+    assert.equal(await report.getAttribute("href"), null);
+    await page.locator("#candidate-file").setInputFiles({
+      name: "revised.csv", mimeType: "text/csv", buffer: Buffer.from(header + "X,2,0.25\n")
+    });
+    await page.waitForFunction(() => document.getElementById("candidate-text").value.includes("X,2,0.25"));
+    await page.locator("#compare-submit").click();
+    assert.equal(await delta(), 1.75);
+    await input("candidate").fill(header + "X,2,0.25\nX,0,0\n");
+    await page.locator("#compare-submit").click();
+    assert.equal(await results.isHidden(), true);
+    assert.match(await error.innerText(), /candidate/i);
+    assert.match(await error.innerText(), /3/);
+    await page.locator("#compare-clear").click();
+    assert.equal(await input("baseline").inputValue(), "");
+    assert.equal(await input("candidate").inputValue(), "");
+    assert.deepEqual(requests, []);
+  } finally {
+    page.off("request", remember);
+    await page.context().setOffline(false);
+  }
+}
