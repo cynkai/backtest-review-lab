@@ -72,7 +72,7 @@ For example, if your export contains `Ticket`, `Before costs` and `Execution cos
 
 [![Example comparison card with four trades in each run and a net P&L change of minus 15.](docs/cards/comparison-example-en.png)](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1)
 
-**Run the same comparison from a terminal.** The Korean practice files use different encodings, separators and column orders. The expected net change is −5.00, from 39.00 to 34.00. Download both files from the comparison page or use the copies under `docs/examples/` in a checkout. [Get the two Korean example files](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en#korean-example-help)
+**Run the same comparison from a terminal.** The Korean practice files use different encodings, separators and column orders. The expected net change is −5.00, from 39.00 to 34.00. Download both files from the comparison page. To compare offline, extract the source ZIP, open `docs/compare.html`, and choose the two included files from `docs/examples/`. [Get the two Korean example files](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en#korean-example-help)
 
 With `--compare`, each file can use recognized English or Korean column names and a comma, tab or semicolon separator. Use `--auto-columns` to apply the browser’s automatic column choices to both inputs. Existing comma-separated files with the exact headers `trade_id`, `gross` and `fees` continue to use only `kept` for inclusion by default. For custom headers that require a manual choice, open the browser’s column selector. A header-only file represents zero trades.
 
@@ -123,7 +123,7 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 
 한글 엑셀에서 저장한 CSV를 열 때 인코딩 안내가 나오면 해당 파일 아래의 **CP949로 다시 열기**를 누르세요. 파일을 다시 선택할 필요가 없습니다. UTF-8 파일과 BOM이 있는 UTF-16 파일(엑셀의 유니코드 텍스트 등)은 바로 열립니다. 엑셀 통합 문서(.xlsx, .xls)는 워크시트를 CSV로 저장한 뒤 선택하세요. CLI에서도 `--allow-cp949`로 같은 방식으로 읽습니다. 두 인코딩으로 모두 읽히는 파일은 UTF-8이 우선입니다. 거래 ID가 다르게 보이면 원본 시트를 ‘CSV UTF-8’로 다시 저장하세요.
 
-연습용 한글 기준·수정 파일은 휴대폰에서 각각 바로 내려받을 수 있습니다. 두 파일로 비교하면 순손익이 39.00에서 34.00으로 줄어듭니다. 저장소에서는 다음 명령으로 같은 한국어 리포트를 만들 수 있습니다. [한글 예제 파일 두 개 받기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko#korean-example-help)
+연습용 한글 기준·수정 파일은 휴대폰에서 각각 바로 내려받을 수 있습니다. 두 파일로 비교하면 순손익이 39.00에서 34.00으로 줄어듭니다. 오프라인에서는 소스 ZIP을 풀고 `docs/compare.html`을 연 뒤 `docs/examples/` 폴더에 들어 있는 두 파일을 선택하세요. 저장소에서는 다음 명령으로 같은 한국어 리포트를 만들 수 있습니다. [한글 예제 파일 두 개 받기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko#korean-example-help)
 
 ```sh
 node scripts/audit-ledger.mjs --lang ko --allow-cp949 --auto-columns docs/examples/korean-baseline.csv --compare docs/examples/korean-revision.txt
