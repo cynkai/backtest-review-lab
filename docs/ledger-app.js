@@ -10,7 +10,8 @@
       intro: "Compare the trades your filter kept with the full ledger. Your CSV is processed in this browser tab.",
       input: "Trade data",
       file: "Choose a local CSV",
-      fileHint: "UTF-8, up to 1 MB and 10,000 trades.",
+      fileHint: "UTF-8, UTF-16 with BOM, or Korean CP949. Up to 1 MB and 10,000 trades.",
+      retryKorean: "Reopen as CP949",
       paste: "Or paste CSV",
       compare: "Compare trades",
       sample: "Load sample",
@@ -31,7 +32,7 @@
       drawdownNote: "Drawdown is the largest peak-to-trough drop in cumulative net P&L, starting at zero and counting trades in CSV order.",
       feedback: "Send feedback",
       reading: "Reading the local CSV…",
-      ready: "CSV loaded. Select Compare trades to see the results.",
+      ready: encoding => "CSV loaded (" + encoding + "). Select Compare trades to see the results.",
       line: number => "Line " + number + ". "
     },
     ko: {
@@ -42,7 +43,8 @@
       intro: "전체 거래와 필터를 통과한 거래를 비교하세요. CSV는 이 브라우저 탭에서 처리됩니다.",
       input: "거래 기록",
       file: "내 컴퓨터에서 CSV 선택",
-      fileHint: "UTF-8 형식, 최대 1MB와 거래 10,000건.",
+      fileHint: "UTF-8, BOM이 있는 UTF-16, 한글 CSV(CP949)를 지원합니다. 최대 1MB, 거래 10,000건.",
+      retryKorean: "CP949로 다시 열기",
       paste: "또는 CSV 붙여넣기",
       compare: "거래 비교",
       sample: "예제 불러오기",
@@ -63,7 +65,7 @@
       drawdownNote: "누적 순손익은 0에서 시작해 CSV 순서대로 더합니다. 최대 낙폭은 누적 순손익이 앞선 고점에서 가장 크게 떨어진 금액입니다.",
       feedback: "의견 보내기",
       reading: "CSV 파일을 읽고 있습니다…",
-      ready: "CSV를 불러왔습니다. 거래 비교를 눌러 결과를 확인하세요.",
+      ready: encoding => "CSV를 불러왔습니다(" + encoding + "). 거래 비교를 눌러 결과를 확인하세요.",
       line: number => number + "행. "
     }
   };
@@ -78,7 +80,10 @@
       gross: "Enter a gross amount between −1,000,000,000 and 1,000,000,000 with up to two decimal places.",
       fees: "Enter a fee between 0 and 1,000,000,000 with up to two decimal places.",
       kept: "Enter 1 to keep the trade or 0 to skip it.",
-      fileRead: "This file could not be read as UTF-8. Save it as a UTF-8 CSV and try again.",
+      fileRead: "Could not read the local file. Select the file again.",
+      fileEncoding: "This file is not valid UTF-8. If it came from Korean Excel, try CP949 below. Otherwise export it as a UTF-8 CSV.",
+      invalidText: "This file could not be read as text. Export it as a UTF-8 CSV and select it again.",
+      spreadsheetFile: "This is a spreadsheet workbook. Export the sheet as a CSV and select that file.",
       unknown: "The audit could not run. Reload this page to try again."
     },
     ko: {
@@ -91,7 +96,10 @@
       gross: "수수료 차감 전 손익을 −10억부터 10억까지 소수점 아래 두 자리 이내로 입력해 주세요.",
       fees: "수수료를 0부터 10억까지 소수점 아래 두 자리 이내로 입력해 주세요.",
       kept: "포함할 거래는 1, 제외할 거래는 0을 입력해 주세요.",
-      fileRead: "이 파일을 UTF-8로 읽을 수 없습니다. UTF-8 CSV로 저장한 뒤 다시 선택해 주세요.",
+      fileRead: "로컬 파일을 읽을 수 없습니다. 파일을 다시 선택해 주세요.",
+      fileEncoding: "UTF-8로 읽을 수 없습니다. 한글 엑셀에서 저장한 CSV라면 아래에서 CP949로 다시 읽어 보세요. 다른 형식이라면 UTF-8 CSV로 저장해 주세요.",
+      invalidText: "텍스트로 읽을 수 없는 파일입니다. UTF-8 CSV로 저장한 뒤 다시 선택해 주세요.",
+      spreadsheetFile: "엑셀 통합 문서입니다. 시트를 CSV로 저장한 뒤 그 파일을 선택해 주세요.",
       unknown: "검토를 실행하지 못했습니다. 페이지를 새로 열고 다시 시도해 주세요."
     }
   };
@@ -108,6 +116,7 @@
   const get = id => document.getElementById(id);
   const form = get("ledger-form");
   const fileInput = get("ledger-file");
+  const retryButton = get("ledger-retry-cp949");
   const textInput = get("ledger-text");
   const compareButton = get("audit-ledger");
   const results = get("ledger-results");
@@ -125,6 +134,7 @@
   let result = null;
   let error = null;
   let status = null;
+  let encoding = "";
   let revision = 0;
   let reportUrl = null;
 
@@ -132,8 +142,9 @@
     const terms = labels[language];
     const line = error?.line ? terms.line(error.line) : "";
     errorMessage.textContent = error ? line + (messages[language][error.code] ?? messages[language].unknown) : "";
-    statusMessage.textContent = status ? terms[status] : "";
-    compareButton.disabled = status === "reading";
+    statusMessage.textContent = status === "ready" ? terms.ready(encoding) : (terms[status] ?? "");
+    retryButton.hidden = error?.code !== "fileEncoding";
+    compareButton.disabled = status === "reading" || !retryButton.hidden;
   }
 
   function showResults() {
@@ -204,6 +215,7 @@
     result = null;
     error = null;
     status = nextStatus;
+    encoding = "";
     textInput.removeAttribute("aria-invalid");
     showResults();
     showMessages();
@@ -222,10 +234,15 @@
     if (result) get("ledger-result-heading").focus();
   }
 
-  async function loadFile() {
+  async function loadFile(allowKorean = false) {
     const file = fileInput.files[0];
-    if (!file) return;
+    if (allowKorean && (!file || error?.code !== "fileEncoding")) return;
     textInput.value = "";
+    if (!file) {
+      resetReview();
+      return;
+    }
+    const returnFocus = allowKorean && document.activeElement === retryButton;
     resetReview("reading");
     const requestedRevision = revision;
     if (file.size > fileLimit) {
@@ -234,22 +251,28 @@
       try {
         const bytes = await file.arrayBuffer();
         if (revision !== requestedRevision) return;
-        textInput.value = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      } catch {
+        const decoded = globalThis.LEDGER_FILE.decode(bytes, { allowKorean });
+        textInput.value = decoded.text;
+        encoding = decoded.encoding === "euc-kr" ? "CP949" : decoded.encoding.toUpperCase();
+      } catch (failure) {
         if (revision !== requestedRevision) return;
-        error = { code: "fileRead" };
+        error = Object.hasOwn(messages.en, failure?.code) ? failure : { code: "fileRead" };
       }
     }
-    fileInput.value = "";
+    if (error?.code !== "fileEncoding") fileInput.value = "";
     status = error ? null : "ready";
     showMessages();
+    if (returnFocus && document.activeElement === document.body) {
+      (error ? fileInput : compareButton).focus();
+    }
   }
 
   textInput.addEventListener("input", () => {
     fileInput.value = "";
     resetReview();
   });
-  fileInput.addEventListener("change", loadFile);
+  fileInput.addEventListener("change", () => loadFile());
+  retryButton.addEventListener("click", () => loadFile(true));
   get("load-sample").addEventListener("click", () => {
     fileInput.value = "";
     textInput.value = sample;

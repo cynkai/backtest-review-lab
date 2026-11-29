@@ -15,7 +15,8 @@
       mapping: "Choose distinct columns for trade ID, P&L before fees, fees, and any existing include/exclude column.",
       delimiter: "Choose the separator used in this file.",
       wideColumns: "This file has more than 500 columns. Remove unused columns to choose mappings here. Recognized columns can still be compared.",
-      guide: "Use the same account currency and list closed trades in closing order. Provide up to 10,000 trades per UTF-8 file (1 MB). CSV, TSV and semicolon-separated files work. You can also paste cells copied from a spreadsheet.",
+      guide: "Use the same account currency and list closed trades in closing order. Each file can contain up to 10,000 trades (1 MB). Use comma, tab or semicolon separators, or paste cells from a spreadsheet.",
+      formats: "UTF-8 and UTF-16 with a byte-order mark open automatically. For a Korean Windows CSV (CP949), choose “Reopen as CP949” when prompted. For an Excel workbook (.xlsx), open the trade sheet and use Save As → CSV UTF-8.",
       idField: "Use one unique ID per row. A trade shared across runs must have the same ID in both files.",
       grossField: "Profit or loss before fees, up to two decimal places.",
       feesField: "Total fees for the trade, zero or more.",
@@ -43,7 +44,10 @@
       kept: "Use 1 or 0 for kept.", tradeId: "Enter a trade ID without leading or trailing whitespace.",
       duplicateId: "The trade ID appears more than once in this file.",
       fileRead: "The file could not be opened. Download it to this device and select it again, or paste its table.",
-      fileEncoding: "The file is not valid UTF-8. Save it as a UTF-8 CSV and select it again.",
+      fileEncoding: "This file could not be read as UTF-8. If it is a Korean Windows CSV, reopen it as CP949.",
+      retryKorean: "Reopen as CP949",
+      invalidText: "The file could not be read as text. Save the source table as a UTF-8 CSV and choose it again.",
+      spreadsheetFile: "Open the trade sheet in Excel, choose Save As → CSV UTF-8, then select the saved CSV.",
       unknown: "The comparison could not run. Reload the page and try again."
     },
     ko: {
@@ -59,7 +63,8 @@
       mapping: "거래 ID, 수수료 차감 전 손익, 수수료에 서로 다른 열을 선택하세요. 포함·제외 열이 있으면 함께 선택하세요.",
       delimiter: "이 파일에서 열을 나누는 문자를 선택하세요.",
       wideColumns: "이 파일에는 열이 500개 넘게 있습니다. 열을 직접 연결하려면 사용하지 않는 열을 줄여 주세요. 자동으로 연결된 열은 바로 비교할 수 있습니다.",
-      guide: "두 원장의 통화를 맞추고 거래를 청산 순서로 적으세요. UTF-8 파일 하나당 최대 1MB, 거래 10,000건까지 읽습니다. 쉼표·탭·세미콜론으로 나눈 파일이나 스프레드시트에서 복사한 표를 넣으세요.",
+      guide: "두 원장의 통화를 맞추고 거래를 청산 순서로 적으세요. 파일 하나당 최대 1MB, 거래 10,000건까지 읽습니다. 쉼표·탭·세미콜론으로 나눈 파일이나 스프레드시트에서 복사한 표를 넣으세요.",
+      formats: "UTF-8과 바이트 순서 표시(BOM)가 있는 UTF-16은 자동으로 읽습니다. 한글 Windows에서 저장한 CSV(CP949)는 안내가 뜨면 ‘CP949로 다시 열기’를 누르세요. Excel 통합 문서(.xlsx)는 거래가 있는 시트를 열고 ‘다른 이름으로 저장’에서 ‘CSV UTF-8’을 고르세요.",
       idField: "원장 안에서는 행마다 고유한 ID를 씁니다. 두 원장에서 같은 거래에는 같은 ID를 쓰세요.",
       grossField: "수수료 차감 전 손익. 소수점 아래 두 자리까지 입력합니다.",
       feesField: "거래에 든 총수수료. 0 이상입니다.",
@@ -87,7 +92,10 @@
       kept: "kept에는 1 또는 0을 입력하세요.", tradeId: "앞뒤 공백 없이 거래 ID를 입력하세요.",
       duplicateId: "같은 원장에서 거래 ID가 중복됩니다.",
       fileRead: "파일을 열지 못했습니다. 기기에 내려받아 다시 선택하거나 표를 붙여넣으세요.",
-      fileEncoding: "UTF-8 형식으로 읽을 수 없습니다. CSV를 UTF-8로 저장한 뒤 다시 선택하세요.",
+      fileEncoding: "이 파일을 UTF-8로 읽을 수 없습니다. 한글 Windows에서 저장한 CSV라면 CP949로 다시 열어 보세요.",
+      retryKorean: "CP949로 다시 열기",
+      invalidText: "파일을 텍스트로 읽을 수 없습니다. 원본 표를 UTF-8 CSV로 다시 저장한 뒤 선택하세요.",
+      spreadsheetFile: "Excel에서 거래가 있는 시트를 열고 ‘다른 이름으로 저장’에서 ‘CSV UTF-8’을 고른 뒤 저장한 CSV를 선택하세요.",
       unknown: "비교를 실행하지 못했습니다. 페이지를 다시 열고 시도하세요."
     }
   };
@@ -99,7 +107,7 @@
   const get = id => document.getElementById(id);
   const sides = ["baseline", "candidate"];
   const inputs = Object.fromEntries(sides.map(side => [side, {
-    file: get(side + "-file"), text: get(side + "-text"), status: "", filename: "", revision: 0, failure: null, columns: null, columnsFailure: null, delimiter: ""
+    file: get(side + "-file"), text: get(side + "-text"), status: "", fileLabel: "", revision: 0, failure: null, columns: null, columnsFailure: null, delimiter: ""
   }]));
   const results = get("compare-results");
   const report = get("compare-report");
@@ -201,16 +209,21 @@
       : problem ? prefix + line + (terms[messageKey] ?? terms.unknown) : "";
     for (const side of sides) {
       const input = inputs[side];
-      get(side + "-status").textContent = input.status === "ready"
-        ? input.filename + " · " + terms.ready : terms[input.status] ?? "";
-      if (problem?.side === side) input.text.setAttribute("aria-invalid", "true");
+      const status = get(side + "-status");
+      if (input.failure) status.textContent = terms[input.failure.code] ?? terms.unknown;
+      else if (input.status === "ready") status.textContent = input.fileLabel + " · " + terms.ready;
+      else status.textContent = terms[input.status] ?? "";
+      get(side + "-retry-cp949").hidden = input.failure?.code !== "fileEncoding";
+      if (input.failure) input.file.setAttribute("aria-invalid", "true");
+      else input.file.removeAttribute("aria-invalid");
+      if (!input.failure && problem?.side === side) input.text.setAttribute("aria-invalid", "true");
       else input.text.removeAttribute("aria-invalid");
     }
     const reading = sides.some(side => inputs[side].status === "reading");
     get("compare-submit").disabled = reading;
     const present = sides.filter(side => inputs[side].text.value.trim());
     const missing = sides.find(side => !inputs[side].text.value.trim());
-    get("compare-next-file").textContent = !reading && present.length === 1 ? terms.nextFile(terms[missing]) : "";
+    get("compare-next-file").textContent = !reading && !problem && present.length === 1 ? terms.nextFile(terms[missing]) : "";
   }
 
   function row(tableBody, label, ...values) {
@@ -294,8 +307,12 @@
     renderResult();
     messages();
     if (focusResult) {
+      const fileProblem = inputs.baseline.failure ?? inputs.candidate.failure;
       if (result) get("result-title").focus();
-      else if (failure?.side) {
+      else if (fileProblem) {
+        const control = fileProblem.code === "fileEncoding" ? get(fileProblem.side + "-retry-cp949") : inputs[fileProblem.side].file;
+        control.focus();
+      } else if (failure?.side) {
         const side = failure.side;
         if (["mapping", "delimiter"].includes(failure.code)) {
           get(side + "-columns").open = true;
@@ -318,7 +335,7 @@
       const input = inputs[side];
       input.revision++;
       input.status = "";
-      input.filename = "";
+      input.fileLabel = "";
       input.failure = null;
       input.file.value = "";
       input.text.value = values[side];
@@ -331,19 +348,21 @@
     invalidate();
   }
 
-  async function loadFile(side) {
+  async function loadFile(side, allowKorean = false) {
     const input = inputs[side];
     const file = input.file.files[0];
-    if (!file) return;
+    if (allowKorean && (!file || input.failure?.code !== "fileEncoding")) return;
+    if (allowKorean) input.file.focus({preventScroll: true});
     const revision = ++input.revision;
     input.text.value = "";
-    input.filename = "";
+    input.fileLabel = "";
     input.delimiter = "";
     input.columns = null;
     inspectColumns(side);
     input.failure = null;
-    input.status = "reading";
+    input.status = file ? "reading" : "";
     invalidate();
+    if (!file) return;
     if (file.size > 1_000_000) {
       input.failure = {code: "tooLarge", side};
     } else {
@@ -357,15 +376,17 @@
       if (revision !== input.revision) return;
       if (!input.failure) {
         try {
-          input.text.value = new TextDecoder("utf-8", {fatal: true}).decode(bytes);
-        } catch {
-          input.failure = {code: "fileEncoding", side};
+          const decoded = globalThis.LEDGER_FILE.decode(new Uint8Array(bytes), {allowKorean});
+          input.text.value = decoded.text;
+          const encoding = decoded.encoding === "euc-kr" ? "CP949" : decoded.encoding.toUpperCase();
+          input.fileLabel = file.name + " · " + encoding;
+        } catch (error) {
+          input.failure = {code: error.code ?? "unknown", side};
         }
       }
     }
-    if (input.failure) input.file.value = "";
+    if (input.failure && input.failure.code !== "fileEncoding") input.file.value = "";
     input.status = input.failure ? "" : "ready";
-    input.filename = input.failure ? "" : file.name;
     if (!input.failure && matchMedia("(max-width: 43rem)").matches) get(side + "-paste").open = false;
     inspectColumns(side);
     messages();
@@ -394,10 +415,11 @@
     const input = inputs[side];
     get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
     input.file.addEventListener("change", () => loadFile(side));
+    get(side + "-retry-cp949").addEventListener("click", () => loadFile(side, true));
     input.text.addEventListener("input", () => {
       input.revision++;
       input.file.value = "";
-      input.filename = "";
+      input.fileLabel = "";
       input.failure = null;
       input.status = "";
       inspectColumns(side);

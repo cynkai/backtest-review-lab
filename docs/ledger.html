@@ -10,10 +10,11 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
   <link rel="stylesheet" href="ledger-chart.css">
+  <script defer src="ledger-file.js?v=1"></script>
   <script defer src="ledger-core.js"></script>
   <script defer src="ledger-report.js"></script>
   <script defer src="ledger-chart.js"></script>
-  <script defer src="ledger-app.js"></script>
+  <script defer src="ledger-app.js?v=2"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#ledger-main" data-label="skip">Skip to the audit</a>
@@ -43,11 +44,12 @@
         <div class="ledger-file-field">
           <label for="ledger-file" data-label="file">Choose a local CSV</label>
           <input id="ledger-file" type="file" accept=".csv,text/csv,.txt,text/plain" aria-describedby="ledger-file-hint" autocomplete="off">
-          <p class="fine" id="ledger-file-hint" data-label="fileHint">UTF-8, up to 1 MB and 10,000 trades.</p>
+          <p class="fine" id="ledger-file-hint" data-label="fileHint">UTF-8, UTF-16 with BOM, or Korean CP949. Up to 1 MB and 10,000 trades.</p>
         </div>
         <label for="ledger-text" data-label="paste">Or paste CSV</label>
         <textarea id="ledger-text" rows="8" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="gross,fees,kept" aria-describedby="ledger-error" wrap="off"></textarea>
         <p id="ledger-error" class="ledger-error" role="alert"></p>
+        <button class="action secondary" id="ledger-retry-cp949" type="button" data-label="retryKorean" aria-describedby="ledger-error" hidden>Reopen as CP949</button>
         <div class="ledger-form-actions">
           <button class="action" id="audit-ledger" type="button" data-label="compare">Compare trades</button>
           <button class="action secondary" id="load-sample" type="button" data-label="sample">Load sample</button>
