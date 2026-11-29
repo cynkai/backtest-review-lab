@@ -5,7 +5,7 @@
     en: {
       skip: "Skip to comparison", back: "← Audit one ledger", title: "Compare backtest runs",
       intro: "Match trades by ID to see where net P&L changed. Both CSVs are processed in this tab.",
-      format: "File format and examples",
+      format: "File format and sample downloads",
       columns: "Check columns", columnsNeeded: "Choose columns to continue", separator: "Column separator",
       auto: "Detect automatically", comma: "Comma", tab: "Tab (spreadsheet)", semicolon: "Semicolon",
       idColumn: "Trade ID", grossColumn: "P&L before fees", feesColumn: "Total fees", keptColumn: "Include trade (optional)",
@@ -21,6 +21,8 @@
       grossField: "Profit or loss before fees, up to two decimal places.",
       feesField: "Total fees for the trade, zero or more.",
       keptField: "Optional. Enter 1 to include a trade or 0 to exclude it. Without this column, all trades are included.",
+      koreanBaseDownload: "Korean baseline CSV (CP949)", koreanRevisionDownload: "Korean revision TXT (UTF-16)",
+      koreanExampleHelp: "Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&L falls from 39.00 to 34.00 (−5.00).",
       baseDownload: "Baseline CSV", candDownload: "Candidate CSV", baseline: "Baseline", candidate: "Candidate",
       shareResult: "Share this result", nextFile: side => "Choose the " + side.toLowerCase() + " file, or paste its table.",
       file: "Choose a CSV or TSV file", paste: "Or paste a table with column names", compare: "Compare runs", sample: "Try the example", clear: "Clear",
@@ -53,7 +55,7 @@
     ko: {
       skip: "비교로 건너뛰기", back: "← 거래 원장 검토", title: "두 백테스트 비교",
       intro: "거래 ID를 맞춰 어떤 거래에서 순손익 차이가 생겼는지 살펴봅니다. 두 CSV 모두 이 탭에서 처리합니다.",
-      format: "파일 형식과 예제",
+      format: "파일 형식과 예제 다운로드",
       columns: "연결된 열 확인", columnsNeeded: "비교할 열을 선택하세요", separator: "열 구분 문자",
       auto: "자동 감지", comma: "쉼표", tab: "탭 (스프레드시트)", semicolon: "세미콜론",
       idColumn: "거래 ID", grossColumn: "수수료 차감 전 손익", feesColumn: "총수수료", keptColumn: "거래 포함 여부 (선택)",
@@ -69,6 +71,8 @@
       grossField: "수수료 차감 전 손익. 소수점 아래 두 자리까지 입력합니다.",
       feesField: "거래에 든 총수수료. 0 이상입니다.",
       keptField: "선택 열입니다. 1이면 거래를 포함하고 0이면 제외합니다. 열을 생략하면 모든 거래를 포함합니다.",
+      koreanBaseDownload: "한글 기준 CSV (CP949)", koreanRevisionDownload: "한글 수정 TXT (UTF-16)",
+      koreanExampleHelp: "한글 예제 두 개를 내려받아 각각 기준 원장과 수정 원장에 넣으세요. 기준 파일을 선택한 뒤 ‘CP949로 다시 열기’를 누르세요. 수정 파일은 바로 열립니다. 비교하면 순손익이 39.00에서 34.00으로 줄어듭니다(−5.00).",
       baseDownload: "기준 CSV", candDownload: "수정 CSV", baseline: "기준 원장", candidate: "수정 원장",
       shareResult: "이 결과 공유", nextFile: side => side + " 파일을 선택하거나 표를 붙여넣으세요.",
       file: "CSV 또는 TSV 파일 선택", paste: "또는 열 이름을 포함한 표 붙여넣기", compare: "두 원장 비교", sample: "예제로 비교", clear: "지우기",
@@ -104,6 +108,23 @@
     baseline: "trade_id,gross,fees\nA,11,1\nB,21,1\nC,-4,1\nD,5,1\n",
     candidate: "trade_id,gross,fees\nA,10,3\nC,-4,1\nD,5,1\nE,9,1\n"
   };
+  // Keep these decoded texts in sync with the downloadable examples; the browser
+  // journey uploads the actual files so a changed download cannot silently drift.
+  const officialExamples = [
+    ...Object.values(samples),
+    "거래번호,수수료 차감 전 손익,총수수료\n개인-갂,30,2\n개인-제외,12,1\n",
+    "총수수료\t거래번호\t수수료 차감 전 손익\n3\t개인-갂\t42\n1\t개인-추가\t-4\n"
+  ].map(text => text.replace(/\n+$/, ""));
+  const maxExampleLength = Math.max(...officialExamples.map(example => example.length));
+
+  function isOfficialExample(text) {
+    const start = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+    let end = text.length;
+    while (end > start && (text[end - 1] === "\n" || text[end - 1] === "\r")) end--;
+    // CRLF can take at most twice as much space as the example's LF text.
+    if (end - start > 2 * maxExampleLength) return false;
+    return officialExamples.includes(text.slice(start, end).replace(/\r\n?/g, "\n"));
+  }
   const get = id => document.getElementById(id);
   const sides = ["baseline", "candidate"];
   const inputs = Object.fromEntries(sides.map(side => [side, {
@@ -429,7 +450,8 @@
   get("compare-form").addEventListener("submit", event => {
     event.preventDefault();
     compare();
-    if (result && sides.every(side => inputs[side].status === "ready" && inputs[side].file.files.length === 1)) {
+    if (result && sides.every(side => inputs[side].status === "ready" && inputs[side].file.files.length === 1
+        && !isOfficialExample(inputs[side].text.value))) {
       globalThis.PILOT_METRICS?.completed();
     }
   });

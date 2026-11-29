@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 async function choose(page, input, name, buffer) {
   const [chooser] = await Promise.all([
@@ -7,26 +8,45 @@ async function choose(page, input, name, buffer) {
   await chooser.setFiles({ name, buffer, mimeType: "application/octet-stream" });
 }
 
-async function offlinePage(context, url, requests) {
-  const page = await context.newPage();
-  page.setDefaultTimeout(10_000);
-  await page.goto(url);
+async function blockNetwork(page, requests) {
   await page.route(/^https?:\/\//, route => {
     requests.push(route.request().method());
     return route.abort();
   });
-  return page;
+}
+
+async function downloadExample(page, selector, filename) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"), page.locator(selector).tap()
+  ]);
+  assert.equal(download.suggestedFilename(), filename);
+  return readFile(await download.path());
 }
 
 export async function verifyLedgerFileEncodings(browser, device, compareUrl) {
   const context = await browser.newContext({ ...device, locale: "ko-KR" });
   const requests = [];
   try {
-    const page = await offlinePage(context, compareUrl, requests);
+    const page = await context.newPage();
+    page.setDefaultTimeout(10_000);
+    await page.goto(compareUrl);
+    await page.locator("#compare-format-summary").tap();
+    const exampleBase = await downloadExample(page, "#korean-baseline-download", "korean-baseline.csv");
+    const exampleRevision = await downloadExample(page, "#korean-revision-download", "korean-revision.txt");
+    await blockNetwork(page, requests);
     await page.evaluate(() => {
       window.completionCalls = [];
       window.PILOT_METRICS = { completed(...args) { window.completionCalls.push(args); } };
     });
+    await choose(page, "#baseline-file", "korean-baseline.csv", exampleBase);
+    await page.locator("#baseline-retry-cp949").tap();
+    await choose(page, "#candidate-file", "korean-revision.txt", exampleRevision);
+    await page.locator("#candidate-status").getByText(/UTF-16LE/).waitFor();
+    await page.locator("#compare-submit").tap();
+    await page.locator("#compare-results").waitFor();
+    assert.deepEqual(await page.locator("#totals-rows [data-metric=net] td").allTextContents(), ["39.00", "34.00"]);
+    assert.deepEqual(await page.evaluate(() => window.completionCalls), [], "downloaded practice files");
+    await page.locator("#compare-clear").tap();
     // 81 41 encodes 갂 in Windows-949, outside the original KS X 1001 Hangul set.
     const cp949 = Buffer.concat([Buffer.from("trade_id,gross,fees\r\nPRIVATE_"),
       Buffer.from([0x81, 0x41]), Buffer.from(",30,2\r\nPRIVATE_OLD,12,1\r\n")]);
@@ -57,7 +77,9 @@ export async function verifyLedgerFileEncodings(browser, device, compareUrl) {
     assert.equal(await page.locator("#compare-results").isHidden(), true);
     assert.equal(await page.locator("#share-preview").count(), 0);
 
-    const ledger = await offlinePage(context, new URL("ledger.html?lang=ko", compareUrl).href, requests);
+    const ledger = await context.newPage();
+    await ledger.goto(new URL("ledger.html?lang=ko", compareUrl).href);
+    await blockNetwork(ledger, requests);
     const csv = Buffer.concat([Buffer.from("gross,fees,kept,memo\n12,2,1,"), Buffer.from([0x81, 0x41])]);
     await choose(ledger, "#ledger-file", "메모.csv", csv);
     await ledger.locator("#ledger-retry-cp949").tap();
