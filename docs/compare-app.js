@@ -8,6 +8,13 @@
       format: "File format and sample downloads", offlineFormat: "File format and sample locations",
       offlineKoreanExampleHelp: "In the file chooser, start in the folder containing compare.html and select the files at the paths below. For the Korean pair, choose “Reopen as CP949” for the baseline. Net P&L falls from 39.00 to 34.00 (−5.00).",
       columns: "Check columns and amount format", columnsNeeded: "Choose columns to continue", separator: "Column separator",
+      chooseHeader: "Choose the header line", headerLabel: "Header line", firstNonblank: "First nonblank line", headerNumber: n => "Header line " + n,
+      previewLine: (n, preview) => "Line " + n + " · " + preview,
+      skipBefore: n => n === 2 ? "Line 1 is skipped." : "Lines 1–" + (n - 1) + " are skipped.",
+      headerRecovery: "Choose the line with the column names, then check the separator.",
+      headerLine: "Choose a nonblank header line within the first 50 lines.",
+      headerGuide: "If a file starts with a title or export notes, open its column settings and choose the line with the column names. You can choose a nonblank line within the first 50 lines. The comparison skips everything above it.",
+      headerExample: "Practice choosing a header line", headerPractice: "Example report · The column names are on line 4.",
       auto: "Detect automatically", comma: "Comma", tab: "Tab (spreadsheet)", semicolon: "Semicolon",
       amountFormat: "Amount format", plain: "No grouping", grouped: "Comma grouping",
       groupedAmount: "Choose “Comma grouping” if 1,234 means 1234. Use a dot for decimals.",
@@ -18,14 +25,14 @@
       mappingHelp: "Match each field to a different column. Use P&L before fees and a total fee amount. The original file stays as it is.",
       columnSettingsTitle: "Load saved column settings",
       columnSettingsHelp: "Choose both ledgers, then load backtest-columns.json. You can save this file beside the Markdown report after a comparison.",
-      columnSettingsPrivacy: "The settings file contains each ledger’s selected column names, separator and amount format. Version 1 settings use amounts without grouping.",
+      columnSettingsPrivacy: "The settings file contains each ledger’s selected column names, separator and amount format. Selecting a header line also saves its line number.",
       columnSettingsLoad: "Load column settings (.json)", columnSettingsSave: "Save local column settings (.json)",
       columnSettingsReading: "Reading column settings…",
       columnSettingsReady: "Column settings applied to both ledgers. Choose Compare runs to see the result.",
       columnSettingsSaved: "Saved backtest-columns.json.",
       columnSettings: "Choose a valid backtest-columns.json saved from this page.",
       columnSettingsSize: "Use a settings JSON no larger than 64 KiB. Shorten unusually long selected column names and save again.",
-      columnSettingsMismatch: "The saved column names or separator do not match. Choose the matching ledger, or map its columns manually.",
+      columnSettingsMismatch: "Check the saved header line, column names and separator. Choose the matching ledger, or map its columns manually.",
       columnSettingsEncoding: "Save the settings JSON as UTF-8 and select it again.",
       columnSettingsRead: "Download the settings JSON to this device and select it again.",
       columnSettingsInputs: "Select or paste both ledgers and wait for them to finish loading, then choose the settings JSON again.",
@@ -82,6 +89,13 @@
       format: "파일 형식과 예제 다운로드", offlineFormat: "파일 형식과 예제 위치",
       offlineKoreanExampleHelp: "파일 선택기에서 compare.html이 있는 폴더를 열고 아래 경로의 파일을 고르세요. 한글 기준 파일은 ‘CP949로 다시 열기’를 누르세요. 한글 예제의 순손익은 39.00에서 34.00으로 줄어듭니다(−5.00).",
       columns: "연결된 열과 금액 형식 확인", columnsNeeded: "비교할 열을 선택하세요", separator: "열 구분 문자",
+      chooseHeader: "열 이름이 있는 줄을 선택하세요", headerLabel: "열 이름이 있는 줄", firstNonblank: "첫 번째 내용이 있는 줄", headerNumber: n => "열 이름 " + n + "행",
+      previewLine: (n, preview) => n + "행 · " + preview,
+      skipBefore: n => n === 2 ? "1행은 건너뜁니다." : "1~" + (n - 1) + "행은 건너뜁니다.",
+      headerRecovery: "거래 열 이름이 있는 줄을 선택한 뒤 열 구분 문자를 확인하세요.",
+      headerLine: "처음 50줄 중 열 이름이 있는 줄을 선택하세요.",
+      headerGuide: "파일 앞에 제목이나 내보내기 메모가 있으면 해당 원장의 열 설정에서 열 이름이 있는 줄을 선택하세요. 처음 50줄 중 내용이 있는 줄을 고를 수 있습니다. 선택한 줄보다 앞에 있는 내용은 비교에서 건너뜁니다.",
+      headerExample: "열 이름이 있는 줄 선택 연습", headerPractice: "예제 원장입니다. 열 이름은 4행에 있습니다.",
       auto: "자동 감지", comma: "쉼표", tab: "탭 (스프레드시트)", semicolon: "세미콜론",
       amountFormat: "금액 형식", plain: "쉼표 없음", grouped: "천 단위 쉼표",
       groupedAmount: "1,234가 1234를 뜻하면 ‘천 단위 쉼표’를 선택하세요. 소수점은 마침표로 표시하세요.",
@@ -92,14 +106,14 @@
       mappingHelp: "각 항목에 서로 다른 열을 연결하세요. 수수료 차감 전 손익과 수수료 금액을 사용합니다. 원본 파일은 그대로 유지합니다.",
       columnSettingsTitle: "저장한 열 설정 불러오기",
       columnSettingsHelp: "두 원장을 고른 뒤 backtest-columns.json을 불러오세요. 설정은 비교 결과 아래에서 저장할 수 있습니다.",
-      columnSettingsPrivacy: "설정 파일에는 각 원장에서 선택한 열 이름, 열 구분 문자, 금액 형식이 담깁니다. 버전 1 설정을 불러오면 금액 형식은 ‘쉼표 없음’입니다.",
+      columnSettingsPrivacy: "설정 파일에는 각 원장에서 선택한 열 이름, 열 구분 문자, 금액 형식이 담깁니다. 열 이름이 있는 줄을 직접 선택하면 줄 번호도 저장합니다.",
       columnSettingsLoad: "열 설정 불러오기 (.json)", columnSettingsSave: "로컬 열 설정 저장 (.json)",
       columnSettingsReading: "열 설정을 읽는 중…",
       columnSettingsReady: "두 원장에 열 설정을 적용했습니다. ‘두 원장 비교’를 눌러 결과를 확인하세요.",
       columnSettingsSaved: "backtest-columns.json을 저장했습니다.",
       columnSettings: "이 페이지에서 저장한 올바른 backtest-columns.json을 선택하세요.",
       columnSettingsSize: "64KiB 이하의 설정 JSON을 사용하세요. 선택한 열 이름이 지나치게 길면 줄인 뒤 다시 저장하세요.",
-      columnSettingsMismatch: "저장한 열 이름이나 구분 문자가 맞지 않습니다. 설정에 맞는 원장을 선택하거나 열을 직접 연결하세요.",
+      columnSettingsMismatch: "저장한 줄 번호, 열 이름과 구분 문자를 확인하세요. 설정에 맞는 원장을 선택하거나 열을 직접 연결하세요.",
       columnSettingsEncoding: "설정 JSON을 UTF-8로 저장한 뒤 다시 선택하세요.",
       columnSettingsRead: "설정 JSON을 기기에 내려받은 뒤 다시 선택하세요.",
       columnSettingsInputs: "두 원장을 선택하거나 붙여넣고 읽기가 끝나면 설정 JSON을 다시 선택하세요.",
@@ -165,18 +179,21 @@
   ].map(text => text.replace(/\n+$/, ""));
   const maxExampleLength = Math.max(...officialExamples.map(example => example.length));
 
-  function isOfficialExample(text) {
-    const start = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  function isOfficialExample(text, headerLine) {
     let end = text.length;
-    while (end > start && (text[end - 1] === "\n" || text[end - 1] === "\r")) end--;
-    // CRLF can take at most twice as much space as the example's LF text.
-    if (end - start > 2 * maxExampleLength) return false;
-    return officialExamples.includes(text.slice(start, end).replace(/\r\n?/g, "\n"));
+    while (end > 0 && (text[end - 1] === "\n" || text[end - 1] === "\r")) end--;
+    function matchesAt(start) {
+      if (text.charCodeAt(start) === 0xfeff) start++;
+      // Even with CRLF, an example is at most twice the length of its LF text.
+      return end - start <= 2 * maxExampleLength && officialExamples.includes(text.slice(start, end).replace(/\r\n?/g, "\n"));
+    }
+    return matchesAt(0) || (headerLine > 0 && matchesAt(globalThis.LEDGER_AUDIT.headerOffset(text, headerLine)));
   }
   const get = id => document.getElementById(id);
   const sides = ["baseline", "candidate"];
   const inputs = Object.fromEntries(sides.map(side => [side, {
-    file: get(side + "-file"), text: get(side + "-text"), status: "", fileLabel: "", revision: 0, failure: null, columns: null, columnsFailure: null, delimiter: "", successfulColumns: null
+    file: get(side + "-file"), text: get(side + "-text"), status: "", fileLabel: "", revision: 0, failure: null,
+    hasContent: false, columns: null, columnsFailure: null, headerLine: 0, headerLines: [], delimiter: "", successfulColumns: null
   }]));
   const results = get("compare-results");
   const report = get("compare-report");
@@ -234,31 +251,57 @@
 
   function renderColumnsTitle(side) {
     const columns = inputs[side].columns;
-    const title = mappingIssue(columns) ? terms.columnsNeeded : terms.columns;
-    get(side + "-columns-title").textContent = columns?.amountFormat === "grouped" ? title + " · " + terms.grouped : title;
+    const labels = [needsHeaderHelp(inputs[side]) ? terms.chooseHeader : mappingIssue(columns) ? terms.columnsNeeded : terms.columns];
+    if (inputs[side].headerLine) labels.push(terms.headerNumber(inputs[side].headerLine));
+    if (columns?.amountFormat === "grouped") labels.push(terms.grouped);
+    get(side + "-columns-title").textContent = labels.join(" · ");
+  }
+
+  function needsHeaderHelp(input) {
+    return input.columns?.headers.length < 3 || ["header", "syntax", "headerLine"].includes(input.columnsFailure?.code);
   }
 
   function renderColumns(side) {
     const input = inputs[side];
     const disclosure = get(side + "-columns");
     const container = get(side + "-column-options");
-    disclosure.hidden = !input.text.value;
+    disclosure.hidden = !input.text.textLength;
     container.replaceChildren();
     const mapping = input.columns?.mapping;
     renderColumnsTitle(side);
     if (disclosure.hidden) return;
+    const headerChoices = [["0", terms.firstNonblank], ...input.headerLines.map(({line, preview}) =>
+      [String(line), terms.previewLine(line, preview)])];
+    const headerSelect = addSelect(container, side + "-header-line", terms.headerLabel, headerChoices, String(input.headerLine), value => {
+      input.headerLine = Number(value);
+      input.delimiter = "";
+      input.successfulColumns = null;
+      inspectColumns(side);
+      invalidate();
+      get(side + "-header-line").focus({preventScroll: true});
+    });
+    const hint = document.createElement("p");
+    hint.className = "fine header-hint";
+    hint.id = side + "-header-hint";
+    const hints = [];
+    if (input.headerLine > 1) hints.push(terms.skipBefore(input.headerLine));
+    if (input.columnsFailure && ["header", "syntax"].includes(input.columnsFailure.code)) hints.push(terms[input.columnsFailure.code]);
+    if (needsHeaderHelp(input)) hints.push(terms.headerRecovery);
+    hint.textContent = hints.join(" ");
+    headerSelect.setAttribute("aria-describedby", hint.id);
+    headerSelect.after(hint);
     const detected = {",": terms.comma, "\t": terms.tab, ";": terms.semicolon}[input.columns?.delimiter];
     const autoLabel = detected ? terms.auto + " · " + detected : terms.auto;
     addSelect(container, side + "-delimiter", terms.separator,
       [["", autoLabel], [",", terms.comma], ["\t", terms.tab], [";", terms.semicolon]], input.delimiter, value => {
         input.delimiter = value;
         input.successfulColumns = null;
-        inspectColumns(side);
+        inspectColumns(side, {previous: input.columns});
         invalidate();
       });
     const wide = input.columns?.headers.length > 500;
-    get(side + "-columns-note").textContent = wide ? terms.wideColumns : terms.mappingHelp;
-    if (!mapping) return;
+    get(side + "-columns-note").textContent = wide ? terms.wideColumns : mapping && !needsHeaderHelp(input) ? terms.mappingHelp : "";
+    if (!mapping || needsHeaderHelp(input)) return;
     const amountSelect = addSelect(container, side + "-amount-format", terms.amountFormat,
       [["plain", terms.plain + " (1234.56)"], ["grouped", terms.grouped + " (1,234.56)"]], input.columns.amountFormat ?? "plain", value => {
         if (value === "grouped") input.columns.amountFormat = value;
@@ -286,37 +329,70 @@
     }
   }
 
-  function inspectColumns(side) {
+  function applyLayout(columns, previous) {
+    if (!previous || columns.headerLine !== previous.headerLine || columns.delimiter !== previous.delimiter
+        || columns.headers.length !== previous.headers.length || columns.headers.some((name, i) => name !== previous.headers[i])) return false;
+    columns.mapping = {...previous.mapping};
+    if (previous.amountFormat === "grouped") columns.amountFormat = previous.amountFormat;
+    return true;
+  }
+
+  function matchingLayout(text, previous) {
+    if (!previous) return null;
+    let columns;
+    try {
+      columns = globalThis.LEDGER_AUDIT.inspectColumns(text, {headerLine: previous.headerLine, delimiter: previous.delimiter});
+    } catch (error) {
+      if (!error.code) throw error;
+      return null;
+    }
+    return applyLayout(columns, previous) ? columns : null;
+  }
+
+  function inspectColumns(side, {newText = false, previous, separator = ""} = {}) {
     const input = inputs[side];
-    const previous = input.columns;
+    const text = input.text.value;
     input.columns = null;
     input.columnsFailure = null;
-    if (input.text.value) {
+    if (newText) {
+      input.hasContent = /\S/.test(text);
+      input.headerLines = [];
+      input.headerLine = 0;
+      input.delimiter = "";
+    }
+    if (text) {
       try {
-        const options = input.delimiter ? {delimiter: input.delimiter} : {};
-        input.columns = globalThis.LEDGER_AUDIT.inspectColumns(input.text.value, options);
-        if (previous?.delimiter === input.columns.delimiter && JSON.stringify(previous.headers) === JSON.stringify(input.columns.headers)) {
-          input.columns.mapping = previous.mapping;
-          if (previous.amountFormat === "grouped") input.columns.amountFormat = previous.amountFormat;
+        if (newText) {
+          input.headerLines = globalThis.LEDGER_AUDIT.headerLineOptions(text);
+          input.columns = matchingLayout(text, previous);
+          if (input.columns) {
+            input.headerLine = input.columns.headerLine ?? 0;
+            input.delimiter = separator;
+          }
         }
+        input.columns ??= globalThis.LEDGER_AUDIT.inspectColumns(text, {
+          headerLine: input.headerLine, delimiter: input.delimiter || undefined
+        });
+        if (!newText) applyLayout(input.columns, previous);
       } catch (error) {
         error.side = side;
         input.columnsFailure = error;
       }
     }
     const unresolved = mappingIssue(input.columns);
-    if (input.text.value && unresolved) get(side + "-columns").open = true;
+    if (text && unresolved) get(side + "-columns").open = true;
     renderColumns(side);
   }
 
   function messages() {
     const problem = inputs.baseline.failure ?? inputs.candidate.failure ?? failure;
-    const messageKey = { gross: "grossError", fees: "feesError" }[problem?.code] ?? problem?.code;
+    const shortHeader = problem?.code === "mapping" && needsHeaderHelp(inputs[problem.side]);
+    const messageKey = shortHeader ? "headerRecovery" : { gross: "grossError", fees: "feesError" }[problem?.code] ?? problem?.code;
     const prefix = problem?.side ? terms[problem.side] + " · " : "";
     const line = problem?.line ? terms.line(problem.line) + " " : "";
     const groupedField = ["gross", "fees"].includes(problem?.code) && inputs[problem.side]?.columns?.amountFormat === "grouped";
     const problemText = problem ? prefix + line + (terms[messageKey] ?? terms.unknown) + (groupedField ? " " + terms.groupedSyntax : "") : "";
-    const missingFile = problem?.code === "empty" && problem.side && !inputs[problem.side].text.value.trim() && !get(problem.side + "-paste").open;
+    const missingFile = problem?.code === "empty" && problem.side && !inputs[problem.side].hasContent && !get(problem.side + "-paste").open;
     get("compare-error").textContent = missingFile ? terms.nextFile(terms[problem.side])
       : problemText;
     for (const side of sides) {
@@ -341,8 +417,8 @@
     const reading = sides.some(side => inputs[side].status === "reading");
     get("compare-submit").disabled = reading || settingsStatus === "columnSettingsReading";
     settingsMessages();
-    const present = sides.filter(side => inputs[side].text.value.trim());
-    const missing = sides.find(side => !inputs[side].text.value.trim());
+    const present = sides.filter(side => inputs[side].hasContent);
+    const missing = sides.find(side => !inputs[side].hasContent);
     get("compare-next-file").textContent = !reading && !problem && present.length === 1 ? terms.nextFile(terms[missing]) : "";
   }
 
@@ -473,7 +549,7 @@
       try {
         for (const side of sides) {
           const input = inputs[side];
-          if (input.text.value && !input.columns && !input.columnsFailure) inspectColumns(side);
+          if (input.text.textLength && !input.columns && !input.columnsFailure) inspectColumns(side, {newText: true});
           if (input.columnsFailure) throw input.columnsFailure;
         }
         const columns = Object.fromEntries(sides.map(side => [side, inputs[side].columns ?? undefined]));
@@ -503,13 +579,18 @@
           const format = get(side + "-amount-format");
           format.focus({preventScroll: true});
           format.parentElement.scrollIntoView({block: "nearest"});
+        } else if (needsHeaderHelp(inputs[side])) {
+          get(side + "-columns").open = true;
+          const control = get(side + "-header-line");
+          control.focus({preventScroll: true});
+          control.parentElement.scrollIntoView({block: "nearest"});
         } else if (["mapping", "delimiter"].includes(failure.code)) {
           get(side + "-columns").open = true;
           const field = failure.column ?? mappingIssue(inputs[side].columns) ?? "trade_id";
           const control = get(side + (failure.code === "delimiter" ? "-delimiter" : "-column-" + field));
           if (!control) get(side + "-paste").open = true;
           (control ?? inputs[side].text).focus();
-        } else if (failure.code === "empty" && !inputs[side].text.value.trim() && !get(side + "-paste").open) {
+        } else if (failure.code === "empty" && !inputs[side].hasContent && !get(side + "-paste").open) {
           inputs[side].file.focus();
         } else {
           get(side + "-paste").open = true;
@@ -529,7 +610,7 @@
     settingsStatus = "columnSettingsReading";
     messages();
     try {
-      if (sides.some(side => !inputs[side].text.value.trim() || inputs[side].failure || inputs[side].status === "reading")) {
+      if (sides.some(side => !inputs[side].hasContent || inputs[side].failure || inputs[side].status === "reading")) {
         throw {code: "columnSettingsInputs"};
       }
       if (file.size > globalThis.COLUMN_SETTINGS.maxBytes) throw {code: "columnSettingsSize"};
@@ -546,6 +627,7 @@
         globalThis.COLUMN_SETTINGS.resolve(inputs[side].text.value, settings[side], side)]));
       for (const side of sides) {
         inputs[side].columns = resolved[side];
+        inputs[side].headerLine = resolved[side].headerLine ?? 0;
         inputs[side].delimiter = resolved[side].delimiter;
         inputs[side].columnsFailure = null;
         inputs[side].successfulColumns = null;
@@ -581,21 +663,19 @@
     settingsMessages();
   }
 
-  function setBoth(values) {
+  function setBoth(values, baselineStatus = "") {
     for (const side of sides) {
       const input = inputs[side];
       input.revision++;
-      input.status = "";
+      input.status = side === "baseline" ? baselineStatus : "";
       input.fileLabel = "";
       input.failure = null;
       input.file.value = "";
       input.text.value = values[side];
       get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
-      input.delimiter = "";
-      input.columns = null;
       input.successfulColumns = null;
       get(side + "-columns").open = false;
-      inspectColumns(side);
+      inspectColumns(side, {newText: true});
     }
     invalidate();
   }
@@ -608,9 +688,7 @@
     const revision = ++input.revision;
     input.text.value = "";
     input.fileLabel = "";
-    input.delimiter = "";
-    input.columns = null;
-    inspectColumns(side);
+    inspectColumns(side, {newText: true});
     input.failure = null;
     input.status = file ? "reading" : "";
     invalidate();
@@ -640,22 +718,9 @@
     if (input.failure && input.failure.code !== "fileEncoding") input.file.value = "";
     input.status = input.failure ? "" : "ready";
     if (!input.failure && matchMedia("(max-width: 43rem)").matches) get(side + "-paste").open = false;
-    let reusedColumns = false;
-    if (!input.failure && input.successfulColumns) {
-      const previous = input.successfulColumns;
-      try {
-        const columns = globalThis.LEDGER_AUDIT.inspectColumns(input.text.value, previous);
-        if (JSON.stringify(columns.headers) === JSON.stringify(previous.headers)) {
-          input.columns = columns;
-          input.delimiter = columns.delimiter;
-          reusedColumns = true;
-        }
-      } catch {
-        // A different layout continues through the ordinary column chooser below.
-      }
+    if (!input.failure) {
+      inspectColumns(side, {newText: true, previous: input.successfulColumns, separator: input.successfulColumns?.delimiter});
     }
-    if (reusedColumns) renderColumns(side);
-    else inspectColumns(side);
     messages();
   }
 
@@ -668,6 +733,7 @@
     get("compare-languages").setAttribute("aria-label", language === "ko" ? "언어" : "Language");
     get("compare-home").href = "index.html?lang=" + language;
     get("compare-back").href = "ledger.html?lang=" + language;
+    get("header-example").href = "compare.html?lang=" + language + "&example=header";
     get("contributor-table").setAttribute("aria-label", terms.contributors);
     const offline = location.protocol === "file:";
     for (const node of document.querySelectorAll("[data-label]")) {
@@ -695,7 +761,7 @@
       input.fileLabel = "";
       input.failure = null;
       input.status = "";
-      inspectColumns(side);
+      inspectColumns(side, {newText: true, previous: input.columns, separator: input.delimiter});
       invalidate();
     });
   }
@@ -703,7 +769,7 @@
     event.preventDefault();
     compare();
     if (result && sides.every(side => inputs[side].status === "ready" && inputs[side].file.files.length === 1
-        && !isOfficialExample(inputs[side].text.value))) {
+        && !isOfficialExample(inputs[side].text.value, inputs[side].headerLine))) {
       globalThis.PILOT_METRICS?.completed();
     }
   });
@@ -748,6 +814,10 @@
   const selectedSides = sides.filter(side => inputs[side].file.files.length > 0);
   if (selectedSides.length) {
     for (const side of selectedSides) loadFile(side);
+  } else if (new URLSearchParams(location.search).get("example") === "header") {
+    const preamble = language === "ko" ? "백테스트 거래 내역\n2026-01-01 ~ 2026-01-31\n\n" : "Backtest export\n2026-01-01 – 2026-01-31\n\n";
+    setBoth({...samples, baseline: preamble + samples.baseline}, "headerPractice");
+    get("baseline-header-line").focus();
   } else if (new URLSearchParams(location.search).get("example") === "1") {
     setBoth(samples);
     compare(false);

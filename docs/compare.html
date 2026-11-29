@@ -10,16 +10,16 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=5">
+  <link rel="stylesheet" href="compare.css?v=6">
   <link rel="stylesheet" href="compare-share.css?v=6">
-  <script defer src="ledger-core.js?v=4"></script>
-  <script defer src="column-settings.js?v=2"></script>
+  <script defer src="ledger-core.js?v=5"></script>
+  <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=1"></script>
   <script defer src="ledger-report.js?v=2"></script>
   <script defer src="result-link.js?v=1"></script>
   <script defer src="compare-share.js?v=6"></script>
   <script defer src="pilot-metrics.js?v=2"></script>
-  <script defer src="compare-app.js?v=11"></script>
+  <script defer src="compare-app.js?v=12"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -79,7 +79,7 @@
         <summary data-label="columnSettingsTitle">Load saved column settings</summary>
         <div class="evidence-body">
           <p class="fine" id="column-settings-help" data-label="columnSettingsHelp">Choose both ledgers, then load backtest-columns.json. You can save this file beside the Markdown report after a comparison.</p>
-          <p class="fine" data-label="columnSettingsPrivacy">The settings file contains each ledger’s selected column names, separator and amount format. Version 1 settings use amounts without grouping.</p>
+          <p class="fine" data-label="columnSettingsPrivacy">The settings file contains each ledger’s selected column names, separator and amount format. Selecting a header line also saves its line number.</p>
           <label for="column-settings-file" data-label="columnSettingsLoad">Load column settings (.json)</label>
           <input type="file" id="column-settings-file" accept=".json,application/json" aria-describedby="column-settings-help column-settings-status column-settings-error">
           <p id="column-settings-status" class="fine" role="status"></p>
@@ -98,6 +98,8 @@
       <div class="evidence-body">
         <p data-label="guide">Use the same account currency and list closed trades in closing order. Each file can contain up to 10,000 trades (1 MB). Use comma, tab or semicolon separators, or paste cells from a spreadsheet.</p>
         <p data-label="formats">UTF-8 and UTF-16 with a byte-order mark open automatically. For a Korean Windows CSV (CP949), choose “Reopen as CP949” when prompted. For an Excel workbook (.xlsx), open the trade sheet and use Save As → CSV UTF-8.</p>
+        <p data-label="headerGuide">If a file starts with a title or export notes, open its column settings and choose the line with the column names. You can choose a nonblank line within the first 50 lines. The comparison skips everything above it.</p>
+        <p><a id="header-example" data-label="headerExample" href="compare.html?lang=en&amp;example=header" target="_blank" rel="noopener">Practice choosing a header line</a></p>
         <p data-label="amountGuide">For amounts like 1,234.56, open that ledger’s column settings and choose “Comma grouping”. A comma separates thousands (1,234 means 1234), and a dot marks decimals. In comma-separated CSV, quote the whole amount as "1,234.56". In tab- or semicolon-separated files, enter 1,234.56 directly.</p>
         <p id="korean-example-help" data-label="koreanExampleHelp" data-offline-label="offlineKoreanExampleHelp">Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&amp;L falls from 39.00 to 34.00 (−5.00).</p>
         <div class="compare-links" data-example-downloads>

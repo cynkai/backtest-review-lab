@@ -15,6 +15,7 @@ function usage(language = "en") {
     "비교 모드에서는 각 파일의 쉼표·탭·세미콜론 구분자와 알려진 영문·한글 열 이름을 자동 인식합니다. 인식하지 못한 열은 브라우저에서 선택하세요.",
     "쉼표 CSV에 trade_id, gross, fees가 모두 있으면 기본적으로 kept 열만 포함 여부에 사용합니다. 두 입력에 브라우저의 자동 열 선택을 적용하려면 --auto-columns를 더하세요.",
     "--column-settings FILE로 브라우저에서 저장한 UTF-8 JSON 설정을 비교에 적용합니다. 파일별 열 이름, 구분 문자, 금액 형식을 사용합니다.",
+    "제목이나 조회 기간이 표 위에 있으면 브라우저에서 열 이름이 있는 줄(파일의 첫 50줄 이내)을 고른 뒤 설정을 저장하세요.",
     "1,234.50처럼 천 단위 쉼표가 있는 금액은 브라우저에서 해당 원장의 금액 형식을 선택한 뒤 설정을 저장하세요. 소수점은 마침표입니다.",
     "설정 파일은 최대 65,536바이트이며 - 를 사용할 수 없습니다. --compare가 필요하며 --auto-columns와 함께 사용할 수 없습니다.",
     "기본 출력은 영어 Markdown입니다. JSON 금액 단위는 원본 통화의 1/100입니다."
@@ -26,6 +27,7 @@ function usage(language = "en") {
     "Comparison recognizes comma, tab or semicolon separators and known English/Korean column aliases per file. Choose unrecognized columns in the browser.",
     "Comma CSVs with trade_id, gross and fees use only kept for inclusion by default. Add --auto-columns to use the browser's automatic column choices for both inputs.",
     "Use --column-settings FILE with the UTF-8 JSON saved in the browser to apply each ledger's column names, separator and amount format.",
+    "If a report title comes before the table, choose the header line (within the first 50 lines) in the browser and save the settings.",
     "For amounts such as 1,234.50, select comma grouping for that ledger in the browser and save the settings. The decimal separator is a period.",
     "Settings are limited to 65,536 bytes and cannot use -. This option requires --compare and cannot be combined with --auto-columns.",
     "Markdown in English is the default. JSON reports amounts in integer hundredths."
@@ -192,9 +194,9 @@ main().catch(error => {
   const side = { baseline: "Baseline. ", candidate: "Candidate. " }[error.side] ?? "";
   const line = error.line === undefined ? "" : "Line " + error.line + ". ";
   const settingsGuidance = {
-    columnSettings: " Export a version 1 or 2 column settings JSON file from the comparison page and try again.",
+    columnSettings: " Export a version 1, 2 or 3 column settings JSON file from the comparison page and try again.",
     columnSettingsSize: " Export a settings file no larger than 65,536 bytes.",
-    columnSettingsMismatch: " Check this input's separator and exact column names in the comparison page, then export updated settings.",
+    columnSettingsMismatch: " Check this input's header line, separator and exact column names in the comparison page, then export updated settings.",
     groupedAmount: " Save the settings from the comparison page and pass them to --column-settings FILE."
   };
   const guidance = settingsGuidance[error.code] ?? (["mapping", "delimiter"].includes(error.code)
