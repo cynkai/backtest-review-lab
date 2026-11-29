@@ -23,6 +23,8 @@ jobs:
       - name: Exercise the hosted and offline review flows
         run: |
           node tests/ledger-core.mjs
+          node tests/ledger-file.mjs
+          node tests/ledger-encoding-cli.mjs
           node tests/ledger-report.mjs
           node tests/run-diff.mjs
           node tests/result-link.mjs
