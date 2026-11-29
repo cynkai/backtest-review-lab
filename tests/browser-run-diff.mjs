@@ -8,6 +8,12 @@ const cli = localFile("../scripts/audit-ledger.mjs");
 const baseline = localFile("../docs/sample-baseline.csv");
 const candidate = localFile("../docs/sample-candidate.csv");
 
+async function pasteLedger(page, side, text) {
+  const input = page.locator("#" + side + "-text");
+  if (!await input.isVisible()) await page.locator("#" + side + "-paste > summary").click();
+  await input.fill(text);
+}
+
 export async function verifyRunComparison(page, url) {
   await page.goto(url);
   const input = side => page.locator("#" + side + "-text");
@@ -35,7 +41,7 @@ export async function verifyRunComparison(page, url) {
     assert.deepEqual(Buffer.concat(chunks), execFileSync(process.execPath, [cli, "--lang", "ko", baseline, "--compare", candidate]));
     await page.locator("#compare-en").click();
     const header = "trade_id,gross,fees\n";
-    await input("baseline").fill(header);
+    await pasteLedger(page, "baseline", header);
     assert.equal(await results.isHidden(), true);
     assert.equal(await report.getAttribute("href"), null);
     await page.locator("#candidate-file").setInputFiles({
@@ -44,7 +50,7 @@ export async function verifyRunComparison(page, url) {
     await page.waitForFunction(() => document.getElementById("candidate-text").value.includes("X,2,0.25"));
     await page.locator("#compare-submit").click();
     assert.equal(await delta(), 1.75);
-    await input("candidate").fill(header + "X,2,0.25\nX,0,0\n");
+    await pasteLedger(page, "candidate", header + "X,2,0.25\nX,0,0\n");
     await page.locator("#compare-submit").click();
     assert.equal(await results.isHidden(), true);
     assert.match(await error.innerText(), /candidate/i);
@@ -63,7 +69,7 @@ export async function verifyRunComparison(page, url) {
 async function verifyMappedShare(page) {
   const header = "Ticket\tBefore costs\tExecution cost\tFlag\tPrivate note";
   const base = [header, "001\t15.25\t1.25\t1\tPRIVATE_NOTE", "002\t-1.50\t0.10\t1\t", "004\t90.00\t0\t0\t"].join("\n");
-  await page.locator("#baseline-text").fill(base);
+  await pasteLedger(page, "baseline", base);
   const mapping = page.locator("#baseline-columns");
   assert.equal(await mapping.evaluate(node => node.open), true);
   for (const [field, name] of Object.entries({trade_id:"Ticket", gross:"Before costs", fees:"Execution cost", kept:"Flag"})) {
@@ -94,7 +100,7 @@ async function verifyMappedShare(page) {
   assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   assert.ok(png.readUInt32BE(16) >= 1000);
   assert.ok(png.readUInt32BE(20) >= 600);
-  await page.locator("#baseline-text").fill(base.replace("15.25", "14.25"));
+  await pasteLedger(page, "baseline", base.replace("15.25", "14.25"));
   assert.equal(await page.locator("#compare-results").isHidden(), true);
   assert.equal(await page.locator("#share-image").count(), 0);
   assert.equal(await page.locator("#baseline-column-gross").inputValue(), "Before costs");
