@@ -9,7 +9,11 @@
       heading: "Backtest comparison", baseline: "Baseline", candidate: "Candidate", delta: "Change in net P&L",
       added: "Added trades", removed: "Removed trades", matched: "Trades in both",
       units: "Amounts in the same account currency, after fees.", direction: "Candidate minus baseline",
-      native: "Share image…", shared: "Share dialog completed.", cancelled: "Share dialog closed.", shareFailed: "Sharing did not finish. Try again or download the image.",
+      native: "Share image…", nativeText: "Share summary…", shared: "Share dialog completed.", cancelled: "Share dialog closed.", shareFailed: "Sharing did not finish. Try again, copy the summary or download the image.",
+      imageHelp: "Choose KakaoTalk in the share sheet, then a chat. If it is missing, save the image and attach that file in KakaoTalk.",
+      textHelp: "Choose KakaoTalk in the share sheet, then a chat. You can also copy the summary and paste it into your chat.",
+      localHelp: "Save the image and attach that file in KakaoTalk, or copy the summary and paste it into a chat.",
+      fullSize: "Open the image at full size",
       copy: "Copy summary", image: "Download image (.png)", text: "Preview text", copied: "Summary copied.",
       fallback: "Select and copy the summary below.", failed: "Image could not be prepared. You can copy the summary.",
       alt: "Share image showing the comparison's aggregate net P&L and trade counts. The same values appear in Preview text."
@@ -20,7 +24,11 @@
       heading: "백테스트 비교", baseline: "기준 원장", candidate: "수정 원장", delta: "순손익 변화",
       added: "추가 거래", removed: "제외 거래", matched: "공통 거래",
       units: "금액은 같은 계좌 통화 단위이며 수수료를 차감했습니다.", direction: "수정 원장 − 기준 원장",
-      native: "이미지 공유…", shared: "공유 창의 작업을 마쳤습니다.", cancelled: "공유 창을 닫았습니다.", shareFailed: "공유를 마치지 못했습니다. 다시 시도하거나 이미지를 내려받으세요.",
+      native: "이미지 공유…", nativeText: "요약 공유…", shared: "공유 창의 작업을 마쳤습니다.", cancelled: "공유 창을 닫았습니다.", shareFailed: "공유를 마치지 못했습니다. 다시 시도하거나 요약 복사·이미지 저장을 이용하세요.",
+      imageHelp: "공유 창에서 카카오톡과 보낼 채팅방을 고르세요. 카카오톡이 없으면 이미지를 저장한 뒤 채팅방에서 해당 파일을 첨부하세요.",
+      textHelp: "공유 창에서 카카오톡과 보낼 채팅방을 고르세요. 요약을 복사해 채팅방에 붙여넣을 수도 있습니다.",
+      localHelp: "이미지를 저장한 뒤 카카오톡 채팅방에서 해당 파일을 첨부하거나, 요약을 복사해 붙여넣으세요.",
+      fullSize: "이미지 크게 보기",
       copy: "요약 복사", image: "이미지 다운로드 (.png)", text: "복사할 내용 보기", copied: "요약을 복사했습니다.",
       fallback: "아래 요약을 선택해 복사하세요.", failed: "이미지를 준비하지 못했습니다. 요약을 복사할 수 있습니다.",
       alt: "공유 이미지에 두 원장의 순손익과 거래 수를 표시합니다. 복사할 내용 보기에서도 같은 수치를 확인할 수 있습니다."
@@ -29,6 +37,16 @@
   let revision = 0;
   let imageUrl;
   let currency = "";
+  let sharePending = false;
+
+  function supportedShare(payload) {
+    if (typeof navigator.share !== "function") return false;
+    try {
+      return typeof navigator.canShare === "function" ? navigator.canShare(payload) : !payload.files;
+    } catch {
+      return false;
+    }
+  }
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -159,13 +177,27 @@
       render(result, language);
       document.getElementById("share-currency").focus({preventScroll:true});
     });
+    const overview = element("dl", undefined, "share-overview");
+    for (const [label, amount] of [[terms.baseline, data.base.value], [terms.candidate, data.candidate.value], [terms.delta, data.delta]]) {
+      const row = element("div");
+      row.append(element("dt", label), element("dd", amount + (currency ? " " + currency : "")));
+      overview.append(row);
+    }
+    body.append(overview);
     const image = element("img");
     image.id = "share-card-preview";
     image.width = 1200;
     image.height = 1000;
     image.alt = terms.alt;
     image.hidden = true;
-    body.append(image);
+    const imageLink = element("a");
+    imageLink.id = "share-full-size";
+    imageLink.target = "_blank";
+    imageLink.rel = "noopener";
+    imageLink.setAttribute("aria-label", terms.fullSize);
+    imageLink.hidden = true;
+    imageLink.append(image);
+    imageLink.append(element("span", terms.fullSize, "share-image-caption"));
     const actions = element("div", undefined, "share-actions");
     const copy = element("button", terms.copy, "action secondary");
     copy.id = "share-copy";
@@ -174,28 +206,37 @@
     download.id = "share-image";
     download.download = "backtest-comparison-" + language + ".png";
     download.hidden = true;
-    const native = element("button", terms.native, "action secondary");
+    const native = element("button", terms.nativeText, "action");
     native.id = "share-native";
     native.type = "button";
     native.hidden = true;
-    let sharedFile;
+    native.disabled = sharePending;
+    let sharePayload;
     native.addEventListener("click", async () => {
+      if (sharePending || !sharePayload) return;
+      sharePending = true;
       native.disabled = true;
       try {
-        await navigator.share({files:[sharedFile]});
+        await navigator.share(sharePayload);
         if (current === revision) status.textContent = terms.shared;
       } catch (error) {
         if (current === revision) status.textContent = error.name === "AbortError" ? terms.cancelled : terms.shareFailed;
       } finally {
-        if (current === revision) native.disabled = false;
+        sharePending = false;
+        const activeButton = host.querySelector("#share-native");
+        if (activeButton) activeButton.disabled = false;
       }
     });
-    actions.append(copy, download, native);
+    actions.append(native, copy, download);
     body.append(actions);
+    const help = element("p", terms.localHelp, "fine");
+    help.id = "share-help";
+    body.append(help);
     const status = element("p", "", "fine");
     status.id = "share-status";
     status.setAttribute("role", "status");
     body.append(status);
+    body.append(imageLink);
     const textDetails = element("details", undefined, "share-text");
     textDetails.open = textWasOpen;
     textDetails.append(element("summary", terms.text));
@@ -226,29 +267,54 @@
         if (current === revision) copy.disabled = false;
       }
     });
+    function prepareSharing(blob) {
+      if (current !== revision) return;
+      const text = {text:data.text};
+      sharePayload = supportedShare(text) ? text : null;
+      if (blob && typeof File === "function" && typeof navigator.canShare === "function") {
+        try {
+          const file = new File([blob], download.download, {type:"image/png"});
+          const filePayload = {files:[file]};
+          if (supportedShare(filePayload)) sharePayload = filePayload;
+        } catch {
+          // Browsers without a usable File constructor can still share the summary.
+        }
+      }
+      native.hidden = !sharePayload;
+      native.textContent = sharePayload?.files ? terms.native : terms.nativeText;
+      help.textContent = sharePayload?.files ? terms.imageHelp : sharePayload ? terms.textHelp : terms.localHelp;
+    }
     try {
       drawCard(data).toBlob(blob => {
         if (current !== revision) return;
         if (!blob) {
           status.textContent = terms.failed;
+          prepareSharing(null);
           return;
         }
         imageUrl = URL.createObjectURL(blob);
         image.src = imageUrl;
         image.hidden = false;
+        imageLink.href = imageUrl;
+        imageLink.hidden = false;
         download.href = imageUrl;
         download.hidden = false;
-        sharedFile = new File([blob], download.download, {type:"image/png"});
-        try {
-          native.hidden = !(typeof navigator.share === "function" && navigator.canShare?.({files:[sharedFile]}));
-        } catch {
-          native.hidden = true;
-        }
+        prepareSharing(blob);
       }, "image/png");
     } catch {
       status.textContent = terms.failed;
+      prepareSharing(null);
     }
   }
 
-  globalThis.COMPARE_SHARE = {render};
+  function open() {
+    const host = document.getElementById("compare-share");
+    const disclosure = host?.querySelector(".share-disclosure");
+    if (!disclosure || host.hidden) return;
+    disclosure.open = true;
+    host.scrollIntoView({block:"start"});
+    disclosure.querySelector("summary").focus({preventScroll:true});
+  }
+
+  globalThis.COMPARE_SHARE = {render, open};
 })();
