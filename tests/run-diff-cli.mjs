@@ -113,7 +113,7 @@ try {
   rejects([baseline, "--compare", "-"], "private-id,private-profit,private-cost\nprivate-A,1,0\n", /Candidate.*Line 1.*browser/);
   rejects([baseline, "--compare", "-"], "거래번호;수수료 차감 전 손익;수수료;수수료\nprivate-A;1;0;0\n", /Candidate.*Line 1.*unique/);
   rejects([baseline, "--compare", "-"], "거래번호\t수수료 차감 전 손익\t수수료\nprivate-A\t1\t-1\n", /Candidate.*Line 2.*Fees/);
-  rejects(["-", "--compare", candidate], '"거래번호";"수수료 차감 전 손익";"수수료"\nprivate-A;1;0\nprivate-A;2;0\n', /Baseline.*Line 3/);
+  rejects(["-", "--compare", candidate], '"거래번호";"수수료 차감 전 손익";"수수료"\nprivate-A;1;0\nprivate-A;2;0\n', /Baseline.*Line 3.*first occurrence on line 2/i);
   // Single-file audits deliberately keep the original canonical comma schema.
   rejects(["-"], "거래번호,수수료 차감 전 손익,수수료,포함\nprivate-A,1,0,1\n", /Line 1.*gross/);
   rejects(["-"], "gross;fees;kept\n1;0;1\n", /Line 1.*gross/);
@@ -126,7 +126,9 @@ try {
   rejects(["-", "--compare", candidate], Buffer.from([0xc3, 0x28]), /Baseline.*UTF-8/);
   rejects([baseline, "--compare", "-"], "a".repeat(1_000_001), /Candidate.*1,000,000-byte/);
   rejects([baseline, "--compare", join(folder, "private-missing.csv")], undefined, /Candidate.*ENOENT/);
-  rejects(["-", "--compare", candidate], header + "private-A,1,0\nprivate-A,2,0\n", /Baseline.*Line 3/);
+  rejects(["-", "--compare", candidate], header + "private-A,1,0\nprivate-A,2,0\n", /Baseline.*Line 3.*first occurrence on line 2/i);
+  rejects([baseline, "--compare", "-"], 'trade_id,gross,fees,kept,note\nprivate-A,3,0,0,"x\ny"\nprivate-A,1,0,1,z\n',
+    /Candidate.*Line 4.*first occurrence on line 2/i);
   rejects([baseline, "--compare", "-"], 'trade_id,gross,fees,note\nprivate-A,3,0,"x\ny"\nprivate-Z,1,-2,n\n',
     /Candidate.*Line 4/);
 } finally {
