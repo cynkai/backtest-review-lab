@@ -137,6 +137,18 @@ export async function verifyCellRepair(browser, device, compareUrl) {
     } finally { await practice.close(); }
     assert.equal(await page.locator("#baseline-text").inputValue(), fixedBaseline);
 
+    const discard = page.locator("#baseline-restore-ledger");
+    assert.equal(await discard.isVisible(), true);
+    assert.equal(await page.locator("#candidate-restore-ledger").isHidden(), true);
+    await discard.click();
+    await verifyError(page, 480, "PRIVATE_BAD_AMOUNT");
+    assert.equal(await page.locator("#baseline-text").inputValue(), source);
+    assert.equal(await page.locator("#candidate-text").inputValue(), otherSource);
+    assert.equal(await page.locator("#baseline-header-line").inputValue(), "4");
+    assert.equal(await discard.isHidden(), true);
+    assert.equal(await page.locator("#compare-report").getAttribute("href"), null);
+    assert.deepEqual(await completions(page), []);
+
     await choose(page, "baseline", fixedFile);
     await choose(page, "candidate", candidateFile);
     await page.locator("#compare-submit").click();

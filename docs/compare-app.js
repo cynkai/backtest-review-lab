@@ -85,6 +85,7 @@
       repairDuplicate: n => "This ID first appears on line " + n + ".",
       repairUnchanged: "Enter a different value to apply a correction.",
       edited: "Using a corrected copy in this tab. The original file is unchanged.",
+      restoreLedger: "Discard corrections", restoredLedger: "Restored the text from before the corrections.",
       editNote: names => names + " · Results use the copy corrected in this tab.",
       repairExample: "Practice correcting a value",
       repairPractice: "Practice ledger · Replace the question mark with 11.",
@@ -177,6 +178,7 @@
       repairUnchanged: "수정할 값을 다르게 입력하세요.",
       edited: "이 탭에서 수정한 사본입니다. 원본 파일은 그대로입니다.",
       editNote: names => names + " · 이 탭에서 수정한 사본으로 계산한 결과입니다.",
+      restoreLedger: "수정 취소", restoredLedger: "수정 전 원장 텍스트를 복원했습니다.",
       repairExample: "잘못된 값 수정 연습",
       repairPractice: "연습용 원장입니다. 물음표를 11로 바꿔 보세요.",
       retryKorean: "CP949로 다시 열기",
@@ -213,7 +215,8 @@
   const sides = ["baseline", "candidate"];
   const inputs = Object.fromEntries(sides.map(side => [side, {
     file: get(side + "-file"), text: get(side + "-text"), status: "", fileLabel: "", revision: 0, failure: null,
-    hasContent: false, columns: null, columnsFailure: null, headerLine: 0, headerLines: [], delimiter: "", successfulColumns: null
+    hasContent: false, columns: null, columnsFailure: null, headerLine: 0, headerLines: [], delimiter: "", successfulColumns: null,
+    beforeRepairs: null
   }]));
   const results = get("compare-results");
   const report = get("compare-report");
@@ -454,6 +457,7 @@
       messages();
       return;
     }
+    input.beforeRepairs ??= source;
     input.text.value = corrected;
     input.revision++;
     input.file.value = "";
@@ -463,6 +467,18 @@
     input.successfulColumns = null;
     inspectColumns(problem.side, {newText: true, previous: input.columns, separator: input.delimiter});
     repairPractice = false;
+    invalidate();
+    compare();
+  }
+
+  function restoreLedger(side) {
+    const input = inputs[side];
+    if (input.beforeRepairs === null) return;
+    input.text.value = input.beforeRepairs;
+    input.beforeRepairs = null;
+    input.revision++;
+    input.status = "restoredLedger";
+    inspectColumns(side, {newText: true, previous: input.columns, separator: input.delimiter});
     invalidate();
     compare();
   }
@@ -485,6 +501,7 @@
       else if (input.status === "ready") status.textContent = input.fileLabel + " · " + terms.ready;
       else status.textContent = terms[input.status] ?? "";
       get(side + "-retry-cp949").hidden = input.failure?.code !== "fileEncoding";
+      get(side + "-restore-ledger").hidden = input.beforeRepairs === null;
       if (input.failure) input.file.setAttribute("aria-invalid", "true");
       else input.file.removeAttribute("aria-invalid");
       const amountControl = get(side + "-amount-format");
@@ -762,6 +779,7 @@
       input.failure = null;
       input.file.value = "";
       input.text.value = values[side];
+      input.beforeRepairs = null;
       get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
       input.successfulColumns = null;
       get(side + "-columns").open = false;
@@ -778,6 +796,7 @@
     repairPractice = false;
     const revision = ++input.revision;
     input.text.value = "";
+    input.beforeRepairs = null;
     input.fileLabel = "";
     inspectColumns(side, {newText: true});
     input.failure = null;
@@ -847,12 +866,14 @@
     get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
     input.file.addEventListener("change", () => loadFile(side));
     get(side + "-retry-cp949").addEventListener("click", () => loadFile(side, true));
+    get(side + "-restore-ledger").addEventListener("click", () => restoreLedger(side));
     input.text.addEventListener("input", () => {
       repairPractice = false;
       input.revision++;
       input.file.value = "";
       input.fileLabel = "";
       input.failure = null;
+      input.beforeRepairs = null;
       if (input.status !== "edited") input.status = "";
       inspectColumns(side, {newText: true, previous: input.columns, separator: input.delimiter});
       invalidate();
