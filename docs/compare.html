@@ -44,6 +44,7 @@
           <label for="baseline-file" data-label="file">Choose a CSV or TSV file</label>
           <input type="file" id="baseline-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" aria-describedby="baseline-status">
           <p id="baseline-status" class="fine" role="status"></p>
+          <button type="button" class="action secondary" id="baseline-restore-ledger" data-label="restoreLedger" hidden>Discard corrections</button>
           <button type="button" class="action secondary" id="baseline-retry-cp949" aria-describedby="baseline-status" data-label="retryKorean" hidden>Reopen as CP949</button>
           <details class="compare-paste" id="baseline-paste">
             <summary data-label="paste">Or paste a table with column names</summary>
@@ -61,6 +62,7 @@
           <label for="candidate-file" data-label="file">Choose a CSV or TSV file</label>
           <input type="file" id="candidate-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" aria-describedby="candidate-status">
           <p id="candidate-status" class="fine" role="status"></p>
+          <button type="button" class="action secondary" id="candidate-restore-ledger" data-label="restoreLedger" hidden>Discard corrections</button>
           <button type="button" class="action secondary" id="candidate-retry-cp949" aria-describedby="candidate-status" data-label="retryKorean" hidden>Reopen as CP949</button>
           <details class="compare-paste" id="candidate-paste">
             <summary data-label="paste">Or paste a table with column names</summary>
