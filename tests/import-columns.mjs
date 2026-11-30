@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import "../docs/ledger-core.js";
 
-const { inspectColumns, compareRuns, review, headerLineOptions, headerOffset } = globalThis.LEDGER_AUDIT;
+const { inspectColumns, compareRuns, review, headerLineOptions, headerOffset, cellValue, replaceCell } = globalThis.LEDGER_AUDIT;
 const canonical = "trade_id,gross,fees\n001,10,1\n1,-2,0.25\n";
 const custom = "\uFEFF\r\n거래 번호\t수수료 차감 전 손익\t수수료\t포함 여부\t메모\r\n001\t10\t1\t1\t\"a,b;c\"\r\n1\t-2\t0.25\t1\t\"two\r\nlines\"\r\nX\t15\t1\t0\tignored\r\n";
 const columns = inspectColumns(custom);
@@ -189,4 +189,84 @@ rejects(() => review('gross,fees,kept\n0,"1,234",1'), "fees", 2);
 
 rejects(() => compareRuns(canonical, explicit), "header", 1, "candidate");
 assert.equal(review("gross,fees,kept\n1,0,1").kept.net, 100);
+function cellFailure(text, options) {
+  let failure;
+  try {
+    compareRuns(canonical, text, { columns: { candidate: options } });
+  } catch (error) {
+    failure = error;
+  }
+  assert.ok(failure, "the malformed ledger must fail");
+  return failure;
+}
+
+for (const delimiter of [",", ";", "\t"]) {
+  for (const newline of ["\n", "\r\n", "\r"]) {
+    const header = ["trade_id", "gross", "fees", "kept", "note"].join(delimiter);
+    const prefix = '\ufeffReport "title' + newline + newline + header + newline
+      + ['"PRIVATE_😀' + newline + 'first"', "8", "1", "0", "untouched"].join(delimiter) + newline;
+    const validRow = ["PRIVATE_second", "12", "2", "1", "tail"];
+    for (const [code, field, column, raw, decoded, repaired] of [
+      ["gross", "gross", 1, '"bad""amount"', 'bad"amount', "12"],
+      ["fees", "fees", 2, "-2", "-2", "2"],
+      ["kept", "kept", 3, "yes", "yes", "1"],
+      ["tradeId", "trade_id", 0, "", "", 'PRIVATE_new"😀' + delimiter + newline + "id"],
+      ["duplicateId", "trade_id", 0, '"PRIVATE_😀' + newline + 'first"', "PRIVATE_😀" + newline + "first", "PRIVATE_unique"]
+    ]) {
+      const row = [...validRow];
+      row[column] = raw;
+      const text = prefix + row.join(delimiter) + newline;
+      const options = inspectColumns(text, { headerLine: 3 });
+      const failure = cellFailure(text, options);
+      const start = prefix.length + row.slice(0, column).reduce((size, cell) => size + cell.length + delimiter.length, 0);
+      assert.equal(failure.code, code);
+      assert.equal(failure.line, 6);
+      assert.equal(failure.side, "candidate");
+      assert.deepEqual(failure.cell, { field, start, end: start + raw.length });
+      assert.equal(cellValue(text, failure.cell), decoded);
+      assert.doesNotMatch(failure.message + JSON.stringify(failure), /PRIVATE_|bad|amount.*amount/);
+      assert.equal(failure.firstLine, code === "duplicateId" ? 4 : undefined);
+      const updated = replaceCell(text, failure.cell, repaired, delimiter);
+      assert.equal(updated.slice(0, start), text.slice(0, start));
+      assert.equal(updated.slice(updated.length - (text.length - failure.cell.end)), text.slice(failure.cell.end));
+      const comparison = compareRuns(canonical, updated, { columns: { candidate: options }, includeTrades: true });
+      assert.equal(comparison.candidate.net, 1000);
+      assert.equal(comparison.candidate.count, 1);
+      if (field === "trade_id") assert.equal(comparison.trades.find(trade => trade.candidateNet !== null).id, repaired);
+      if (raw.startsWith('"')) assert.equal(updated[start], '"');
+    }
+  }
+}
+
+for (const [text, code] of [
+  ["trade_id,gross,fees\nA,1", "shape"],
+  ['trade_id,gross,fees\nA,"bad,1', "syntax"],
+  ['trade_id,gross,fees\nA,"1,234",1', "groupedAmount"]
+]) {
+  const failure = cellFailure(text);
+  assert.equal(failure.code, code);
+  assert.equal(failure.cell, undefined);
+}
+assert.throws(() => review("gross,fees,kept\nbad,0,1"), error => error.code === "gross" && error.cell === undefined);
+for (const ending of ["", "\n", "\r\n"]) {
+  const text = "trade_id,gross,fees\nA,1," + ending;
+  const failure = cellFailure(text);
+  assert.deepEqual(failure.cell, { field: "fees", start: text.length - ending.length, end: text.length - ending.length });
+  assert.equal(cellValue(text, failure.cell), "");
+  assert.equal(replaceCell(text, failure.cell, "0", ","), "trade_id,gross,fees\nA,1,0" + ending);
+  const quoted = 'trade_id,gross,fees\nA,1,"bad"' + ending;
+  const quotedFailure = cellFailure(quoted);
+  assert.equal(cellValue(quoted, quotedFailure.cell), "bad");
+  assert.equal(replaceCell(quoted, quotedFailure.cell, "0", ","), 'trade_id,gross,fees\nA,1,"0"' + ending);
+}
+const oneBadCell = "trade_id,gross,fees\nA,bad,0";
+const badCell = cellFailure(oneBadCell).cell;
+assert.equal(replaceCell(oneBadCell, badCell, "7", ","), "trade_id,gross,fees\nA,7,0");
+assert.throws(() => replaceCell(oneBadCell, badCell, '"'.repeat(500_000), ","), error => error.code === "tooLarge");
+assert.throws(() => replaceCell(oneBadCell, badCell, "1".repeat(1_000_001), ","), error => error.code === "tooLarge");
+assert.throws(() => cellValue(oneBadCell, { ...badCell, start: -1 }), error => error.code === "cell");
+assert.throws(() => replaceCell(oneBadCell, badCell, 7, ","), error => error.code === "cell");
+assert.throws(() => replaceCell(oneBadCell, badCell, "7", "|"), error => error.code === "delimiter");
+console.log("Local cell repair passed for all editable errors, exact source spans, first duplicate lines, multiline IDs, quoting, delimiters, physical newlines, unchanged surrounding text and size limits.");
+
 console.log("Column import passed for explicit header lines, bilingual mapping, independent delimiters, exact IDs, strict amounts, line diagnostics and limits.");

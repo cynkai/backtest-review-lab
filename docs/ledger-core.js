@@ -55,15 +55,18 @@
     while (offset < csv.length) {
       if (consumeLineEnding()) continue;
       const rowLine = line;
+      const starts = [offset];
       const fields = [readField(rowLine)];
       while (csv[offset] === delimiter) {
         offset++;
+        starts.push(offset);
         fields.push(readField(rowLine));
       }
+      const rowEnd = offset;
       if (offset < csv.length && !consumeLineEnding()) {
         fail("syntax", "Expected a comma or line ending after the CSV field.", rowLine);
       }
-      yield { fields, line: rowLine };
+      yield { fields, starts, rowEnd, line: rowLine };
     }
   }
 
@@ -81,6 +84,37 @@
   function checkInput(csvText) {
     if (typeof csvText !== "string") fail("empty", "Provide the ledger as CSV text.");
     if (csvText.length > maxInputLength) fail("tooLarge", "CSV text exceeds 1,000,000 characters.");
+  }
+
+  function rawCell(text, cell) {
+    checkInput(text);
+    if (!cell || !["gross", "fees", "kept", "trade_id"].includes(cell.field)
+        || !Number.isInteger(cell.start) || !Number.isInteger(cell.end)
+        || cell.start < 0 || cell.end < cell.start || cell.end > text.length) {
+      fail("cell", "Select a valid field from the current ledger.");
+    }
+    const raw = text.slice(cell.start, cell.end);
+    const valid = raw.startsWith('"') ? /^"(?:[^"]|"")*"$/u.test(raw) : !/["\r\n]/u.test(raw);
+    if (!valid) fail("cell", "Select a valid field from the current ledger.");
+    return raw;
+  }
+
+  function cellValue(text, cell) {
+    const raw = rawCell(text, cell);
+    return raw.startsWith('"') ? raw.slice(1, -1).replaceAll('""', '"') : raw;
+  }
+
+  function replaceCell(text, cell, value, delimiter) {
+    const raw = rawCell(text, cell);
+    if (typeof value !== "string") fail("cell", "Provide the replacement field as text.");
+    if (![",", "\t", ";"].includes(delimiter)) fail("delimiter", "Choose comma, tab or semicolon.");
+    if (value.length > maxInputLength) fail("tooLarge", "CSV text exceeds 1,000,000 characters.");
+    const quoted = raw.startsWith('"') || value.includes(delimiter) || /["\r\n]/u.test(value);
+    const replacement = quoted ? '"' + value.replaceAll('"', '""') + '"' : value;
+    if (text.length - raw.length + replacement.length > maxInputLength) {
+      fail("tooLarge", "CSV text exceeds 1,000,000 characters.");
+    }
+    return text.slice(0, cell.start) + replacement + text.slice(cell.end);
   }
 
   function* headerLines(csvText) {
@@ -243,23 +277,35 @@
     const feeIndex = names.indexOf(mapping.fees);
     const keptIndex = names.indexOf(mapping.kept);
     const idIndex = names.indexOf(mapping.trade_id);
-    const ids = requireIds ? new Set() : null;
+    const ids = requireIds ? new Map() : null;
     let count = 0;
-    for (const { fields, line } of rows) {
+    for (const { fields, starts, rowEnd, line } of rows) {
       count++;
       if (count > maxTrades) fail("tooMany", "The CSV exceeds 10,000 trades.", line);
       if (fields.length !== names.length) fail("shape", "The row has a different number of fields than the header.", line);
-      const gross = readCents(fields[grossIndex], "gross", line, amountFormat);
-      const fees = readCents(fields[feeIndex], "fees", line, amountFormat);
-      const selection = keptIndex === -1 ? "1" : fields[keptIndex];
-      if (selection !== "0" && selection !== "1") fail("kept", "Kept must be 0 or 1.", line);
-      const id = fields[idIndex];
-      if (ids) {
-        if (!id || id !== id.trim()) fail("tradeId", "Trade IDs must be nonempty and have no surrounding whitespace.", line);
-        if (ids.has(id)) fail("duplicateId", "Use each trade ID only once in this run.", line);
-        ids.add(id);
+      try {
+        const gross = readCents(fields[grossIndex], "gross", line, amountFormat);
+        const fees = readCents(fields[feeIndex], "fees", line, amountFormat);
+        const selection = keptIndex === -1 ? "1" : fields[keptIndex];
+        if (selection !== "0" && selection !== "1") fail("kept", "Kept must be 0 or 1.", line);
+        const id = fields[idIndex];
+        if (ids) {
+          if (!id || id !== id.trim()) fail("tradeId", "Trade IDs must be nonempty and have no surrounding whitespace.", line);
+          if (ids.has(id)) fail("duplicateId", "Use each trade ID only once in this run.", line);
+          ids.set(id, line);
+        }
+        yield { id, gross, fees, included: selection === "1" };
+      } catch (error) {
+        if (requireIds) {
+          const field = { gross: "gross", fees: "fees", kept: "kept", tradeId: "trade_id", duplicateId: "trade_id" }[error.code];
+          if (field) {
+            const index = names.indexOf(mapping[field]);
+            error.cell = { field, start: starts[index], end: index + 1 < starts.length ? starts[index + 1] - 1 : rowEnd };
+            if (error.code === "duplicateId") error.firstLine = ids.get(fields[idIndex]);
+          }
+        }
+        throw error;
       }
-      yield { id, gross, fees, included: selection === "1" };
     }
   }
 
@@ -340,5 +386,5 @@
     return result;
   }
 
-  globalThis.LEDGER_AUDIT = { review, compareRuns, inspectColumns, headerLineOptions, headerOffset };
+  globalThis.LEDGER_AUDIT = { review, compareRuns, inspectColumns, headerLineOptions, headerOffset, cellValue, replaceCell };
 })();
