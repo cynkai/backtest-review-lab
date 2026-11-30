@@ -78,6 +78,16 @@
       duplicateId: "The trade ID appears more than once in this file.",
       fileRead: "The file could not be opened. Download it to this device and select it again, or paste its table.",
       fileEncoding: "This file could not be read as UTF-8. If it is a Korean Windows CSV, reopen it as CP949.",
+      repairTitle: (side, line) => "Edit " + side.toLowerCase() + " line " + line,
+      repairValue: "Replacement value", repairApply: "Apply and compare",
+      repairScope: "Changes apply to this tab’s copy. Your original file stays on your device.",
+      repairColumn: name => "Column “" + name + "”",
+      repairDuplicate: n => "This ID first appears on line " + n + ".",
+      repairUnchanged: "Enter a different value to apply a correction.",
+      edited: "Using a corrected copy in this tab. The original file is unchanged.",
+      editNote: names => names + " · Results use the copy corrected in this tab.",
+      repairExample: "Practice correcting a value",
+      repairPractice: "Practice ledger · Replace the question mark with 11.",
       retryKorean: "Reopen as CP949",
       invalidText: "The file could not be read as text. Save the source table as a UTF-8 CSV and choose it again.",
       spreadsheetFile: "Open the trade sheet in Excel, choose Save As → CSV UTF-8, then select the saved CSV.",
@@ -159,6 +169,16 @@
       duplicateId: "같은 원장에서 거래 ID가 중복됩니다.",
       fileRead: "파일을 열지 못했습니다. 기기에 내려받아 다시 선택하거나 표를 붙여넣으세요.",
       fileEncoding: "이 파일을 UTF-8로 읽을 수 없습니다. 한글 Windows에서 저장한 CSV라면 CP949로 다시 열어 보세요.",
+      repairTitle: (side, line) => side + " " + line + "행 수정",
+      repairValue: "바꿀 값", repairApply: "수정하고 다시 비교",
+      repairScope: "수정은 이 탭의 사본에 적용합니다. 기기에 있는 원본 파일은 그대로입니다.",
+      repairColumn: name => "‘" + name + "’ 열",
+      repairDuplicate: n => "같은 ID가 처음 나온 곳은 " + n + "행입니다.",
+      repairUnchanged: "수정할 값을 다르게 입력하세요.",
+      edited: "이 탭에서 수정한 사본입니다. 원본 파일은 그대로입니다.",
+      editNote: names => names + " · 이 탭에서 수정한 사본으로 계산한 결과입니다.",
+      repairExample: "잘못된 값 수정 연습",
+      repairPractice: "연습용 원장입니다. 물음표를 11로 바꿔 보세요.",
       retryKorean: "CP949로 다시 열기",
       invalidText: "파일을 텍스트로 읽을 수 없습니다. 원본 표를 UTF-8 CSV로 다시 저장한 뒤 선택하세요.",
       spreadsheetFile: "Excel에서 거래가 있는 시트를 열고 ‘다른 이름으로 저장’에서 ‘CSV UTF-8’을 고른 뒤 저장한 CSV를 선택하세요.",
@@ -205,6 +225,7 @@
   const pageSize = 10;
   let page = 0;
   let language, terms, amount, result, reportUrl, failure;
+  let repair = null, repairPractice = false;
   let settingsRevision = 0, settingsStatus = "", settingsFailure = null, settingsUrl = null;
 
   function settingsMessages() {
@@ -384,6 +405,68 @@
     renderColumns(side);
   }
 
+  function renderRepair(problem) {
+    const editable = ["gross", "fees", "kept", "tradeId", "duplicateId"].includes(problem?.code)
+      && problem.cell && inputs[problem.side]?.columns;
+    const panel = get("compare-repair");
+    panel.hidden = !editable;
+    if (!editable) {
+      repair = null;
+      get("repair-value").value = "";
+      get("repair-context").textContent = "";
+      get("repair-error").textContent = "";
+      get("repair-practice").textContent = "";
+      return;
+    }
+    const input = inputs[problem.side];
+    if (repair?.problem !== problem) {
+      repair = {problem, source: input.text.value, revision: input.revision, error: ""};
+      get("repair-value").value = globalThis.LEDGER_AUDIT.cellValue(repair.source, problem.cell);
+    }
+    const field = input.columns.mapping[problem.cell.field];
+    get("repair-title").textContent = terms.repairTitle(terms[problem.side], problem.line);
+    get("repair-context").textContent = terms.repairColumn(field)
+      + (problem.firstLine ? " " + terms.repairDuplicate(problem.firstLine) : "");
+    get("repair-error").textContent = terms[repair.error] ?? "";
+    get("repair-value").setAttribute("aria-invalid", "true");
+    get("repair-practice").textContent = repairPractice ? terms.repairPractice : "";
+  }
+
+  function applyRepair() {
+    if (!repair || failure !== repair.problem) return;
+    const {problem, source, revision} = repair;
+    const input = inputs[problem.side];
+    if (input.revision !== revision || input.text.value !== source) {
+      invalidate();
+      return;
+    }
+    const value = get("repair-value").value;
+    if (value === globalThis.LEDGER_AUDIT.cellValue(source, problem.cell)) {
+      repair.error = "repairUnchanged";
+      messages();
+      return;
+    }
+    let corrected;
+    try {
+      corrected = globalThis.LEDGER_AUDIT.replaceCell(source, problem.cell, value, input.columns.delimiter);
+    } catch (error) {
+      repair.error = error.code ?? "unknown";
+      messages();
+      return;
+    }
+    input.text.value = corrected;
+    input.revision++;
+    input.file.value = "";
+    input.fileLabel = "";
+    input.failure = null;
+    input.status = "edited";
+    input.successfulColumns = null;
+    inspectColumns(problem.side, {newText: true, previous: input.columns, separator: input.delimiter});
+    repairPractice = false;
+    invalidate();
+    compare();
+  }
+
   function messages() {
     const problem = inputs.baseline.failure ?? inputs.candidate.failure ?? failure;
     const shortHeader = problem?.code === "mapping" && needsHeaderHelp(inputs[problem.side]);
@@ -414,6 +497,9 @@
       if (!input.failure && problem?.side === side && !groupedProblem) input.text.setAttribute("aria-invalid", "true");
       else input.text.removeAttribute("aria-invalid");
     }
+    renderRepair(problem);
+    const editedSides = sides.filter(side => inputs[side].status === "edited");
+    get("compare-edit-note").textContent = editedSides.length ? terms.editNote(editedSides.map(side => terms[side]).join(" · ")) : "";
     const reading = sides.some(side => inputs[side].status === "reading");
     get("compare-submit").disabled = reading || settingsStatus === "columnSettingsReading";
     settingsMessages();
@@ -526,6 +612,7 @@
   }
 
   function invalidate() {
+    repairPractice = false;
     resetContributors();
     settingsRevision++;
     settingsStatus = "";
@@ -574,7 +661,9 @@
         control.focus();
       } else if (failure?.side) {
         const side = failure.side;
-        if (failure.code === "groupedAmount") {
+        if (repair) {
+          get("repair-title").focus();
+        } else if (failure.code === "groupedAmount") {
           get(side + "-columns").open = true;
           const format = get(side + "-amount-format");
           format.focus({preventScroll: true});
@@ -664,6 +753,7 @@
   }
 
   function setBoth(values, baselineStatus = "") {
+    repairPractice = false;
     for (const side of sides) {
       const input = inputs[side];
       input.revision++;
@@ -685,6 +775,7 @@
     const file = input.file.files[0];
     if (allowKorean && (!file || input.failure?.code !== "fileEncoding")) return;
     if (allowKorean) input.file.focus({preventScroll: true});
+    repairPractice = false;
     const revision = ++input.revision;
     input.text.value = "";
     input.fileLabel = "";
@@ -734,6 +825,7 @@
     get("compare-home").href = "index.html?lang=" + language;
     get("compare-back").href = "ledger.html?lang=" + language;
     get("header-example").href = "compare.html?lang=" + language + "&example=header";
+    get("repair-example").href = "compare.html?lang=" + language + "&example=repair";
     get("contributor-table").setAttribute("aria-label", terms.contributors);
     const offline = location.protocol === "file:";
     for (const node of document.querySelectorAll("[data-label]")) {
@@ -756,15 +848,17 @@
     input.file.addEventListener("change", () => loadFile(side));
     get(side + "-retry-cp949").addEventListener("click", () => loadFile(side, true));
     input.text.addEventListener("input", () => {
+      repairPractice = false;
       input.revision++;
       input.file.value = "";
       input.fileLabel = "";
       input.failure = null;
-      input.status = "";
+      if (input.status !== "edited") input.status = "";
       inspectColumns(side, {newText: true, previous: input.columns, separator: input.delimiter});
       invalidate();
     });
   }
+  get("repair-apply").addEventListener("click", applyRepair);
   get("compare-form").addEventListener("submit", event => {
     event.preventDefault();
     compare();
@@ -814,6 +908,10 @@
   const selectedSides = sides.filter(side => inputs[side].file.files.length > 0);
   if (selectedSides.length) {
     for (const side of selectedSides) loadFile(side);
+  } else if (new URLSearchParams(location.search).get("example") === "repair") {
+    setBoth({...samples, baseline: samples.baseline.replace("A,11,", "A,?,")});
+    repairPractice = true;
+    compare();
   } else if (new URLSearchParams(location.search).get("example") === "header") {
     const preamble = language === "ko" ? "백테스트 거래 내역\n2026-01-01 ~ 2026-01-31\n\n" : "Backtest export\n2026-01-01 – 2026-01-31\n\n";
     setBoth({...samples, baseline: preamble + samples.baseline}, "headerPractice");

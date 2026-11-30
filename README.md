@@ -76,6 +76,8 @@ For example, if your export contains `Ticket`, `Before costs` and `Execution cos
 
 **Amounts copied from a spreadsheet.** If one ledger uses amounts such as `1,234.50`, open its column settings and change **Amount format** to **Comma grouping (1,234.56)**. This reads `1,234` as 1234. Both formats use a decimal point and allow up to two decimal places. In a comma-separated CSV, a field containing a comma must be quoted (`"1,234.50"`). Cells pasted from a spreadsheet are usually tab-separated and need no extra quotes. The other ledger can use plain amounts.
 
+**Correct a value in this tab.** If a trade ID, amount or inclusion flag fails validation, the comparison shows the affected field and its original line. A duplicate ID also shows where it first appeared. Edit the value and compare again. The change applies to the open tab. To keep it for next time, edit your original file separately. [Practice fixing one cell](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=repair)
+
 **Reuse your column selections.** After a successful comparison, replacing a file on the same side with the same headers, order and separator reuses its column choices in that tab. To use them on another day, choose **Save local column settings (.json)** below the results to download `backtest-columns.json`. On a new comparison, choose both ledgers, load the JSON, then compare. The saved file matches columns by their exact names, so you can reorder them or add unrelated columns. If either ledger no longer matches, the page identifies which side needs attention.
 
 The JSON contains the selected header names and separators for each ledger. When you choose comma grouping, it also records the amount format for each side. If you select a header line, the settings record its number for that ledger. When a future export moves the headers, select their new line and save the settings again. Files saved before this option keep their original behavior. Trade rows, monetary values, filenames and unused columns stay out of this file. Settings are loaded from your device and do not enter the shared result or pilot counter.
@@ -145,6 +147,8 @@ node scripts/audit-ledger.mjs --lang ko --allow-cp949 --auto-columns docs/exampl
 표 위에 보고서 제목이나 조회 기간, `sep=;` 표시가 있다면 해당 원장의 열 설정을 열고 **열 이름이 있는 줄**을 고르세요. 첫 50줄 중 내용이 있는 줄의 미리보기가 표시됩니다. 줄 번호에는 빈 줄도 포함되며, 잘못된 금액이 있으면 원본 파일의 줄 번호로 안내합니다. [열 이름이 4행에 있는 보고서로 연습하기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=header)
 
 금액에 `1,234.50`처럼 천 단위 쉼표가 있으면 해당 원장의 열 설정을 열고 **금액 형식**에서 **천 단위 쉼표 (1,234.56)**를 고르세요. 이 형식에서 `1,234`는 1234이며, 소수점은 마침표로 두 자리까지 입력합니다. 쉼표로 열을 나눈 CSV에서는 `"1,234.50"`처럼 금액을 큰따옴표로 감쌉니다. 엑셀에서 탭으로 나뉜 셀을 복사해 붙여넣을 때는 따옴표를 덧붙일 필요가 없습니다.
+
+거래 ID·금액·포함 여부에 오류가 있으면 해당 값과 원본 줄 번호가 표시됩니다. 중복 ID는 처음 나온 줄도 확인할 수 있습니다. 값 하나를 고쳐 다시 비교하면 수정은 현재 탭에만 적용됩니다. 다음에도 사용할 수정은 원본 파일에 따로 반영하세요. [예제로 값 하나 고쳐 보기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=repair)
 
 거래 ID나 손익 열을 직접 골랐다면, 다음번에 같은 탭에서 열 이름·순서·구분 문자가 같은 파일로 바꿀 때 그 선택을 다시 씁니다. 다음 작업에도 쓰려면 비교 결과 아래의 **로컬 열 설정 저장 (.json)**을 눌러 `backtest-columns.json`을 저장하세요. 새 원장 두 개를 고르고 이 파일을 불러오면 열 순서가 달라져도 이름으로 연결합니다. 천 단위 쉼표를 사용하면 열 이름·구분 문자와 함께 원장별 금액 형식도 저장합니다. 열 이름이 있는 줄을 직접 골랐다면 그 번호도 저장합니다. 다음 보고서에서 표의 위치가 바뀌면 새 줄을 선택해 설정을 다시 저장하세요. 이전에 저장한 설정도 계속 쓸 수 있습니다. CLI에서도 다음과 같이 같은 설정으로 비교할 수 있습니다.
 

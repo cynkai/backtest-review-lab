@@ -50,7 +50,7 @@ async function compareError(page, side, line, control) {
   assert.ok(error.includes(label) && error.includes(ko ? line + "행" : "Line " + line + "."), error);
   assert.doesNotMatch(error, /PRIVATE_|23,45\.67/);
   assert.equal(await page.locator("#compare-results").isHidden(), true);
-  assert.equal(await page.locator(":focus").getAttribute("id"), side + "-" + control);
+  assert.equal(await page.locator(":focus").getAttribute("id"), control === "repair-title" ? control : side + "-" + control);
 }
 
 async function verifyNet(page) {
@@ -152,7 +152,7 @@ export async function verifyGroupedAmounts(browser, device, compareUrl) {
 
     const malformed = reorderedBaseline.replace("2,345.67", "23,45.67");
     await loadLedger(second, "baseline", malformed);
-    await compareError(second, "baseline", 3, "text");
+    await compareError(second, "baseline", 3, "repair-title");
     assert.equal(await second.locator("#baseline-text").inputValue(), malformed);
     assert.deepEqual(await second.evaluate(() => window.completions), [[]]);
     assert.deepEqual(network, []);

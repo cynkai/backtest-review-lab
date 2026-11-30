@@ -193,6 +193,8 @@ async function main() {
 main().catch(error => {
   const side = { baseline: "Baseline. ", candidate: "Candidate. " }[error.side] ?? "";
   const line = error.line === undefined ? "" : "Line " + error.line + ". ";
+  const firstOccurrence = error.code === "duplicateId" && Number.isInteger(error.firstLine)
+    ? " First occurrence on line " + error.firstLine + "." : "";
   const settingsGuidance = {
     columnSettings: " Export a version 1, 2 or 3 column settings JSON file from the comparison page and try again.",
     columnSettingsSize: " Export a settings file no larger than 65,536 bytes.",
@@ -201,6 +203,6 @@ main().catch(error => {
   };
   const guidance = settingsGuidance[error.code] ?? (["mapping", "delimiter"].includes(error.code)
     ? " Open the comparison page in the browser and choose the separator and columns for this input." : "");
-  process.stderr.write(side + line + error.message + guidance + "\n");
+  process.stderr.write(side + line + error.message + firstOccurrence + guidance + "\n");
   process.exitCode = 1;
 });
