@@ -10,16 +10,16 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=6">
+  <link rel="stylesheet" href="compare.css?v=7">
   <link rel="stylesheet" href="compare-share.css?v=6">
-  <script defer src="ledger-core.js?v=5"></script>
+  <script defer src="ledger-core.js?v=6"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=1"></script>
   <script defer src="ledger-report.js?v=2"></script>
   <script defer src="result-link.js?v=1"></script>
   <script defer src="compare-share.js?v=6"></script>
   <script defer src="pilot-metrics.js?v=2"></script>
-  <script defer src="compare-app.js?v=12"></script>
+  <script defer src="compare-app.js?v=13"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -92,6 +92,16 @@
         <button class="action secondary" type="button" id="compare-clear" data-label="clear">Clear</button>
       </div>
       <p class="ledger-error" id="compare-error" role="alert"></p>
+      <section id="compare-repair" aria-labelledby="repair-title" hidden>
+        <h2 id="repair-title" tabindex="-1" aria-describedby="compare-error repair-context"></h2>
+        <p id="repair-context" class="fine"></p>
+        <p id="repair-practice" class="fine"></p>
+        <label for="repair-value" data-label="repairValue">Replacement value</label>
+        <textarea id="repair-value" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="compare-error repair-context repair-note repair-error"></textarea>
+        <p id="repair-note" class="fine" data-label="repairScope">Changes apply to this tab’s copy. Your original file stays on your device.</p>
+        <button type="button" class="action" id="repair-apply" data-label="repairApply">Apply and compare</button>
+        <p id="repair-error" class="ledger-error" role="alert"></p>
+      </section>
     </form>
     <details class="compare-format evidence" id="compare-format">
       <summary id="compare-format-summary" data-label="format" data-offline-label="offlineFormat">File format and sample downloads</summary>
@@ -101,6 +111,7 @@
         <p data-label="headerGuide">If a file starts with a title or export notes, open its column settings and choose the line with the column names. You can choose a nonblank line within the first 50 lines. The comparison skips everything above it.</p>
         <p><a id="header-example" data-label="headerExample" href="compare.html?lang=en&amp;example=header" target="_blank" rel="noopener">Practice choosing a header line</a></p>
         <p data-label="amountGuide">For amounts like 1,234.56, open that ledger’s column settings and choose “Comma grouping”. A comma separates thousands (1,234 means 1234), and a dot marks decimals. In comma-separated CSV, quote the whole amount as "1,234.56". In tab- or semicolon-separated files, enter 1,234.56 directly.</p>
+        <p><a id="repair-example" data-label="repairExample" href="compare.html?lang=en&amp;example=repair" target="_blank" rel="noopener">Practice correcting a value</a></p>
         <p id="korean-example-help" data-label="koreanExampleHelp" data-offline-label="offlineKoreanExampleHelp">Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&amp;L falls from 39.00 to 34.00 (−5.00).</p>
         <div class="compare-links" data-example-downloads>
           <a class="ledger-sample" id="korean-baseline-download" href="examples/korean-baseline.csv" download="korean-baseline.csv" type="text/csv" data-label="koreanBaseDownload">Korean baseline CSV (CP949)</a>
@@ -133,6 +144,7 @@
         <strong class="delta" data-net-delta></strong>
         <button type="button" class="action secondary" id="compare-share-jump" data-label="shareResult">Share this result</button>
       </header>
+      <p class="fine" id="compare-edit-note"></p>
       <div class="compare-columns compare-tables">
         <section><h3 id="attr-title" data-label="attribution">Where the change came from</h3>
           <table aria-labelledby="attr-title">
