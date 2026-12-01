@@ -2,6 +2,15 @@ import assert from "node:assert/strict";
 
 export async function verifyComparisonSharing(page) {
   const host = page.locator("#compare-share");
+  async function assertFeedbackAfter(button) {
+    assert.equal(await page.locator(button).evaluate(node => {
+      const actions = node.parentElement;
+      return actions.nextElementSibling.id === "share-link-status"
+        && actions.nextElementSibling.nextElementSibling.id === "share-link-preview";
+    }), true, "Feedback must follow the active share actions");
+    assert.equal(await page.locator("#share-link-status").count(), 1);
+    assert.equal(await page.locator("#share-link-preview").count(), 1);
+  }
   await page.evaluate(() => {
     globalThis.shareNavigatorDescriptors = Object.fromEntries(["share", "canShare", "clipboard"].map(key => [key, Object.getOwnPropertyDescriptor(navigator, key)]));
     document.getElementById("compare-results").hidden = false;
@@ -164,18 +173,22 @@ export async function verifyComparisonSharing(page) {
   const kakaoLink = new URL(link);
   kakaoLink.searchParams.set("via", "kakao");
   await page.locator("#share-kakao-copy").click();
+  await assertFeedbackAfter("#share-kakao-copy");
   assert.equal(await page.evaluate(() => document.activeElement.id), "share-link-preview");
   assert.equal(await page.locator("#share-link-preview").inputValue(), kakaoLink.href);
   assert.equal(await page.locator("#share-link-preview").evaluate(node => node.selectionEnd - node.selectionStart), kakaoLink.href.length);
   await page.locator("#share-link-copy").click();
+  await assertFeedbackAfter("#share-link-copy");
   assert.equal(await page.evaluate(() => document.activeElement.id), "share-link-preview");
   assert.equal(await page.locator("#share-link-preview").inputValue(), link);
   assert.equal(await page.locator("#share-link-preview").evaluate(node => node.selectionEnd - node.selectionStart), link.length);
   assert.equal(await page.locator("#share-link-preview").isVisible(), true);
   await page.locator("#share-kakao-native").click();
   assert.deepEqual(await page.evaluate(() => globalThis.sharedLinkPayload), {url:kakaoLink.href});
+  await assertFeedbackAfter("#share-kakao-native");
   await page.locator("#share-link-native").click();
   assert.deepEqual(await page.evaluate(() => globalThis.sharedLinkPayload), {url:link});
+  await assertFeedbackAfter("#share-link-native");
   await page.evaluate(() => Object.defineProperty(navigator, "share", {configurable:true, value:async () => {throw new DOMException("Dismissed", "AbortError");}}));
   await page.locator("#share-link-native").click();
   assert.equal(await page.locator("#share-link-status").innerText(), "Share dialog closed.");
@@ -191,7 +204,44 @@ export async function verifyComparisonSharing(page) {
   assert.equal(await fallback.isVisible(), true);
   assert.equal(await fallback.inputValue(), kakaoLink.href);
   assert.equal(await fallback.evaluate(node => node.selectionEnd - node.selectionStart), kakaoLink.href.length);
+  await assertFeedbackAfter("#share-kakao-native");
   assert.equal(await page.locator("#share-kakao-copy").isEnabled(), true);
+  await page.evaluate(() => {
+    globalThis.linkCopyCalls = [];
+    Object.defineProperty(navigator, "clipboard", {configurable:true, value:{writeText:async text => {globalThis.linkCopyCalls.push(text);}}});
+  });
+  await page.locator("#share-kakao-native").click();
+  assert.equal(await fallback.isHidden(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), "share-kakao-copy");
+  assert.equal(await page.locator("#share-link-status").innerText(), "Sharing did not finish. Tap Copy KakaoTalk link, then paste it into your chat.");
+  await assertFeedbackAfter("#share-kakao-copy");
+  assert.deepEqual(await page.evaluate(() => globalThis.linkCopyCalls), []);
+  await page.locator("#share-kakao-copy").click();
+  assert.deepEqual(await page.evaluate(() => globalThis.linkCopyCalls), [kakaoLink.href]);
+  assert.equal(await page.locator("#share-link-status").innerText(), "KakaoTalk link copied. Paste it into your chat.");
+  await page.locator("#share-link-copy").click();
+  await assertFeedbackAfter("#share-link-copy");
+  assert.deepEqual(await page.evaluate(() => globalThis.linkCopyCalls), [kakaoLink.href, link]);
+  assert.equal(await page.locator("#share-link-status").innerText(), "Standard link copied.");
+  await page.evaluate(() => Object.defineProperty(navigator, "share", {configurable:true, value:async () => {throw new DOMException("Dismissed", "AbortError");}}));
+  await page.locator("#share-kakao-native").click();
+  assert.equal(await page.locator("#share-link-status").innerText(), "Share dialog closed.");
+  assert.equal(await fallback.isHidden(), true);
+  assert.deepEqual(await page.evaluate(() => globalThis.linkCopyCalls), [kakaoLink.href, link]);
+  await assertFeedbackAfter("#share-kakao-native");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", {configurable:true, value:async () => {throw new Error("Share unavailable");}});
+    Object.defineProperty(navigator, "clipboard", {configurable:true, value:{writeText:async () => {throw new Error("Permission denied");}}});
+  });
+  await page.locator("#share-kakao-native").click();
+  assert.equal(await fallback.isHidden(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), "share-kakao-copy");
+  await page.locator("#share-kakao-copy").click();
+  await assertFeedbackAfter("#share-kakao-copy");
+  assert.equal(await page.locator("#share-link-status").innerText(), "Select and copy the link below, then paste it into your chat.");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "share-link-preview");
+  assert.equal(await fallback.inputValue(), kakaoLink.href);
+  assert.equal(await fallback.evaluate(node => node.selectionEnd - node.selectionStart), kakaoLink.href.length);
   await page.locator("#share-link-groups").check();
   assert.equal(await page.locator("#share-link-overview > div").count(), 6);
   const expandedLink = await page.locator("#share-link-open").getAttribute("href");
@@ -213,6 +263,31 @@ export async function verifyComparisonSharing(page) {
   assert.equal(await page.locator("#share-link-open").getAttribute("href"), koreanLink);
   assert.doesNotMatch(await page.locator("#share-preview").inputValue(), /via=kakao/);
   assert.equal(page.url(), address);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", {configurable:true, value:() => new Promise((resolve, reject) => {globalThis.rejectLinkShare = reject;})});
+  });
+  await page.locator("#share-kakao-native").click();
+  assert.equal(await page.locator("#share-link-status").innerText(), "");
+  await page.locator("#share-link-copy").click();
+  await page.evaluate(() => globalThis.rejectLinkShare(new Error("Late failure")));
+  await page.waitForFunction(() => !document.getElementById("share-kakao-native").disabled);
+  assert.equal(await page.locator("#share-link-status").innerText(), "일반 링크를 복사했습니다.");
+  assert.equal(await page.evaluate(() => globalThis.copiedShareText), koreanLink);
+  await assertFeedbackAfter("#share-link-copy");
+  assert.equal(await fallback.isHidden(), true);
+  await page.locator("#share-kakao-native").click();
+  await page.evaluate(() => {
+    COMPARE_SHARE.render(globalThis.shareTestResult, "ko");
+    globalThis.rejectLinkShare(new Error("Stale render failure"));
+  });
+  await page.waitForFunction(() => !document.getElementById("share-kakao-native").disabled);
+  assert.equal(await page.locator("#share-link-status").innerText(), "");
+  assert.equal(await fallback.isHidden(), true);
+  await page.evaluate(() => Object.defineProperty(navigator, "share", {configurable:true, value:async () => {throw new Error("Share unavailable");}}));
+  await page.locator("#share-kakao-native").click();
+  assert.equal(await page.locator("#share-link-status").innerText(), "공유를 마치지 못했습니다. 카톡용 링크 복사를 누른 뒤 채팅방에 붙여넣으세요.");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "share-kakao-copy");
+  assert.equal(await fallback.isHidden(), true);
   await page.evaluate(() => {
     Object.defineProperty(navigator, "share", {configurable:true, value:payload => {
       globalThis.pendingSharePayload = payload;
