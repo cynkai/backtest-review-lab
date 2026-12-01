@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { choosePairFiles } from "./browser-pair-files.mjs";
 
 // Observe only the interface between the ledger UI and the counter.
 export async function verifyFileCompletionHook(browser, device, compareUrl) {
@@ -94,6 +95,32 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
 
     const ownBaseline = (await readFile(new URL("../docs/sample-baseline.csv", import.meta.url), "utf8")).replace("A,", "OWN_A,");
     const ownCandidate = (await readFile(new URL("../docs/sample-candidate.csv", import.meta.url), "utf8")).replace("A,", "OWN_A,");
+    const ownFile = { name: "PRIVATE_own.csv", mimeType: "text/csv", buffer: Buffer.from(csv) };
+    for (const path of examplePaths) {
+      const exampleFile = { name: "renamed-pair-example.csv", mimeType: "text/plain",
+        buffer: await readFile(new URL("../docs/" + path, import.meta.url)) };
+      for (const side of ["baseline", "candidate"]) {
+        await choosePairFiles(page, side === "baseline" ? [exampleFile, ownFile] : [ownFile, exampleFile]);
+        if (path === "examples/korean-baseline.csv") await page.locator("#" + side + "-retry-cp949").click();
+        await page.locator("#" + side + "-status").getByText(exampleFile.name, {exact: false}).waitFor();
+        const other = side === "baseline" ? "candidate" : "baseline";
+        await page.locator("#" + other + "-status").getByText(ownFile.name, {exact: false}).waitFor();
+        await submit();
+        assert.equal(await page.locator("#compare-results").isVisible(), true);
+        assert.deepEqual(await calls(), [], `${path} on ${side} from the pair chooser stays excluded`);
+      }
+    }
+    await choosePairFiles(page, [
+      { name: "sample-baseline.csv", mimeType: "text/csv", buffer: Buffer.from(ownBaseline) },
+      { name: "sample-candidate.csv", mimeType: "text/csv", buffer: Buffer.from(ownCandidate) }
+    ]);
+    for (const side of ["baseline", "candidate"]) {
+      await page.locator("#" + side + "-status").getByText("sample-" + side + ".csv", {exact: false}).waitFor();
+    }
+    await submit();
+    assert.deepEqual(await calls(), [[]], "pair chooser own files record completion with no raw arguments");
+    console.log("PASS pair completion: own files count with no arguments; all bundled files on either side excluded");
+    await page.evaluate(() => { window.completedCalls = []; });
     await load("baseline", ownBaseline, "sample-baseline.csv");
     await load("candidate", ownCandidate, "sample-candidate.csv");
     await submit();
