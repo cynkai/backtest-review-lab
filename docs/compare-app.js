@@ -258,6 +258,8 @@
     return matchesAt(0) || (headerLine > 0 && matchesAt(globalThis.LEDGER_AUDIT.headerOffset(text, headerLine)));
   }
   const get = id => document.getElementById(id);
+  const shareSeed = new URLSearchParams(location.search).get("share") === "direction" ? "&share=direction" : "";
+  const languageQuery = lang => `?lang=${lang}${shareSeed}`;
   const sides = ["baseline", "candidate"];
   const inputs = Object.fromEntries(sides.map(side => [side, {
     file: get(side + "-file"), text: get(side + "-text"), status: "", fileLabel: "", revision: 0, failure: null,
@@ -1116,6 +1118,7 @@
     for (const node of document.querySelectorAll("[data-example-downloads]")) node.hidden = offline;
     get("offline-example-paths").hidden = !offline;
     for (const link of document.querySelectorAll("[data-language]")) {
+      link.href = languageQuery(link.dataset.language);
       if (link.dataset.language === language) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
     }
@@ -1200,7 +1203,7 @@
       event.preventDefault();
       const next = link.dataset.language;
       if (language === next) return;
-      history.pushState(history.state, "", (location.protocol === "file:" ? "#?lang=" : "?lang=") + next);
+      history.pushState(history.state, "", location.protocol === "file:" ? "#?lang=" + next : languageQuery(next));
       setLanguage(next);
     });
   }

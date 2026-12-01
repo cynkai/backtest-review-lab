@@ -9,6 +9,7 @@
       groups: "Where the difference appears", groupsNote: "Added trades contribute their net P&L. Removing a trade subtracts its baseline net P&L, so removing a loss increases the total. Matched trades contribute the change in their net P&L. These figures do not establish what caused the change.",
       provenance: "These are sender-provided totals, not independently verified results. Anyone with this link can view them.",
       startNote: "Choose two CSV or TSV files on your device. Comparison runs in your browser without uploading your files.", own: "Compare my files", about: "About the lab",
+      directionStartNote: "Compare two CSV or TSV files in your browser without uploading them. Your shared result will hide amounts by default.",
       counting: "Monthly counts include browsers that open this link or finish comparing their own files. Trades and amounts stay out of the count.", optOut: "Exclude this browser", excluded: "This browser is excluded from future counts.",
       missingTitle: "Open a shared result link", missing: "Ask the sender for the complete link, or compare your own files.", invalidTitle: "This result link cannot be opened", invalid: "The link may be incomplete or use an unsupported format. Ask the sender to create a new link. You can still compare your own files.",
       currency: "Currency", noCurrency: "Currency not specified by the sender. Amounts use the source files’ units.", added: "Added trades", removed: "Removed trades", matched: "Matched trades", skip: "Skip to comparison", summary: "Shared comparison totals"
@@ -21,6 +22,7 @@
       groups: "차이가 나타난 거래 그룹", groupsNote: "추가 거래는 순손익을 더하고, 제외 거래는 기준 원장의 순손익을 뺍니다. 손실 거래를 제외하면 그만큼 합계가 늘어납니다. 공통 거래는 두 원장의 순손익 차이를 반영합니다. 이 값은 그룹별 기여분으로, 변화의 원인을 입증하지는 않습니다.",
       provenance: "보낸 사람이 제공한 집계값으로, 별도로 검증된 결과는 아닙니다. 링크를 가진 누구나 볼 수 있습니다.",
       startNote: "기기에 있는 CSV 또는 TSV 파일 두 개를 선택하세요. 파일 업로드 없이 브라우저에서 비교합니다.", own: "내 파일로 비교하기", about: "프로젝트 소개",
+      directionStartNote: "CSV 또는 TSV 파일 두 개를 업로드 없이 브라우저에서 비교하세요. 내 결과를 공유할 때도 기본으로 금액을 숨깁니다.",
       counting: "링크 열람과 자기 파일 비교 완료를 브라우저별로 월 1회씩 셉니다. 거래 내역과 금액은 집계에 보내지 않습니다.", optOut: "집계에서 제외", excluded: "이 브라우저의 이후 활동은 집계에서 제외됩니다.",
       missingTitle: "공유받은 결과 링크를 열어 주세요", missing: "보낸 사람에게 전체 링크를 요청하거나, 내 파일로 비교해 보세요.", invalidTitle: "이 결과 링크를 열 수 없습니다", invalid: "링크가 잘렸거나 지원하지 않는 형식일 수 있습니다. 보낸 사람에게 새 링크를 요청해 주세요. 내 파일 비교는 바로 시작할 수 있습니다.",
       currency: "통화", noCurrency: "보낸 사람이 통화를 지정하지 않았습니다. 금액은 원본 파일의 단위를 따릅니다.", added: "추가된 거래", removed: "제외된 거래", matched: "공통 거래", skip: "비교 결과로 건너뛰기", summary: "공유된 비교 집계"
@@ -110,6 +112,8 @@
     $("result-summary").classList.toggle("result-wide-amounts", !countsOnly && [data.netDelta, data.baseline.net, data.candidate.net].some(value => amount(value, lang, true).length > 16));
     for (const field of document.querySelectorAll("[data-exact]")) field.hidden = countsOnly;
     if (countsOnly) {
+      for (const link of ownFileLinks) link.href += "&share=direction";
+      document.querySelector("[data-copy=startNote]").textContent = words.directionStartNote;
       document.querySelector("[data-copy=intro]").textContent = words.directionIntro;
       document.querySelector("[data-copy=deltaNote]").textContent = words.directionNote;
       $("result-delta-value").textContent = words[data.direction];

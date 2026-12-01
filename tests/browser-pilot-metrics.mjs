@@ -3,6 +3,16 @@ import assert from "node:assert/strict";
 const site = "https://cynkai.github.io/backtest-review-lab/";
 const endpoint = "https://backtest-review-pilot-counts.minjun9349703571.chatgpt.site/v1/event";
 
+async function assertDirectionHandoff(page, measured) {
+  for (const id of ["result-own-files", "result-own-files-bottom"]) {
+    const url = new URL(await page.locator("#" + id).getAttribute("href"), page.url());
+    assert.equal(url.hash, "");
+    assert.equal(url.searchParams.get("share"), "direction");
+    assert.equal(url.searchParams.get("from"), measured ? "kakao" : null);
+    assert.deepEqual([...url.searchParams.keys()].sort(), measured ? ["from", "lang", "share"] : ["lang", "share"]);
+  }
+}
+
 async function selectFiles(page) {
   for (const [side, gross] of [["baseline", "9876.54"], ["candidate", "8765.43"]]) {
     const name = "PRIVATE_NAME_" + side + ".csv";
@@ -99,6 +109,7 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
 
     await page.goto(link);
     await page.locator("#result-summary").waitFor();
+    await assertDirectionHandoff(page, true);
     const waitForAck = level => page.waitForFunction(expected =>
       JSON.parse(localStorage.getItem("backtest-review:kakao:v1:month"))?.sent === expected, level);
     await waitForAck(1);
@@ -110,8 +121,9 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     assert.match(receipt, /^[a-f0-9]{32}$/);
     await page.reload();
     await page.locator("#result-en").click();
+    await assertDirectionHandoff(page, true);
     await page.locator("#result-own-files-bottom").click();
-    await page.waitForURL(site + "compare.html?lang=en");
+    await page.waitForURL(site + "compare.html?lang=en&share=direction");
     await page.locator("#compare-sample").click();
     await page.locator("#compare-submit").click();
     await page.waitForLoadState("networkidle");
@@ -132,8 +144,17 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     assert.notEqual(events[2].body, events[0].body, "independent browser receipt");
     await declined.locator("#result-metrics-opt-out").click();
     await declined.reload();
+    for (const id of ["result-own-files", "result-own-files-bottom"]) {
+      const url = new URL(await declined.locator("#" + id).getAttribute("href"), declined.url());
+      assert.equal(url.searchParams.has("share"), false, "exact-amount results do not seed direction sharing");
+    }
+    await declined.goto(link);
+    await declined.locator("#result-summary").waitFor();
+    await assertDirectionHandoff(declined, false);
     await declined.locator("#result-own-files-bottom").click();
     await selectFiles(declined);
+    await declined.locator("#compare-share-jump").click();
+    assert.equal(await declined.locator("#share-hide-amounts").isChecked(), true);
     await declined.waitForLoadState("networkidle");
     assert.equal(events.length, 3, "opt-out persists after reload and excludes further stages");
 
@@ -142,8 +163,11 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     const dnt = await privacy.newPage();
     await dnt.goto(link);
     await dnt.locator("#result-summary").waitFor();
+    await assertDirectionHandoff(dnt, false);
     await dnt.locator("#result-own-files").click();
     await selectFiles(dnt);
+    await dnt.locator("#compare-share-jump").click();
+    assert.equal(await dnt.locator("#share-hide-amounts").isChecked(), true);
     await dnt.waitForLoadState("networkidle");
     assert.equal(events.length, 3, "DNT blocks counting and leaves file comparison usable");
 
