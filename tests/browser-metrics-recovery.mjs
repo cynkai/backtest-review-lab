@@ -77,6 +77,41 @@ export async function verifyMetricsRecovery(browser, device, localOrigin) {
     assert.deepEqual(attempts.filter(row => row.status === 204).map(row => row.body), [open, complete]);
     assert.ok(attempts.filter(row => row.status === 503).every(row => row.body === complete));
 
+    // Given a legacy receipt that already completed, relay remains independently deliverable.
+    await page.evaluate(({ key, pending }) => {
+      localStorage.setItem(key, JSON.stringify({...pending, sent: 2, wanted: 2}));
+    }, { key: storageKey, pending });
+    await page.goto(site + "result.html?via=kakao&relay=1");
+    available = false;
+    await Promise.all([
+      page.waitForResponse(response => response.url() === collector && response.status() === 503),
+      page.evaluate(() => PILOT_METRICS.opened())
+    ]);
+    const relay = "relay." + pending.month + "." + pending.id;
+    assert.equal(attempts.at(-1).body, relay);
+    const relayPending = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
+    assert.deepEqual([relayPending.sent, relayPending.relayWanted, relayPending.relaySent], [2, true, false]);
+    available = true;
+    await page.reload();
+    await page.evaluate(() => PILOT_METRICS.opened());
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.relaySent === true, storageKey);
+    await page.evaluate(() => PILOT_METRICS.opened());
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(attempts.filter(row => row.status === 204).map(row => row.body), [open, complete, relay]);
+
+    // Given relay acknowledged first, completion uses the same receipt and still sends.
+    await page.evaluate(key => {
+      const row = JSON.parse(localStorage.getItem(key));
+      row.sent = row.wanted = 1;
+      localStorage.setItem(key, JSON.stringify(row));
+      PILOT_METRICS.follow();
+    }, storageKey);
+    await page.goto(site + "compare.html?from=kakao");
+    await page.evaluate(() => PILOT_METRICS.completed());
+    await waitForAck(2);
+    assert.equal(attempts.at(-1).body, complete);
+    console.log("PASS relay receipts: legacy complete then relay, retry same receipt, relay then complete");
+
     const acceptedLength = attempts.length;
     for (const scenario of ["direct", "expired", "excluded", "old-month"]) {
       await page.evaluate(({ scenario, key, pending }) => {

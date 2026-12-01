@@ -7,6 +7,7 @@
   const comparePage = hosted && location.pathname === base + "compare.html";
   const params = new URLSearchParams(location.search);
   const tagged = resultPage && params.get("via") === "kakao";
+  const relay = tagged && params.get("relay") === "1";
   const prefix = "backtest-review:kakao:v1:";
   const monthlyKey = prefix + "month";
   const disabledKey = prefix + "excluded";
@@ -15,6 +16,7 @@
   const hour = 60 * 60 * 1000;
   const monthNow = () => new Date().toISOString().slice(0, 7);
   let openedMonth = "";
+  let qualified = false;
   let retryTimer;
   let queue = Promise.resolve();
 
@@ -60,6 +62,9 @@
         if (!create) return null;
         row = { month, id: crypto.randomUUID().replaceAll("-", ""), sent: 0, wanted: 0 };
       }
+      // Older receipts have only the ordered open/complete stages.
+      row.relaySent = row.relaySent === true;
+      row.relayWanted = row.relayWanted === true || row.relaySent;
       change(row);
       localStorage.setItem(monthlyKey, JSON.stringify(row));
       return row;
@@ -68,24 +73,40 @@
 
   async function send(stage, month) {
     if (excluded() || monthNow() !== month) return;
-    const row = await updateReceipt(month, current => { current.wanted = Math.max(current.wanted, stage); }, stage > 0);
-    if (!row || row.month !== month || row.sent >= row.wanted || excluded()) return;
-    const type = row.wanted === 2 ? "complete" : "open";
-    let response;
-    try {
-      response = await fetch(endpoint, {
-        method: "POST", mode: "cors", credentials: "omit", referrerPolicy: "no-referrer",
-        cache: "no-store", redirect: "error", keepalive: true,
-        headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: type + "." + month + "." + row.id
-      });
-    } catch { return "retry"; }
-    if (response.status >= 500) return "retry";
-    if (response.status === 204) {
-      await updateReceipt(month, current => {
-        if (current.id === row.id) current.sent = Math.max(current.sent, row.wanted);
-      });
+    const row = await updateReceipt(month, current => {
+      if (stage === "relay") {
+        current.wanted = Math.max(current.wanted, 1);
+        current.relayWanted = true;
+      } else current.wanted = Math.max(current.wanted, stage);
+    }, stage !== 0);
+    if (!row || excluded()) return;
+    const types = [];
+    if (row.relayWanted && !row.relaySent) types.push("relay");
+    if (row.sent < row.wanted && (row.wanted === 2 || !types.length)) {
+      types.push(row.wanted === 2 ? "complete" : "open");
     }
+    let retry = false;
+    for (const type of types) {
+      if (excluded() || monthNow() !== month) return;
+      let response;
+      try {
+        response = await fetch(endpoint, {
+          method: "POST", mode: "cors", credentials: "omit", referrerPolicy: "no-referrer",
+          cache: "no-store", redirect: "error", keepalive: true,
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: type + "." + month + "." + row.id
+        });
+      } catch { retry = true; continue; }
+      if (response.status >= 500) retry = true;
+      if (response.status === 204) {
+        await updateReceipt(month, current => {
+          if (current.id !== row.id) return;
+          if (type === "relay") current.relaySent = true;
+          current.sent = Math.max(current.sent, type === "complete" ? 2 : 1);
+        });
+      }
+    }
+    if (retry) return "retry";
   }
 
   function canResume() {
@@ -114,7 +135,7 @@
   function opened() {
     if (!tagged || document.visibilityState !== "visible" || excluded()) return;
     openedMonth = monthNow();
-    record(1);
+    record(relay ? "relay" : 1);
   }
   function follow() {
     if (!tagged || openedMonth !== monthNow() || excluded()) return;
@@ -123,6 +144,8 @@
   function completed() {
     if (currentJourney() && !excluded()) record(2);
   }
+  function qualify(value) { qualified = value === true; }
+  function relayEligible() { return qualified && currentJourney() && !excluded(); }
   function optOut() {
     try {
       localStorage.setItem(disabledKey, "1");
@@ -130,6 +153,7 @@
       sessionStorage.removeItem(handoffKey);
     } catch { /* Storage-restricted browsers are already excluded. */ }
     openedMonth = "";
+    qualified = false;
     clearTimeout(retryTimer);
     retryTimer = undefined;
   }
@@ -139,5 +163,5 @@
     window.addEventListener("pageshow", resumePending);
     document.addEventListener("visibilitychange", resumePending);
   }
-  globalThis.PILOT_METRICS = Object.freeze({ opened, follow, completed, excluded, optOut });
+  globalThis.PILOT_METRICS = Object.freeze({ opened, follow, completed, excluded, optOut, qualify, relayEligible });
 })();

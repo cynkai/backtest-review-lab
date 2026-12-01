@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { dashboard } from "../metrics/dashboard.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -38,6 +40,7 @@ try {
   assert.equal(initial.headers()["referrer-policy"], "no-referrer");
   assert.match(initial.headers()["content-security-policy"], /connect-src 'self'/);
   assert.equal(await page.locator("#report").isHidden(), true);
+  assert.equal(await page.locator("#relay-note").isHidden(), true);
   assert.equal(requests.length, 0);
   await page.locator("#read-key").fill("0".repeat(64));
   await page.locator("#access button").click();
@@ -49,26 +52,61 @@ try {
   await page.goto(origin + "/#key=" + key);
   await page.waitForFunction(() => document.getElementById("status").textContent.includes("아직"));
   assert.equal(page.url(), origin + "/");
-  assert.deepEqual(await page.locator("#months tr > *").allTextContents(), [currentMonth,"0","0","—"]);
+  assert.deepEqual(await page.locator("#months tr > *").allTextContents(), [currentMonth,"0","0","—","미측정"]);
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
-  report = {months:[{month:currentMonth,opened:3,completed:1}]};
+  report = {months:[], relayTracking:true};
+  await page.locator("#refresh").click();
+  await page.waitForFunction(() => document.querySelector("#months tr td:last-child")?.textContent === "0");
+  assert.deepEqual(await page.locator("#months tr > *").allTextContents(), [currentMonth,"0","0","—","0"]);
+  report = {months:[{month:currentMonth,opened:3,completed:1,relayOpened:2}], relayTracking:true};
   await page.locator("#refresh").click();
   await page.waitForFunction(() => document.getElementById("months").textContent.includes("33.3%"));
   await page.locator('[data-lang="en"]').click();
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
-  assert.equal(requests.length, 3);
+  assert.equal(await page.locator('[data-text="relayOpened"]').textContent(), "Reshared link opens");
+  assert.deepEqual(await page.locator("#months tr > *").allTextContents(), [currentMonth,"3","1","33.3%","2"]);
+  assert.match(await page.locator("#relay-note").textContent(), /included in Opened and can exceed Compared/);
+  assert.equal(requests.length, 4);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  if (process.env.DASHBOARD_EVIDENCE_DIR) {
+    await mkdir(process.env.DASHBOARD_EVIDENCE_DIR, {recursive:true});
+    for (const width of [320,390,1440]) {
+      await page.setViewportSize({width,height:900});
+      for (const colorScheme of ["light","dark"]) {
+        await page.emulateMedia({colorScheme});
+        for (const lang of ["ko","en"]) {
+          await page.locator('[data-lang="' + lang + '"]').click();
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+          await page.screenshot({path:join(process.env.DASHBOARD_EVIDENCE_DIR, `dashboard-${width}-${colorScheme}-${lang}.png`), fullPage:true});
+        }
+      }
+    }
+  }
+  // Legacy rows stay unmeasured; a measured zero is distinct from missing/null.
+  report = {months:[{month:currentMonth,opened:3,completed:1},{month:"2000-01",opened:4,completed:2,relayOpened:null}], relayTracking:true};
+  await page.locator("#refresh").click();
+  await page.waitForFunction(() => document.querySelector("#months tr td:last-child")?.textContent === "Not measured");
+  assert.deepEqual(await page.locator("#months tr td:last-child").allTextContents(), ["Not measured","Not measured"]);
+  for (const relayOpened of [-1,4,1.5,"2",true,Number.MAX_SAFE_INTEGER + 1]) {
+    report = {months:[{month:currentMonth,opened:3,completed:1,relayOpened}]};
+    await page.locator("#refresh").click();
+    await page.waitForFunction(() => document.getElementById("status").textContent.includes("could not be loaded"));
+    assert.equal(await page.locator("#report").isHidden(), true);
+    assert.equal(await page.locator("#relay-note").isHidden(), true);
+    assert.equal(await page.locator("#months tr").count(), 0);
+  }
   reportStatus = 503;
   await page.locator("#refresh").click();
   await page.waitForFunction(() => document.getElementById("status").textContent.includes("could not be loaded"));
   assert.equal(await page.locator("#report").isHidden(), true);
   assert.equal(await page.locator("#months tr").count(), 0);
+  const beforeReload = requests.length;
   await page.reload();
-  assert.equal(requests.length, 4);
+  assert.equal(requests.length, beforeReload);
   assert.ok(requests.slice(1).every(r => r.authorized));
   assert.ok(requests.every(r => r.method === "GET" && !r.referer && !r.cookie));
   assert.deepEqual(errors, []);
-  console.log("Dashboard passed locked, denied, stripped bookmark, empty month, conversion, language, narrow screen and failed-report checks.");
+  console.log("Dashboard passed locked, denied, stripped bookmark, legacy/current empty month, reshare subset exceeding completers, bilingual labels, legacy missing/null, invalid reshare counts, conversion, narrow screen and failed-report checks.");
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
