@@ -7,6 +7,7 @@
 .result-message p { margin-top: .5rem; max-width: 60ch; }
 .result-delta { border-top: 1px solid var(--ink); padding-block: 1.5rem; }
 .result-delta .result-amount { margin-block: .5rem; font-size: clamp(1.7rem, 4vw, 3rem); }
+.result-direction .result-delta .result-amount { font-family: var(--serif); }
 .result-amount { font: 550 clamp(1.15rem, 2.6vw, 1.8rem)/1.4 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .result-runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; padding-block: 1.5rem; border-block: 1px solid var(--rule); }
 .result-runs section { min-width: 0; }
@@ -24,9 +25,10 @@
 #result-counting { margin-top: 1rem; max-width: 60ch; }
 #result-counting .action { margin-top: 0; font-size: .875rem; }
 .result-local-note { margin-top: 1.5rem; font-size: .88rem; }
+#result-own-files-bottom { margin-top: .65rem; }
 @media (max-width: 24rem) {
-  .result-runs { grid-template-columns: minmax(0, 1fr); }
-  .result-runs section + section { padding-top: 1rem; border-top: 1px solid var(--rule); }
+  #result-summary:not(.result-direction) .result-runs { grid-template-columns: minmax(0, 1fr); }
+  #result-summary:not(.result-direction) .result-runs section + section { padding-top: 1rem; border-top: 1px solid var(--rule); }
 }
 
 @media (max-width: 43rem) {

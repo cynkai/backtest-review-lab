@@ -61,6 +61,9 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     await sender.goto(compare);
     await selectFiles(sender);
     await sender.locator("#compare-share-jump").click();
+    const exact = new URL(await sender.locator("#share-link-open").getAttribute("href"));
+    exact.searchParams.set("via", "kakao");
+    await sender.locator("#share-hide-amounts").check();
     await sender.evaluate(() => { window.cancelSheet = true; });
     await sender.locator("#share-kakao-native").click();
     await sender.waitForLoadState("networkidle");
@@ -78,6 +81,7 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     assert.deepEqual(await sender.evaluate(() => window.sharedPayload), {url:preview});
     assert.equal(new URL(link).searchParams.get("via"), "kakao");
     assert.equal(new URL(preview).searchParams.has("via"), false);
+    assert.equal(new URL(link).hash, "#v2.counts.down.1.1.end");
     assert.equal(new URL(link).hash, new URL(preview).hash);
     assert.doesNotMatch(link, /PRIVATE/);
     assert.deepEqual(events, []);
@@ -106,7 +110,7 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     assert.match(receipt, /^[a-f0-9]{32}$/);
     await page.reload();
     await page.locator("#result-en").click();
-    await page.locator("#result-own-files").click();
+    await page.locator("#result-own-files-bottom").click();
     await page.waitForURL(site + "compare.html?lang=en");
     await page.locator("#compare-sample").click();
     await page.locator("#compare-submit").click();
@@ -123,12 +127,12 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
 
     const other = await client();
     const declined = await other.newPage();
-    await declined.goto(link);
+    await declined.goto(exact.href);
     await declined.waitForFunction(() => JSON.parse(localStorage.getItem("backtest-review:kakao:v1:month"))?.sent === 1);
     assert.notEqual(events[2].body, events[0].body, "independent browser receipt");
     await declined.locator("#result-metrics-opt-out").click();
     await declined.reload();
-    await declined.locator("#result-own-files").click();
+    await declined.locator("#result-own-files-bottom").click();
     await selectFiles(declined);
     await declined.waitForLoadState("networkidle");
     assert.equal(events.length, 3, "opt-out persists after reload and excludes further stages");
@@ -150,7 +154,7 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
       assert.equal(headers.cookie, undefined);
       assert.equal(headers.authorization, undefined);
       if (headers.origin) assert.equal(headers.origin, new URL(site).origin);
-      assert.doesNotMatch(JSON.stringify(headers), /PRIVATE|result\.html|compare\.html|#v1/);
+      assert.doesNotMatch(JSON.stringify(headers), /PRIVATE|result\.html|compare\.html|#v[12]/);
     }
     assert.deepEqual(unexpected, []);
   } finally {

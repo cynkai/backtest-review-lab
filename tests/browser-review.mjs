@@ -17,6 +17,7 @@ import { verifyGroupedAmounts } from "./browser-grouped-amounts.mjs";
 import { verifyCellRepair } from "./browser-cell-repair.mjs";
 import { verifyCorrectedCopy } from "./browser-corrected-copy.mjs";
 import { verifyHeaderLines } from "./browser-header-lines.mjs";
+import { verifyDirectionShare } from "./browser-direction-share.mjs";
 import { verifyResultLinkJourney } from "./browser-result-link.mjs";
 import { verifyPhoneFileFlow } from "./browser-mobile.mjs";
 
@@ -413,6 +414,7 @@ try {
   await androidPage.close();
   console.log("Chromium phone file-chooser and sharing flows passed.");
   await verifyResultLinkJourney(browser, devices["Pixel 7"], phoneUrl, server);
+  await verifyDirectionShare(browser, devices["Pixel 7"], phoneUrl);
   await verifyFileCompletionHook(browser, devices["Pixel 7"], phoneUrl);
   await verifyLedgerFileEncodings(browser, devices["Pixel 7"], phoneUrl);
   await verifyLocalExampleFiles(browser, devices["Pixel 7"]);
@@ -435,6 +437,7 @@ try {
       await verifyContributors(phonePage, phoneUrl);
       await phonePage.close();
       await verifyResultLinkJourney(webkitBrowser, devices["iPhone 13"], phoneUrl, server);
+      await verifyDirectionShare(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyFileCompletionHook(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyLedgerFileEncodings(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyLocalExampleFiles(webkitBrowser, devices["iPhone 13"]);

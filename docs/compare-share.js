@@ -6,6 +6,10 @@
     en: {
       currency: "Account currency", chooseCurrency: "Choose currency", currencyHelp: "Choose the unit used by both files. This labels the amounts without converting them.",
       title: "Share the comparison", note: "The preview contains your aggregate amounts and trade counts. Review it before sharing.",
+      hideAmounts: "Hide amounts", hiddenScope: "Share only the direction of the net P&L change and trade counts in links, images and text.",
+      sharedPreview: "Sharing preview", forwardNote: "Anyone with the link can view and forward this summary.",
+      hiddenUnits: "Net P&L after fees · amounts hidden", up: "Increased", down: "Decreased", flat: "Unchanged",
+      groupCounts: "Include counts of added, removed and matched trades", hiddenAlt: "Share image showing the direction of the net P&L change and trade counts. The same details appear in Preview text.",
       heading: "Backtest comparison", baseline: "Baseline", candidate: "Candidate", delta: "Change in net P&L",
       added: "Added trades", removed: "Removed trades", matched: "Trades in both",
       units: "Amounts in the same account currency, after fees.", direction: "Candidate minus baseline",
@@ -27,6 +31,10 @@
     ko: {
       currency: "계좌 통화", chooseCurrency: "통화 선택", currencyHelp: "두 원장의 통화를 고르세요. 금액을 환산하지 않고 통화 단위를 표시합니다.",
       title: "비교 결과 공유", note: "미리보기에 집계 금액과 거래 수가 담깁니다. 공유할 내용을 확인하세요.",
+      hideAmounts: "금액 숨기기", hiddenScope: "링크, 이미지, 복사할 요약에 순손익의 변화 방향과 거래 수만 담습니다.",
+      sharedPreview: "공유 미리보기", forwardNote: "링크를 가진 사람은 이 요약을 보고 다시 전달할 수 있습니다.",
+      hiddenUnits: "수수료 차감 후 순손익 · 금액 비공개", up: "증가", down: "감소", flat: "변동 없음",
+      groupCounts: "추가·제외·공통 거래 건수도 포함", hiddenAlt: "순손익의 변화 방향과 거래 수가 담긴 공유 이미지입니다. 복사할 내용 보기에서도 확인할 수 있습니다.",
       heading: "백테스트 비교", baseline: "기준 원장", candidate: "수정 원장", delta: "순손익 변화",
       added: "추가 거래", removed: "제외 거래", matched: "공통 거래",
       units: "금액은 같은 계좌 통화 단위이며 수수료를 차감했습니다.", direction: "수정 원장 − 기준 원장",
@@ -51,6 +59,7 @@
   let currency = "";
   let sharePending = false;
   let includeGroups = false;
+  let hideAmounts = false;
 
   function supportedShare(payload) {
     if (typeof navigator.share !== "function") return false;
@@ -69,38 +78,57 @@
   }
 
   function snapshot(result, language) {
-    const baseTerms = words[language];
-    const terms = {...baseTerms, units: currency
-      ? (language === "ko" ? "금액 단위 " + currency + " · 수수료 차감 후" : "Amounts in " + currency + ", after fees.")
-      : baseTerms.units};
-    const formatter = new Intl.NumberFormat(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const money = cents => formatter.format(cents / 100);
-    const signed = cents => (cents > 0 ? "+" : "") + money(cents);
+    const terms = words[language];
     const count = n => n.toLocaleString(language) + (language === "ko" ? "건" : n === 1 ? " trade" : " trades");
-    const rows = ["added", "removed", "matched"].map(key => ({
-      label: terms[key], count: count(result.attribution[key].count), value: signed(result.attribution[key].impact)
-    }));
-    const base = { value: money(result.baseline.net), count: count(result.baseline.count) };
-    const candidate = { value: money(result.candidate.net), count: count(result.candidate.count) };
-    const delta = signed(result.netDelta);
+    const groups = ["added", "removed", "matched"];
+    const fragment = hideAmounts
+      ? globalThis.RESULT_LINK.encodeDirection(result, includeGroups)
+      : globalThis.RESULT_LINK.encode(result, currency, includeGroups);
+    let base, candidate, delta, rows, units;
+    if (hideAmounts) {
+      // Every outgoing format uses the same fields a recipient could read from the link.
+      const shared = globalThis.RESULT_LINK.decode(fragment);
+      base = {count: count(shared.baseline.count)};
+      candidate = {count: count(shared.candidate.count)};
+      delta = terms[shared.direction];
+      rows = shared.attribution ? groups.map(key => ({label: terms[key], count: count(shared.attribution[key].count)})) : [];
+      units = terms.hiddenUnits;
+    } else {
+      const formatter = new Intl.NumberFormat(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const money = cents => formatter.format(cents / 100);
+      const signed = cents => (cents > 0 ? "+" : "") + money(cents);
+      base = {value: money(result.baseline.net), count: count(result.baseline.count)};
+      candidate = {value: money(result.candidate.net), count: count(result.candidate.count)};
+      delta = signed(result.netDelta);
+      rows = groups.map(key => ({
+        label: terms[key], count: count(result.attribution[key].count), value: signed(result.attribution[key].impact)
+      }));
+      units = currency ? (language === "ko" ? "금액 단위 " + currency + " · 수수료 차감 후" : "Amounts in " + currency + ", after fees.") : terms.units;
+    }
     const toolLink = toolUrl + "?lang=" + language;
-    const link = "https://cynkai.github.io/backtest-review-lab/result.html?lang=" + language + globalThis.RESULT_LINK.encode(result, currency, includeGroups);
+    const link = "https://cynkai.github.io/backtest-review-lab/result.html?lang=" + language + fragment;
     const text = [
       terms.heading,
-      terms.baseline + " · " + base.value + " · " + base.count,
-      terms.candidate + " · " + candidate.value + " · " + candidate.count,
+      terms.baseline + " · " + entryText(base),
+      terms.candidate + " · " + entryText(candidate),
       terms.delta + " · " + delta + " (" + terms.direction + ")",
       "",
-      ...rows.map(row => row.label + " · " + row.count + " · " + row.value),
-      "", terms.units, "Backtest Review Lab", link
+      ...rows.map(row => row.label + " · " + row.count + (row.value === undefined ? "" : " · " + row.value)),
+      ...(rows.length ? [""] : []),
+      units, "Backtest Review Lab", link
     ].join("\n");
-    return {terms, base, candidate, delta, rows, text, link, toolLink};
+    const cardHeight = rows.length ? 1000 : 720;
+    return {terms, base, candidate, delta, rows, units, text, link, toolLink, hideAmounts, cardHeight};
+  }
+
+  function entryText(entry, unit = "") {
+    return entry.value === undefined ? entry.count : entry.value + unit + " · " + entry.count;
   }
 
   function drawCard(data) {
     const canvas = document.createElement("canvas");
     canvas.width = 1200;
-    canvas.height = 1000;
+    canvas.height = data.cardHeight;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Canvas is unavailable.");
     const palette = {paper: "#faf9f4", sheet: "#f2f0e7", ink: "#24231e", muted: "#5e5c53", rule: "#c6c2b4"};
@@ -126,13 +154,15 @@
     write("Backtest Review Lab", 64, 70, 30, 1072, {family:serif, weight:600});
     line(94);
     write(data.terms.heading, 64, 162, 46, 1072, {family:serif, weight:600});
-    write(data.terms.units, 64, 207, 23, 1072, {color:palette.muted});
+    write(data.units, 64, 207, 23, 1072, {color:palette.muted});
     write(data.terms.baseline, 64, 275, 25, 490, {color:palette.muted});
     write(data.terms.candidate, 640, 275, 25, 490, {color:palette.muted});
-    write(data.base.value, 64, 333, 48, 490, {family:serif, weight:600});
-    write(data.candidate.value, 640, 333, 48, 496, {family:serif, weight:600});
-    write(data.base.count, 64, 372, 24, 490, {color:palette.muted});
-    write(data.candidate.count, 640, 372, 24, 496, {color:palette.muted});
+    write(data.base.value ?? data.base.count, 64, 333, 48, 490, {family:serif, weight:600});
+    write(data.candidate.value ?? data.candidate.count, 640, 333, 48, 496, {family:serif, weight:600});
+    if (!data.hideAmounts) {
+      write(data.base.count, 64, 372, 24, 490, {color:palette.muted});
+      write(data.candidate.count, 640, 372, 24, 496, {color:palette.muted});
+    }
     context.fillStyle = palette.sheet;
     context.fillRect(64, 410, 1072, 164);
     write(data.terms.delta, 88, 454, 27, 1024);
@@ -141,12 +171,47 @@
     for (const [index, row] of data.rows.entries()) {
       const y = 635 + index * 77;
       write(row.label, 64, y, 27, 440);
-      write(row.count, 650, y, 25, 160, {align:"right", color:palette.muted});
-      write(row.value, 1136, y, 30, 450, {align:"right", family:serif, weight:600});
+      if (row.value !== undefined) write(row.count, 650, y, 25, 160, {align:"right", color:palette.muted});
+      write(row.value ?? row.count, 1136, y, 30, 450, {align:"right", family:serif, weight:600});
       line(y + 24);
     }
-    write(data.toolLink, 64, 915, 22, 1072, {color:palette.muted});
+    write(data.toolLink, 64, canvas.height - 85, 22, 1072, {color:palette.muted});
     return canvas;
+  }
+
+  function checkbox(id, text, checked, description, change) {
+    const label = element("label", undefined, "share-group-choice");
+    const input = element("input");
+    input.type = "checkbox";
+    input.id = id;
+    input.checked = checked;
+    input.setAttribute("aria-describedby", description);
+    input.addEventListener("change", () => change(input.checked));
+    label.append(input, element("span", text));
+    return label;
+  }
+
+  function currencyField(terms, refresh) {
+    const currencyField = element("div", undefined, "share-currency-field");
+    const currencyLabel = element("label", terms.currency);
+    currencyLabel.htmlFor = "share-currency";
+    const currencySelect = element("select");
+    currencySelect.id = "share-currency";
+    currencySelect.setAttribute("aria-describedby", "share-currency-help");
+    for (const code of ["", "KRW", "USD", "EUR", "JPY", "GBP", "USDT"]) {
+      const option = element("option", code || terms.chooseCurrency);
+      option.value = code;
+      currencySelect.append(option);
+    }
+    currencySelect.value = currency;
+    const currencyHelp = element("p", terms.currencyHelp, "fine");
+    currencyHelp.id = "share-currency-help";
+    currencyField.append(currencyLabel, currencySelect, currencyHelp);
+    currencySelect.addEventListener("change", () => {
+      currency = currencySelect.value;
+      refresh("share-currency");
+    });
+    return currencyField;
   }
 
   function render(result, language) {
@@ -170,60 +235,40 @@
     disclosure.open = wasOpen;
     disclosure.append(element("summary", terms.title));
     const body = element("div", undefined, "share-body");
-    body.append(element("p", terms.note, "fine"));
-    const currencyField = element("div", undefined, "share-currency-field");
-    const currencyLabel = element("label", terms.currency);
-    currencyLabel.htmlFor = "share-currency";
-    const currencySelect = element("select");
-    currencySelect.id = "share-currency";
-    currencySelect.setAttribute("aria-describedby", "share-currency-help");
-    for (const code of ["", "KRW", "USD", "EUR", "JPY", "GBP", "USDT"]) {
-      const option = element("option", code || terms.chooseCurrency);
-      option.value = code;
-      currencySelect.append(option);
-    }
-    currencySelect.value = currency;
-    const currencyHelp = element("p", terms.currencyHelp, "fine");
-    currencyHelp.id = "share-currency-help";
-    currencyField.append(currencyLabel, currencySelect, currencyHelp);
-    body.append(currencyField);
-    currencySelect.addEventListener("change", () => {
-      currency = currencySelect.value;
+    function refresh(id) {
       render(result, language);
-      document.getElementById("share-currency").focus({preventScroll:true});
-    });
-    body.append(element("h3", terms.linkHeading, "share-link-heading"));
-    const linkNote = element("p", terms.linkNote, "fine");
+      document.getElementById(id).focus({preventScroll:true});
+    }
+    const amountNote = element("p", hideAmounts ? terms.hiddenScope : terms.note, "fine");
+    amountNote.id = "share-amount-note";
+    body.append(checkbox("share-hide-amounts", terms.hideAmounts, hideAmounts, amountNote.id, checked => {
+      hideAmounts = checked;
+      refresh("share-hide-amounts");
+    }), amountNote);
+    if (!hideAmounts) body.append(currencyField(terms, refresh));
+    body.append(element("h3", hideAmounts ? terms.sharedPreview : terms.linkHeading, "share-link-heading"));
+    const linkNote = element("p", hideAmounts ? terms.forwardNote : terms.linkNote, "fine");
     linkNote.id = "share-link-disclosure";
     body.append(linkNote);
-    const groupLabel = element("label", undefined, "share-group-choice");
-    const groupChoice = element("input");
-    groupChoice.type = "checkbox";
-    groupChoice.id = "share-link-groups";
-    groupChoice.checked = includeGroups;
-    groupChoice.setAttribute("aria-describedby", linkNote.id);
-    groupLabel.append(groupChoice, element("span", terms.groups));
-    body.append(groupLabel);
-    groupChoice.addEventListener("change", () => {
-      includeGroups = groupChoice.checked;
-      render(result, language);
-      document.getElementById("share-link-groups").focus({preventScroll:true});
-    });
+    body.append(checkbox("share-link-groups", hideAmounts ? terms.groupCounts : terms.groups, includeGroups, linkNote.id, checked => {
+      includeGroups = checked;
+      refresh("share-link-groups");
+    }));
     const overview = element("dl", undefined, "share-overview");
     overview.id = "share-link-overview";
-    const unit = currency ? " " + currency : "";
+    const unit = !hideAmounts && currency ? " " + currency : "";
     const sharedRows = [
-      [terms.baseline, data.base.value + unit + " · " + data.base.count],
-      [terms.candidate, data.candidate.value + unit + " · " + data.candidate.count],
+      [terms.baseline, entryText(data.base, unit)],
+      [terms.candidate, entryText(data.candidate, unit)],
       [terms.delta, data.delta + unit]
     ];
-    if (includeGroups) sharedRows.push(...data.rows.map(row => [row.label, row.value + unit + " · " + row.count]));
+    if (includeGroups) sharedRows.push(...data.rows.map(row => [row.label, entryText(row, unit)]));
     for (const [label, value] of sharedRows) {
       const row = element("div");
       row.append(element("dt", label), element("dd", value));
       overview.append(row);
     }
-    body.append(overview, element("p", terms.units, "fine"));
+    body.append(overview, element("p", data.units, "fine"));
     const kakaoActions = element("div", undefined, "share-actions");
     const linkActions = element("div", undefined, "share-actions share-standard-actions");
     const kakaoLink = new URL(data.link);
@@ -313,12 +358,12 @@
     }
     kakaoNative.addEventListener("click", () => share(kakaoPayload, linkStatus));
     linkNative.addEventListener("click", () => share({url:data.link}, linkStatus));
-    body.append(element("p", terms.otherExports, "share-other-exports fine"));
+    if (!hideAmounts) body.append(element("p", terms.otherExports, "share-other-exports fine"));
     const image = element("img");
     image.id = "share-card-preview";
     image.width = 1200;
-    image.height = 1000;
-    image.alt = terms.alt;
+    image.height = data.cardHeight;
+    image.alt = hideAmounts ? terms.hiddenAlt : terms.alt;
     image.hidden = true;
     const imageLink = element("a");
     imageLink.id = "share-full-size";
@@ -334,7 +379,7 @@
     copy.type = "button";
     const download = element("a", terms.image, "action secondary");
     download.id = "share-image";
-    download.download = "backtest-comparison-" + language + ".png";
+    download.download = "backtest-comparison-" + (hideAmounts ? "direction-" : "") + language + ".png";
     download.hidden = true;
     const native = element("button", terms.nativeText, "action");
     native.id = "share-native";
