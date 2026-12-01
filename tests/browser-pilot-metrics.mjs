@@ -13,8 +13,9 @@ async function assertDirectionHandoff(page, measured) {
   }
 }
 
-async function selectFiles(page) {
-  for (const [side, gross] of [["baseline", "9876.54"], ["candidate", "8765.43"]]) {
+async function selectFiles(page, amounts = ["9876.54", "8765.43"]) {
+  for (const [index, side] of ["baseline", "candidate"].entries()) {
+    const gross = amounts[index];
     const name = "PRIVATE_NAME_" + side + ".csv";
     const rows = "trade_id,gross,fees,PRIVATE_COLUMN\nPRIVATE_TRADE," + gross + ",1,PRIVATE_NOTE";
     await page.locator("#" + side + "-file").setInputFiles({
@@ -53,12 +54,7 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
         await route.abort();
       }
     });
-    return ctx;
-  }
-
-  try {
-    const sending = await client();
-    await sending.addInitScript(() => {
+    await ctx.addInitScript(() => {
       Object.defineProperty(navigator, "clipboard", {value:{writeText: async value => { window.clip = value; }}});
       Object.defineProperty(navigator, "canShare", {value: payload => typeof payload.url === "string"});
       Object.defineProperty(navigator, "share", {value: async payload => {
@@ -66,6 +62,11 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
         window.sharedPayload = payload;
       }});
     });
+    return ctx;
+  }
+
+  try {
+    const sending = await client();
     const sender = await sending.newPage();
     const compare = site + "compare.html?lang=ko";
     await sender.goto(compare);
@@ -90,6 +91,7 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     await sender.locator("#share-link-native").click();
     assert.deepEqual(await sender.evaluate(() => window.sharedPayload), {url:preview});
     assert.equal(new URL(link).searchParams.get("via"), "kakao");
+    assert.equal(new URL(link).searchParams.has("relay"), false, "direct file comparison is not a relay");
     assert.equal(new URL(preview).searchParams.has("via"), false);
     assert.equal(new URL(link).hash, "#v2.counts.down.1.1.end");
     assert.equal(new URL(link).hash, new URL(preview).hash);
@@ -171,8 +173,105 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     await dnt.waitForLoadState("networkidle");
     assert.equal(events.length, 3, "DNT blocks counting and leaves file comparison usable");
 
+    const relayStart = events.length;
+    const forwarding = await client();
+    const forwarder = await forwarding.newPage();
+    const journeyTime = Date.UTC(2026, 5, 15, 12);
+    await forwarder.clock.setFixedTime(journeyTime);
+    await forwarder.goto(link);
+    await forwarder.locator("#result-summary").waitFor();
+    await forwarder.waitForFunction(() => JSON.parse(localStorage.getItem("backtest-review:kakao:v1:month"))?.sent === 1);
+    await forwarder.locator("#result-own-files").click();
+    await selectFiles(forwarder, ["10", "30"]);
+    await forwarder.waitForFunction(() => JSON.parse(localStorage.getItem("backtest-review:kakao:v1:month"))?.sent === 2);
+
+    async function exportedKakao(expectedRelay) {
+      await forwarder.locator("#compare-share-jump").click();
+      await forwarder.locator("#share-kakao-copy").click();
+      const copiedUrl = await forwarder.evaluate(() => window.clip);
+      await forwarder.locator("#share-kakao-native").click();
+      assert.deepEqual(await forwarder.evaluate(() => window.sharedPayload), { url: copiedUrl });
+      const url = new URL(copiedUrl);
+      assert.equal(url.searchParams.get("via"), "kakao");
+      assert.equal(url.searchParams.get("relay"), expectedRelay ? "1" : null);
+      assert.deepEqual([...url.searchParams.keys()].sort(), expectedRelay ? ["lang", "relay", "via"] : ["lang", "via"]);
+      assert.doesNotMatch(url.href, /PRIVATE/);
+      return url;
+    }
+
+    const relayLink = await exportedKakao(true);
+    assert.equal(relayLink.hash, "#v2.counts.up.1.1.end", "B shares B's aggregates, not A's decreasing result");
+    await forwarder.locator("#share-hide-amounts").uncheck();
+    assert.equal((await exportedKakao(true)).hash, "#v1.-.1.900.1.2900.end");
+    await forwarder.locator("#share-hide-amounts").check();
+    await forwarder.locator('[data-language="en"]').click();
+    await forwarder.locator("#compare-submit").click();
+    assert.equal((await exportedKakao(true)).hash, relayLink.hash);
+    assert.deepEqual(events.slice(relayStart).map(event => event.body.split(".")[0]), ["open", "complete"]);
+
+    const onward = await client();
+    const recipient = await onward.newPage();
+    await recipient.goto(relayLink.href.split("#")[0] + "#invalid");
+    await recipient.locator("#result-error").waitFor();
+    await recipient.waitForLoadState("networkidle");
+    assert.equal(events.length, relayStart + 2, "an invalid relay is not counted");
+    await recipient.goto(relayLink.href);
+    await recipient.locator("#result-summary").waitFor();
+    assert.equal(await recipient.evaluate(() => document.visibilityState), "visible");
+    await recipient.waitForFunction(() => JSON.parse(localStorage.getItem("backtest-review:kakao:v1:month"))?.relaySent === true);
+    const relayBody = events[relayStart + 2].body;
+    assert.match(relayBody, /^relay\.\d{4}-\d{2}\.[a-f0-9]{32}$/);
+    assert.notEqual(relayBody.split(".")[2], events[relayStart].body.split(".")[2], "C's receipt is independent from B's");
+    await recipient.reload();
+    for (const language of ["en", "ko"]) {
+      await recipient.locator("#result-" + language).click();
+      const translated = new URL(recipient.url());
+      assert.equal(translated.searchParams.get("relay"), "1");
+      assert.equal(translated.searchParams.get("via"), "kakao");
+      assert.equal(translated.hash, relayLink.hash);
+      await assertDirectionHandoff(recipient, true);
+    }
+    await recipient.waitForLoadState("networkidle");
+    assert.deepEqual(events.slice(relayStart + 2).map(event => event.body), [relayBody], "C emits relay once, without an extra open");
+
+    await forwarder.locator("#compare-sample").click();
+    await forwarder.locator("#compare-submit").click();
+    await exportedKakao(false);
+    await selectFiles(forwarder, ["10", "30"]);
+    await exportedKakao(true);
+    await forwarder.locator("#baseline-paste > summary").click();
+    await forwarder.locator("#baseline-text").fill("trade_id,gross,fees\nPRIVATE_TRADE,20,1");
+    assert.equal(await forwarder.locator("#compare-results").isHidden(), true);
+    await forwarder.locator("#compare-submit").click();
+    await exportedKakao(false);
+    await selectFiles(forwarder, ["10", "30"]);
+    await exportedKakao(true);
+    await forwarder.locator("#baseline-file").setInputFiles({
+      name: "PRIVATE_INVALID.csv", mimeType: "text/csv", buffer: Buffer.from("trade_id,gross,fees\nPRIVATE_TRADE,?,1")
+    });
+    await forwarder.locator("#baseline-status").getByText("PRIVATE_INVALID.csv", {exact: false}).waitFor();
+    await forwarder.locator("#compare-submit").click();
+    await forwarder.locator("#repair-value").waitFor();
+    assert.equal(await forwarder.locator("#compare-results").isHidden(), true);
+    assert.equal(await forwarder.locator("#share-kakao-copy").count(), 0, "invalid replacement removes the old share action");
+    await forwarder.locator("#repair-value").fill("20");
+    await forwarder.locator("#repair-apply").click();
+    await forwarder.locator("#compare-results").waitFor();
+    await exportedKakao(false);
+    await selectFiles(forwarder, ["10", "30"]);
+    await exportedKakao(true);
+    await forwarder.clock.setFixedTime(journeyTime + 60 * 60 * 1000 + 1);
+    await exportedKakao(false);
+    await forwarder.waitForLoadState("networkidle");
+    assert.equal(events.length, relayStart + 3, "replacement, correction, resubmission and expiry add no duplicate events");
+
+    for (const excludedPage of [declined, dnt]) {
+      await excludedPage.locator("#share-kakao-copy").click();
+      assert.equal(new URL(await excludedPage.evaluate(() => window.clip)).searchParams.has("relay"), false);
+    }
+
     for (const { body, headers } of events) {
-      assert.match(body, /^(?:open|complete)\.\d{4}-\d{2}\.[a-f0-9]{32}$/);
+      assert.match(body, /^(?:open|complete|relay)\.\d{4}-\d{2}\.[a-f0-9]{32}$/);
       assert.match(headers["content-type"], /^text\/plain(;\s*charset=utf-8)?$/i);
       assert.equal(headers.referer, undefined);
       assert.equal(headers.cookie, undefined);

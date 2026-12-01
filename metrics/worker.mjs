@@ -25,17 +25,19 @@ async function readEvent(request) {
     reader.releaseLock();
   }
 
-  const match = /^(open|complete)\.(\d{4}-\d{2})\.([a-f0-9]{32})$/.exec(text);
+  const match = /^(open|complete|relay)\.(\d{4}-\d{2})\.([a-f0-9]{32})$/.exec(text);
   if (!match || match[0] !== text || match[2] !== new Date().toISOString().slice(0, 7)) return { error: 400 };
-  return { month: match[2], receipt: match[3], completed: Number(match[1] === "complete") };
+  return { month: match[2], receipt: match[3], completed: Number(match[1] === "complete"), relay: Number(match[1] === "relay") };
 }
 
 const prune = "DELETE FROM monthly_receipts WHERE month < strftime('%Y-%m', 'now')";
-async function record(db, { month, receipt, completed }) {
+const pruneRelay = "DELETE FROM monthly_relay_receipts WHERE month < strftime('%Y-%m', 'now')";
+async function record(db, { month, receipt, completed, relay }) {
   // D1 runs the batch sequentially in one transaction. Read the previous stage
   // before updating its receipt so a retry cannot advance either total twice.
   await db.batch([
     db.prepare(prune),
+    db.prepare(pruneRelay),
     db.prepare(`INSERT INTO monthly_totals (month, opened, completed)
                 SELECT ?1, 0, 0 WHERE ?1 = strftime('%Y-%m', 'now')
                 ON CONFLICT (month) DO NOTHING`).bind(month),
@@ -50,7 +52,17 @@ async function record(db, { month, receipt, completed }) {
     db.prepare(`INSERT INTO monthly_receipts (month, receipt, completed)
                 SELECT ?1, ?2, ?3 WHERE ?1 = strftime('%Y-%m', 'now')
                 ON CONFLICT (month, receipt) DO UPDATE SET completed = 1
-                WHERE excluded.completed = 1 AND monthly_receipts.completed = 0`).bind(month, receipt, completed)
+                WHERE excluded.completed = 1 AND monthly_receipts.completed = 0`).bind(month, receipt, completed),
+    db.prepare(`INSERT INTO monthly_relay_totals (month, relay_opened)
+                SELECT ?1, 0 WHERE ?1 = strftime('%Y-%m', 'now')
+                ON CONFLICT (month) DO NOTHING`).bind(month),
+    db.prepare(`UPDATE monthly_relay_totals SET relay_opened = relay_opened + 1
+                WHERE month = ?1 AND ?3 = 1 AND month = strftime('%Y-%m', 'now')
+                  AND NOT EXISTS (SELECT 1 FROM monthly_relay_receipts WHERE month = ?1 AND receipt = ?2)`)
+      .bind(month, receipt, relay),
+    db.prepare(`INSERT INTO monthly_relay_receipts (month, receipt)
+                SELECT ?1, ?2 WHERE ?3 = 1 AND ?1 = strftime('%Y-%m', 'now')
+                ON CONFLICT (month, receipt) DO NOTHING`).bind(month, receipt, relay)
   ]);
 }
 
@@ -97,11 +109,16 @@ async function reportResponse(request, env) {
     return new Response(null, { status: 401, headers: noStore });
   }
   try {
-    const [, totals] = await env.DB.batch([
+    const [, , totals] = await env.DB.batch([
       env.DB.prepare(prune),
-      env.DB.prepare("SELECT month, opened, completed FROM monthly_totals ORDER BY month DESC")
+      env.DB.prepare(pruneRelay),
+      env.DB.prepare(`SELECT t.month, t.opened, t.completed,
+                        CASE WHEN t.month = strftime('%Y-%m', 'now') THEN COALESCE(r.relay_opened, 0)
+                             ELSE r.relay_opened END AS relayOpened
+                      FROM monthly_totals t LEFT JOIN monthly_relay_totals r ON r.month = t.month
+                      ORDER BY t.month DESC`)
     ]);
-    return Response.json({ months: totals.results }, { headers: noStore });
+    return Response.json({ months: totals.results, relayTracking: true }, { headers: noStore });
   } catch {
     return new Response(null, { status: 503, headers: noStore });
   }

@@ -861,6 +861,7 @@
   }
 
   function invalidate() {
+    globalThis.PILOT_METRICS?.qualify?.(false);
     showSwapNotice = false;
     clearCopies();
     repairPractice = false;
@@ -870,6 +871,11 @@
     failure = null;
     renderResult();
     messages();
+  }
+
+  function ownFileResult() {
+    return Boolean(result) && sides.every(side => inputs[side].status === "ready" && inputs[side].file.files.length === 1
+      && !isOfficialExample(inputs[side].text.value, inputs[side].headerLine));
   }
 
   function compare(focusResult = true) {
@@ -898,6 +904,8 @@
         failure = error;
       }
     }
+    const ownFiles = ownFileResult();
+    globalThis.PILOT_METRICS?.qualify?.(ownFiles);
     renderResult();
     messages();
     if (focusResult) {
@@ -934,6 +942,7 @@
         }
       }
     }
+    return ownFiles;
   }
 
   async function loadSettings() {
@@ -1160,9 +1169,7 @@
   get("repair-apply").addEventListener("click", applyRepair);
   get("compare-form").addEventListener("submit", event => {
     event.preventDefault();
-    compare();
-    if (result && sides.every(side => inputs[side].status === "ready" && inputs[side].file.files.length === 1
-        && !isOfficialExample(inputs[side].text.value, inputs[side].headerLine))) {
+    if (compare()) {
       globalThis.PILOT_METRICS?.completed();
     }
   });
