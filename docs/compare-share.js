@@ -7,7 +7,7 @@
       currency: "Account currency", chooseCurrency: "Choose currency", currencyHelp: "Choose the unit used by both files. This labels the amounts without converting them.",
       title: "Share the comparison", note: "The preview contains your aggregate amounts and trade counts. Review it before sharing.",
       hideAmounts: "Hide amounts", hiddenScope: "Share only the direction of the net P&L change and trade counts in links, images and text.",
-      sharedPreview: "Sharing preview", forwardNote: "Anyone with the link can view and forward this summary.",
+      sharedPreview: "Preview of your comparison", forwardNote: "Anyone with the link can view and forward this summary.",
       hiddenUnits: "Net P&L after fees · amounts hidden", up: "Increased", down: "Decreased", flat: "Unchanged",
       groupCounts: "Include counts of added, removed and matched trades", hiddenAlt: "Share image showing the direction of the net P&L change and trade counts. The same details appear in Preview text.",
       heading: "Backtest comparison", baseline: "Baseline", candidate: "Candidate", delta: "Change in net P&L",
@@ -17,7 +17,7 @@
       imageHelp: "Choose KakaoTalk in the share sheet, then a chat. If it is missing, save the image and attach that file in KakaoTalk.",
       textHelp: "Choose KakaoTalk in the share sheet, then a chat. You can also copy the summary and paste it into your chat.",
       localHelp: "Save the image and attach that file in KakaoTalk, or copy the summary and paste it into a chat.",
-      linkHeading: "What the link shows", linkNote: "Anyone with this link can see and forward these figures. It contains no trade rows, IDs or filenames. The figures are stored in the link itself.",
+      linkNote: "Anyone with this link can see and forward these figures. It contains no trade rows, IDs or filenames. The figures are stored in the link itself.",
       groups: "Include added, removed and shared trade totals", linkCopy: "Copy standard link", linkNative: "Share standard link…", linkOpen: "Open recipient preview ↗", linkPreview: "Result link", linkCopied: "Standard link copied.", linkFallback: "Select and copy the link below, then paste it into your chat.", linkHelp: "The recipient can open the results without your files, then compare their own files.", otherExports: "Image and text exports include the grouped totals below.",
       kakaoNative: "Share KakaoTalk link…", kakaoChoose: "Choose KakaoTalk in the share sheet.",
       kakaoFailed: "Sharing did not finish. Copy the KakaoTalk link below and paste it into your chat.",
@@ -33,7 +33,7 @@
       currency: "계좌 통화", chooseCurrency: "통화 선택", currencyHelp: "두 원장의 통화를 고르세요. 금액을 환산하지 않고 통화 단위를 표시합니다.",
       title: "비교 결과 공유", note: "미리보기에 집계 금액과 거래 수가 담깁니다. 공유할 내용을 확인하세요.",
       hideAmounts: "금액 숨기기", hiddenScope: "링크, 이미지, 복사할 요약에 순손익의 변화 방향과 거래 수만 담습니다.",
-      sharedPreview: "공유 미리보기", forwardNote: "링크를 가진 사람은 이 요약을 보고 다시 전달할 수 있습니다.",
+      sharedPreview: "내 비교 결과 미리보기", forwardNote: "링크를 가진 사람은 이 요약을 보고 다시 전달할 수 있습니다.",
       hiddenUnits: "수수료 차감 후 순손익 · 금액 비공개", up: "증가", down: "감소", flat: "변동 없음",
       groupCounts: "추가·제외·공통 거래 건수도 포함", hiddenAlt: "순손익의 변화 방향과 거래 수가 담긴 공유 이미지입니다. 복사할 내용 보기에서도 확인할 수 있습니다.",
       heading: "백테스트 비교", baseline: "기준 원장", candidate: "수정 원장", delta: "순손익 변화",
@@ -43,7 +43,7 @@
       imageHelp: "공유 창에서 카카오톡과 보낼 채팅방을 고르세요. 카카오톡이 없으면 이미지를 저장한 뒤 채팅방에서 해당 파일을 첨부하세요.",
       textHelp: "공유 창에서 카카오톡과 보낼 채팅방을 고르세요. 요약을 복사해 채팅방에 붙여넣을 수도 있습니다.",
       localHelp: "이미지를 저장한 뒤 카카오톡 채팅방에서 해당 파일을 첨부하거나, 요약을 복사해 붙여넣으세요.",
-      linkHeading: "링크로 공개되는 내용", linkNote: "링크를 가진 사람은 이 수치를 보고 다시 전달할 수 있습니다. 거래 행·식별자·파일명은 포함하지 않습니다. 공유할 수치는 링크 자체에 담깁니다.",
+      linkNote: "링크를 가진 사람은 이 수치를 보고 다시 전달할 수 있습니다. 거래 행·식별자·파일명은 포함하지 않습니다. 공유할 수치는 링크 자체에 담깁니다.",
       groups: "추가·제외·공통 거래의 건수와 변화 금액도 포함", linkCopy: "일반 링크 복사", linkNative: "일반 링크 공유…", linkOpen: "받는 사람 화면 미리보기 ↗", linkPreview: "결과 링크", linkCopied: "일반 링크를 복사했습니다.", linkFallback: "아래 링크를 선택해 복사한 뒤 채팅방에 붙여넣으세요.", linkHelp: "받은 사람은 파일 없이 결과를 열고, 바로 자기 파일로 비교할 수 있습니다.", otherExports: "이미지와 텍스트 요약에는 아래의 그룹별 집계도 포함됩니다.",
       kakaoNative: "카톡용 링크 공유…", kakaoChoose: "공유 창에서 카카오톡을 고르세요.",
       kakaoFailed: "공유를 마치지 못했습니다. 아래 카톡용 링크를 복사해 채팅방에 붙여넣으세요.",
@@ -61,7 +61,7 @@
   let currency = "";
   let sharePending = false;
   let includeGroups = false;
-  let hideAmounts = false;
+  let hideAmounts = new URLSearchParams(globalThis.location.search).get("share") === "direction";
 
   function supportedShare(payload) {
     if (typeof navigator.share !== "function") return false;
@@ -254,7 +254,9 @@
       refresh("share-hide-amounts");
     }), amountNote);
     if (!hideAmounts) body.append(currencyField(terms, refresh));
-    body.append(element("h3", hideAmounts ? terms.sharedPreview : terms.linkHeading, "share-link-heading"));
+    const previewHeading = element("h3", terms.sharedPreview, "share-link-heading");
+    previewHeading.id = "share-link-heading";
+    body.append(previewHeading);
     const linkNote = element("p", hideAmounts ? terms.forwardNote : terms.linkNote, "fine");
     linkNote.id = "share-link-disclosure";
     body.append(linkNote);
@@ -264,6 +266,7 @@
     }));
     const overview = element("dl", undefined, "share-overview");
     overview.id = "share-link-overview";
+    overview.setAttribute("aria-labelledby", previewHeading.id);
     const unit = !hideAmounts && currency ? " " + currency : "";
     const sharedRows = [
       [terms.baseline, entryText(data.base, unit)],
@@ -321,7 +324,7 @@
     linkPreview.setAttribute("aria-label", terms.linkPreview);
     linkPreview.spellcheck = false;
     linkPreview.hidden = true;
-    body.append(kakaoHelp, kakaoActions, linkActions, element("p", terms.linkHelp, "fine"), linkStatus, linkPreview);
+    body.append(kakaoActions, linkStatus, linkPreview, kakaoHelp, linkActions, element("p", terms.linkHelp, "fine"));
     let linkAction = 0;
     function startLinkAction(actions) {
       actions.after(linkStatus, linkPreview);
