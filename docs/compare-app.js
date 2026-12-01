@@ -52,6 +52,8 @@
       baseDownload: "Baseline CSV", candDownload: "Candidate CSV", baseline: "Baseline", candidate: "Candidate",
       shareResult: "Share this result", nextFile: side => "Choose the " + side.toLowerCase() + " file, or paste its table.",
       file: "Choose a CSV or TSV file", paste: "Or paste a table with column names", compare: "Compare runs", sample: "Try the example", clear: "Clear",
+      swap: "Swap baseline and candidate", swapped: "Baseline and candidate swapped.",
+      swappedResult: delta => "Baseline and candidate swapped. Net P&L change is now " + delta + ".",
       netChange: "Change in net P&L", direction: "Candidate minus baseline, after fees.",
       attribution: "Where the change came from", measure: "Measure", group: "Group", count: "Trades", impact: "Impact",
       added: "Added", removed: "Removed", matched: "In both",
@@ -152,6 +154,8 @@
       baseDownload: "기준 CSV", candDownload: "수정 CSV", baseline: "기준 원장", candidate: "수정 원장",
       shareResult: "이 결과 공유", nextFile: side => side + " 파일을 선택하거나 표를 붙여넣으세요.",
       file: "CSV 또는 TSV 파일 선택", paste: "또는 열 이름을 포함한 표 붙여넣기", compare: "두 원장 비교", sample: "예제로 비교", clear: "지우기",
+      swap: "기준·수정 바꾸기", swapped: "기준 원장과 수정 원장을 바꿨습니다.",
+      swappedResult: delta => "기준 원장과 수정 원장을 바꿨습니다. 순손익 변화는 " + delta + "입니다.",
       netChange: "순손익 변화", direction: "수정 원장의 순손익에서 기준 원장의 순손익을 뺀 값입니다.",
       attribution: "차이가 생긴 거래", measure: "항목", group: "구분", count: "거래 수", impact: "손익 기여",
       added: "추가", removed: "제외", matched: "공통",
@@ -236,6 +240,8 @@
   }]));
   const results = get("compare-results");
   const report = get("compare-report");
+  const swapButton = get("compare-swap");
+  let showSwapNotice = false;
   const details = get("compare-contributors");
   const searchId = get("contributor-search");
   const groupFilter = get("contributor-kind");
@@ -596,7 +602,16 @@
     const editedSides = sides.filter(side => inputs[side].status === "edited");
     get("compare-edit-note").textContent = editedSides.length ? terms.editNote(editedSides.map(side => terms[side]).join(" · ")) : "";
     const reading = sides.some(side => inputs[side].status === "reading");
-    get("compare-submit").disabled = reading || settingsStatus === "columnSettingsReading";
+    const busy = reading || settingsStatus === "columnSettingsReading";
+    get("compare-submit").disabled = busy;
+    swapButton.disabled = busy;
+    swapButton.hidden = !sides.some(side => {
+      const input = inputs[side];
+      return input.text.textLength || input.file.files.length || input.failure;
+    });
+    get("compare-swap-status").textContent = showSwapNotice
+      ? result ? terms.swappedResult(signed(result.netDelta)) : terms.swapped
+      : "";
     settingsMessages();
     const present = sides.filter(side => inputs[side].hasContent);
     const missing = sides.find(side => !inputs[side].hasContent);
@@ -706,15 +721,20 @@
     report.href = reportUrl;
   }
 
-  function invalidate() {
-    clearCopies();
-    repairPractice = false;
-    resetContributors();
+  function clearSettingsFeedback() {
     settingsRevision++;
     settingsStatus = "";
     settingsFailure = null;
     if (settingsUrl) URL.revokeObjectURL(settingsUrl);
     settingsUrl = null;
+  }
+
+  function invalidate() {
+    showSwapNotice = false;
+    clearCopies();
+    repairPractice = false;
+    resetContributors();
+    clearSettingsFeedback();
     result = null;
     failure = null;
     renderResult();
@@ -722,11 +742,10 @@
   }
 
   function compare(focusResult = true) {
+    showSwapNotice = false;
     clearCopies();
     resetContributors();
-    settingsRevision++;
-    settingsStatus = "";
-    settingsFailure = null;
+    clearSettingsFeedback();
     failure = null;
     result = null;
     if (!sides.some(side => inputs[side].failure || inputs[side].status === "reading")) {
@@ -849,6 +868,38 @@
     settingsMessages();
   }
 
+  function swapInputs() {
+    if (swapButton.hidden || swapButton.disabled) return;
+    // Take both snapshots before changing either native file selection.
+    function snapshot(side) {
+      const {file, text, revision, ...ledger} = inputs[side];
+      return {ledger, files: file.files, value: text.value, pasteOpen: get(side + "-paste").open,
+        columnsOpen: get(side + "-columns").open};
+    }
+    const incoming = {baseline: snapshot("candidate"), candidate: snapshot("baseline")};
+    const failedSide = failure?.side;
+    for (const side of sides) {
+      const input = inputs[side];
+      const source = incoming[side];
+      input.revision++;
+      Object.assign(input, source.ledger);
+      input.file.files = source.files;
+      input.text.value = source.value;
+      if (input.failure) input.failure.side = side;
+      if (input.columnsFailure) input.columnsFailure.side = side;
+      get(side + "-paste").open = source.pasteOpen;
+      get(side + "-columns").open = source.columnsOpen;
+      renderColumns(side);
+    }
+    if (failedSide) failure.side = failedSide === "baseline" ? "candidate" : "baseline";
+    if (repair) repair.revision = inputs[repair.problem.side].revision;
+    if (result) compare(false);
+    else clearSettingsFeedback();
+    showSwapNotice = true;
+    messages();
+    swapButton.focus({preventScroll: true});
+  }
+
   function setBoth(values, baselineStatus = "") {
     repairPractice = false;
     for (const side of sides) {
@@ -969,6 +1020,7 @@
       globalThis.PILOT_METRICS?.completed();
     }
   });
+  swapButton.addEventListener("click", swapInputs);
   get("compare-sample").addEventListener("click", () => {
     setBoth(samples);
     compare();

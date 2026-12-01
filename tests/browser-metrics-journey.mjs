@@ -98,8 +98,12 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     assert.deepEqual(await calls(), [], "failed comparison of two files");
 
     await load("candidate", csv.replace("12345.67", "12346.67"));
+    await page.locator("#compare-swap").click();
+    assert.deepEqual(await calls(), [], "swapping pending files does not record a completed comparison");
     await submit();
-    assert.deepEqual(await calls(), [[]], "successful two-file comparison passes zero arguments");
+    assert.deepEqual(await calls(), [[]], "successful comparison of swapped local files passes zero arguments");
+    await page.locator("#compare-swap").click();
+    assert.deepEqual(await calls(), [[]], "reversing an existing result does not record another completion");
 
     await page.locator("#candidate-paste > summary").click();
     await page.locator("#candidate-text").fill(csv + "EDITED,7,1\n");
