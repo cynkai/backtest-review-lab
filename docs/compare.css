@@ -93,6 +93,16 @@
 #repair-note { margin-block: .5rem .75rem; }
 #repair-apply { min-height: 2.75rem; }
 #compare-edit-note { margin-top: .75rem; }
+#compare-copies { padding-block: .75rem 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--rule); }
+#copy-title { font: 600 1.1rem/1.3 var(--serif); margin-bottom: .4rem; }
+#copy-scope { margin-bottom: .75rem; }
+.copy-actions { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
+.copy-actions > div { min-width: 0; max-width: 100%; }
+.copy-actions .action { min-height: 2.75rem; white-space: normal; text-align: left; }
+.copy-actions p { overflow-wrap: anywhere; }
+.copy-actions p:not(:empty) { margin-top: .4rem; }
+#copy-settings-help { margin-top: .85rem; }
+#compare-copies .compare-report-line { margin-top: .35rem; }
 .compare-actions { margin-top: 1rem; }
 #compare-submit:disabled { opacity: .6; }
 #compare-results {

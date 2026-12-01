@@ -1,6 +1,8 @@
 (() => {
   "use strict";
 
+  const maxBytes = 1_000_000;
+
   function fail(code, message) {
     const error = new Error(message);
     error.code = code;
@@ -109,5 +111,39 @@
     return { text, encoding };
   }
 
-  globalThis.LEDGER_FILE = { decode };
+  function encodeCopy(text) {
+    if (typeof text !== "string" || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\uD800-\uDFFF]/u.test(text)) {
+      fail("copyText", "The working copy contains text that cannot be reopened as a ledger file.");
+    }
+    if (text.length > maxBytes) fail("copySize", "The working copy exceeds the 1,000,000-byte file limit.");
+    let bytes = new TextEncoder().encode("\ufeff" + text);
+    let encoding = "utf-8";
+    if (bytes.length > maxBytes) {
+      if (bytes.length - 3 <= maxBytes && !text.startsWith("\ufeff")) {
+        bytes = bytes.subarray(3);
+      } else {
+        if (2 + text.length * 2 > maxBytes) {
+          fail("copySize", "The working copy exceeds the 1,000,000-byte file limit.");
+        }
+        bytes = new Uint8Array(2 + text.length * 2);
+        bytes.set([0xff, 0xfe]);
+        for (let index = 0; index < text.length; index++) {
+          const unit = text.charCodeAt(index);
+          bytes[2 + index * 2] = unit & 0xff;
+          bytes[3 + index * 2] = unit >> 8;
+        }
+        encoding = "utf-16le";
+      }
+    }
+    let decoded;
+    try {
+      decoded = decode(bytes).text;
+    } catch {
+      fail("copyText", "The working copy cannot be reopened as a ledger file.");
+    }
+    if (decoded !== text) fail("copyText", "The working copy cannot be reopened without changing its text.");
+    return { bytes, encoding };
+  }
+
+  globalThis.LEDGER_FILE = { decode, encodeCopy, maxBytes };
 })();

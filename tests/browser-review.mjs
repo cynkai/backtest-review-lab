@@ -15,6 +15,7 @@ import { verifyLedgerFileEncodings, verifyLocalExampleFiles } from "./browser-fi
 import { verifyColumnSettings } from "./browser-column-settings.mjs";
 import { verifyGroupedAmounts } from "./browser-grouped-amounts.mjs";
 import { verifyCellRepair } from "./browser-cell-repair.mjs";
+import { verifyCorrectedCopy } from "./browser-corrected-copy.mjs";
 import { verifyHeaderLines } from "./browser-header-lines.mjs";
 import { verifyResultLinkJourney } from "./browser-result-link.mjs";
 import { verifyPhoneFileFlow } from "./browser-mobile.mjs";
@@ -421,6 +422,8 @@ try {
   await verifyHeaderLines(browser, devices["Pixel 7"], new URL("../docs/compare.html?lang=en", import.meta.url).href);
   await verifyCellRepair(browser, devices["Pixel 7"], phoneUrl);
   await verifyCellRepair(browser, devices["Pixel 7"], new URL("../docs/compare.html?lang=en", import.meta.url).href);
+  await verifyCorrectedCopy(browser, devices["Pixel 7"], phoneUrl);
+  await verifyCorrectedCopy(browser, devices["Pixel 7"], new URL("../docs/compare.html?lang=en", import.meta.url).href);
   await verifyPilotMetrics(browser, devices["Pixel 7"], new URL(phoneUrl).origin);
   await verifyMetricsRecovery(browser, devices["Pixel 7"], new URL(phoneUrl).origin);
   console.log("Chromium result links and measured file comparisons passed.");
@@ -441,6 +444,8 @@ try {
       await verifyHeaderLines(webkitBrowser, devices["iPhone 13"], new URL("../docs/compare.html?lang=ko", import.meta.url).href);
       await verifyCellRepair(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyCellRepair(webkitBrowser, devices["iPhone 13"], new URL("../docs/compare.html?lang=en", import.meta.url).href);
+      await verifyCorrectedCopy(webkitBrowser, devices["iPhone 13"], phoneUrl);
+      await verifyCorrectedCopy(webkitBrowser, devices["iPhone 13"], new URL("../docs/compare.html?lang=en", import.meta.url).href);
       await verifyPilotMetrics(webkitBrowser, devices["iPhone 13"], new URL(phoneUrl).origin);
       await verifyMetricsRecovery(webkitBrowser, devices["iPhone 13"], new URL(phoneUrl).origin);
       console.log("WebKit sharing and measured file comparisons passed.");

@@ -34,7 +34,6 @@ function usage(language = "en") {
   ];
   return lines.join("\n") + "\n";
 }
-const fileLimit = 1_000_000;
 
 function readOptions(args) {
   const { values, positionals } = parseArgs({
@@ -106,7 +105,7 @@ async function readCsv(filename, allowKorean) {
   const input = filename === "-" ? process.stdin : createReadStream(filename);
   let bytes;
   try {
-    bytes = await readAtMost(input, fileLimit);
+    bytes = await readAtMost(input, globalThis.LEDGER_FILE.maxBytes);
   } catch (error) {
     throw new Error("Could not read the CSV (" + (error.code ?? "read error") + ").", { cause: error });
   }

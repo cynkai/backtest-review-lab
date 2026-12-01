@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import "../docs/ledger-file.js";
 import "../docs/ledger-core.js";
 
-const { decode } = globalThis.LEDGER_FILE;
+const { decode, encodeCopy } = globalThis.LEDGER_FILE;
 const { inspectColumns, compareRuns } = globalThis.LEDGER_AUDIT;
 const korean = { allowKorean: true };
 const hex = (pairs) => Buffer.from(pairs.replaceAll(" ", ""), "hex");
@@ -75,6 +75,50 @@ for (const data of ["81", "ff", "c328", "8160", "8141 c9a1", "fea1"]) {
 assert.equal(decode(hex("8141 a2e6 a2e7 c652"), korean).text, "갂€®힣");
 const largeFile = Buffer.concat([hex("8141"), Buffer.alloc(999_998, 0x61)]);
 assert.equal(decode(largeFile, korean).text, "갂" + "a".repeat(999_998));
+
+function savedCopy(text, encoding, expectedBytes) {
+  const saved = encodeCopy(text);
+  assert.equal(saved.encoding, encoding);
+  assert(saved.bytes instanceof Uint8Array);
+  assert(saved.bytes.length <= 1_000_000);
+  assert.deepEqual(Buffer.from(saved.bytes), expectedBytes);
+  assert.deepEqual(decode(saved.bytes), { text, encoding });
+  return saved.bytes;
+}
+
+for (const text of ["", utf8Text, decoded.text, "\ufeff" + utf8Text, "\ufeff\ufeff" + utf8Text,
+  'Private report\r\n\ntrade_id;gross;fees;note\r\n"한글📊\nID";3.25;1;"line 1\r\n\"\"quoted\"\""\r\n']) {
+  savedCopy(text, "utf-8", Buffer.from("\ufeff" + text));
+}
+const reopened = decode(encodeCopy(decoded.text).bytes).text;
+assert.equal(compareRuns(decoded.text, reopened, {
+  columns: { baseline: inspectColumns(decoded.text), candidate: inspectColumns(reopened) }
+}).netDelta, 0);
+
+const markedLimit = "x".repeat(999_997);
+savedCopy(markedLimit, "utf-8", Buffer.from("\ufeff" + markedLimit));
+for (const length of [999_998, 999_999, 1_000_000]) {
+  const text = "x".repeat(length);
+  savedCopy(text, "utf-8", Buffer.from(text));
+}
+for (const text of ["한".repeat(499_999), "\ufeff" + "한".repeat(333_332),
+  "한".repeat(400_000) + "📊\r\n\"quoted\""]) {
+  savedCopy(text, "utf-16le", Buffer.from("\ufeff" + text, "utf16le"));
+}
+for (const text of ["x".repeat(1_000_001), "한".repeat(500_000), "\ufeff" + "x".repeat(999_997)]) {
+  assert.throws(() => encodeCopy(text), { code: "copySize" });
+}
+for (const text of [undefined, null, 1, {}, "PRIVATE_\ud800", "PRIVATE_\udc00", "PRIVATE_\ud800X",
+  ...Array.from({ length: 160 }, (_, point) => point)
+    .filter(point => (point < 32 && ![9, 10, 13].includes(point)) || point >= 127)
+    .map(point => "PRIVATE_" + String.fromCharCode(point))]) {
+  assert.throws(() => encodeCopy(text), error => {
+    assert.equal(error.code, "copyText");
+    assert.doesNotMatch(error.message, /PRIVATE_/);
+    return true;
+  });
+}
+console.log("Saved ledger copies passed exact Unicode/BOM/newline replay, UTF-8 byte boundaries, UTF-16 fallback, mixed-source comparison and private size/text failures.");
 
 // Exhaust every double-byte candidate against a digest generated with Python:
 // for lead in range(0x81,0xff), trail in range(0x41,0xff), hash the decoded
