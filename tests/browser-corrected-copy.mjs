@@ -95,7 +95,18 @@ export async function verifyCorrectedCopy(browser, device, compareUrl) {
     assert.equal(await first.locator("#candidate-copy-download").isVisible(), false);
     assert.deepEqual(downloads, [], "a successful correction never downloads automatically");
     assert((await first.locator("#baseline-copy-download").boundingBox()).height >= 44);
-    assert(await first.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const overflow = await first.evaluate(() => {
+      if (document.documentElement.scrollWidth <= innerWidth) return null;
+      const boxes = [...document.querySelectorAll("body *")].filter(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.width && (rect.right + scrollX > innerWidth + 0.5 || node.scrollWidth > node.clientWidth + 1);
+      }).map(node => ({
+        element: node.id || node.className || node.tagName, parent: node.parentElement.id,
+        width: node.clientWidth, content: node.scrollWidth, right: Math.round(node.getBoundingClientRect().right + scrollX)
+      }));
+      return { viewport: innerWidth, page: document.documentElement.scrollWidth, boxes };
+    });
+    assert.equal(overflow, null, "The corrected comparison must fit the viewport: " + JSON.stringify(overflow));
     const baseCopy = await download(first, "#baseline-copy-download", folder);
     assert.equal(baseCopy.name, "backtest-baseline-corrected.tsv");
     assert.equal(new TextDecoder("utf-8", { fatal: true }).decode(baseCopy.bytes), fixedBaseline);
