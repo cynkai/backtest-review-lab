@@ -112,7 +112,6 @@
     "-2.00,1.00,0",
     ""
   ].join("\n");
-  const fileLimit = 1_000_000;
   const get = id => document.getElementById(id);
   const form = get("ledger-form");
   const fileInput = get("ledger-file");
@@ -245,7 +244,7 @@
     const returnFocus = allowKorean && document.activeElement === retryButton;
     resetReview("reading");
     const requestedRevision = revision;
-    if (file.size > fileLimit) {
+    if (file.size > globalThis.LEDGER_FILE.maxBytes) {
       error = { code: "tooLarge" };
     } else {
       try {

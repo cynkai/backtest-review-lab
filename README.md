@@ -76,7 +76,9 @@ For example, if your export contains `Ticket`, `Before costs` and `Execution cos
 
 **Amounts copied from a spreadsheet.** If one ledger uses amounts such as `1,234.50`, open its column settings and change **Amount format** to **Comma grouping (1,234.56)**. This reads `1,234` as 1234. Both formats use a decimal point and allow up to two decimal places. In a comma-separated CSV, a field containing a comma must be quoted (`"1,234.50"`). Cells pasted from a spreadsheet are usually tab-separated and need no extra quotes. The other ledger can use plain amounts.
 
-**Correct a value in this tab.** If a trade ID, amount or inclusion flag fails validation, the comparison shows the affected field and its original line. A duplicate ID also shows where it first appeared. Edit the value and compare again. Use **Discard corrections** to restore the text before the first correction for that ledger. To keep a correction for next time, edit your original file separately. [Practice fixing one cell](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=repair)
+**Correct a value in this tab.** If a trade ID, amount or inclusion flag fails validation, the comparison shows the affected field and its original line. A duplicate ID also shows where it first appeared. Edit the value and compare again. Use **Discard corrections** to restore the text before the first correction for that ledger. After a successful comparison, use **Save corrected baseline** or **Save corrected candidate** to download a separate file with all rows and columns. To repeat the comparison in a fresh tab, choose the saved copy and the other ledger. If you selected a header line, custom columns or grouped amounts, also save **local column settings (.json)** and load them in the new tab. [Try correcting and saving a ledger](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=repair)
+
+Saved copies keep the table as it appears in the browser, including its preamble, delimiter, quoted fields and LF line endings. Tab-separated copies use `.tsv`, others use `.csv`. The download uses UTF-8, or UTF-16LE if that is needed to fit the 1 MB import limit. The original file stays on your device.
 
 **Reuse your column selections.** After a successful comparison, replacing a file on the same side with the same headers, order and separator reuses its column choices in that tab. To use them on another day, choose **Save local column settings (.json)** below the results to download `backtest-columns.json`. On a new comparison, choose both ledgers, load the JSON, then compare. The saved file matches columns by their exact names, so you can reorder them or add unrelated columns. If either ledger no longer matches, the page identifies which side needs attention.
 
@@ -148,7 +150,9 @@ node scripts/audit-ledger.mjs --lang ko --allow-cp949 --auto-columns docs/exampl
 
 금액에 `1,234.50`처럼 천 단위 쉼표가 있으면 해당 원장의 열 설정을 열고 **금액 형식**에서 **천 단위 쉼표 (1,234.56)**를 고르세요. 이 형식에서 `1,234`는 1234이며, 소수점은 마침표로 두 자리까지 입력합니다. 쉼표로 열을 나눈 CSV에서는 `"1,234.50"`처럼 금액을 큰따옴표로 감쌉니다. 엑셀에서 탭으로 나뉜 셀을 복사해 붙여넣을 때는 따옴표를 덧붙일 필요가 없습니다.
 
-거래 ID·금액·포함 여부에 오류가 있으면 해당 값과 원본 줄 번호가 표시됩니다. 중복 ID는 처음 나온 줄도 확인할 수 있습니다. 값 하나를 고쳐 다시 비교하고, **수정 취소**를 누르면 해당 원장의 첫 수정 전 텍스트로 돌아갑니다. 다음에도 사용할 수정은 원본 파일에 따로 반영하세요. [예제로 값 하나 고쳐 보기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=repair)
+거래 ID·금액·포함 여부에 오류가 있으면 해당 값과 원본 줄 번호가 표시됩니다. 중복 ID는 처음 나온 줄도 확인할 수 있습니다. 값 하나를 고쳐 다시 비교하고, **수정 취소**를 누르면 해당 원장의 첫 수정 전 텍스트로 돌아갑니다. 비교가 끝나면 **기준 원장 사본 저장** 또는 **수정 원장 사본 저장**을 눌러 전체 거래 행과 추가 열이 담긴 파일을 기기에 보관할 수 있습니다. 새 탭에서 수정본과 상대 원장을 고르면 다시 비교할 수 있습니다. 열 이름이 있는 줄, 열 연결, 금액 형식을 직접 골랐다면 수정본 옆의 **로컬 열 설정 저장 (.json)**으로 설정도 보관한 뒤 함께 불러오세요. [예제로 값 하나 고치고 저장하기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=repair)
+
+수정본에는 제목·메모, 구분 문자, 따옴표로 감싼 값이 유지됩니다. 줄바꿈은 브라우저의 LF 형식이며 탭 구분 파일은 `.tsv`, 나머지는 `.csv`로 저장합니다. 인코딩은 기본 UTF-8이며, 1 MB 안에 담기 위해 필요하면 UTF-16LE를 사용합니다.
 
 거래 ID나 손익 열을 직접 골랐다면, 다음번에 같은 탭에서 열 이름·순서·구분 문자가 같은 파일로 바꿀 때 그 선택을 다시 씁니다. 다음 작업에도 쓰려면 비교 결과 아래의 **로컬 열 설정 저장 (.json)**을 눌러 `backtest-columns.json`을 저장하세요. 새 원장 두 개를 고르고 이 파일을 불러오면 열 순서가 달라져도 이름으로 연결합니다. 천 단위 쉼표를 사용하면 열 이름·구분 문자와 함께 원장별 금액 형식도 저장합니다. 열 이름이 있는 줄을 직접 골랐다면 그 번호도 저장합니다. 다음 보고서에서 표의 위치가 바뀌면 새 줄을 선택해 설정을 다시 저장하세요. 이전에 저장한 설정도 계속 쓸 수 있습니다. CLI에서도 다음과 같이 같은 설정으로 비교할 수 있습니다.
 

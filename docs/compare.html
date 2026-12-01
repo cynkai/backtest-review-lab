@@ -10,16 +10,16 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=7">
+  <link rel="stylesheet" href="compare.css?v=8">
   <link rel="stylesheet" href="compare-share.css?v=6">
   <script defer src="ledger-core.js?v=6"></script>
   <script defer src="column-settings.js?v=3"></script>
-  <script defer src="ledger-file.js?v=1"></script>
+  <script defer src="ledger-file.js?v=2"></script>
   <script defer src="ledger-report.js?v=2"></script>
   <script defer src="result-link.js?v=1"></script>
   <script defer src="compare-share.js?v=6"></script>
   <script defer src="pilot-metrics.js?v=2"></script>
-  <script defer src="compare-app.js?v=13"></script>
+  <script defer src="compare-app.js?v=14"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -147,6 +147,23 @@
         <button type="button" class="action secondary" id="compare-share-jump" data-label="shareResult">Share this result</button>
       </header>
       <p class="fine" id="compare-edit-note"></p>
+      <section id="compare-copies" aria-labelledby="copy-title" hidden>
+        <h3 id="copy-title" data-label="copyTitle">Keep your corrected file</h3>
+        <p class="fine" id="copy-scope" data-label="copyScope">Each file contains all trade rows and extra columns from this tab’s copy.</p>
+        <div class="copy-actions">
+          <div id="baseline-copy" hidden>
+            <button class="action secondary" type="button" id="baseline-copy-download" aria-describedby="copy-scope baseline-copy-status baseline-copy-error"></button>
+            <p class="fine" id="baseline-copy-status" role="status"></p>
+            <p class="ledger-error" id="baseline-copy-error" role="alert"></p>
+          </div>
+          <div id="candidate-copy" hidden>
+            <button class="action secondary" type="button" id="candidate-copy-download" aria-describedby="copy-scope candidate-copy-status candidate-copy-error"></button>
+            <p class="fine" id="candidate-copy-status" role="status"></p>
+            <p class="ledger-error" id="candidate-copy-error" role="alert"></p>
+          </div>
+        </div>
+        <p class="fine" id="copy-settings-help" data-label="copySettings">To reuse this layout, save the column settings with your file.</p>
+      </section>
       <div class="compare-columns compare-tables">
         <section><h3 id="attr-title" data-label="attribution">Where the change came from</h3>
           <table aria-labelledby="attr-title">
@@ -204,7 +221,7 @@
         <a class="action secondary" id="compare-report" download="backtest-run-comparison.md" data-label="report">Download report (.md)</a>
         <span class="fine" data-label="reportNote">The report contains aggregate figures only.</span>
       </div>
-      <div class="compare-report-line">
+      <div class="compare-report-line" id="settings-download-row">
         <button class="action secondary" type="button" id="column-settings-download" aria-describedby="column-settings-save-status" data-label="columnSettingsSave" hidden>Save local column settings (.json)</button>
         <span class="fine" id="column-settings-save-status" role="status"></span>
       </div>

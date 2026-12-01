@@ -87,6 +87,14 @@
       edited: "Using a corrected copy in this tab. The original file is unchanged.",
       restoreLedger: "Discard corrections", restoredLedger: "Restored the text from before the corrections.",
       editNote: names => names + " · Results use the copy corrected in this tab.",
+      copyTitle: "Keep your corrected file",
+      copyScope: "Each file contains all trade rows and extra columns from this tab’s copy.",
+      copySettings: "To reuse this layout, save the column settings with your file.",
+      copyDownload: (side, extension) => "Save corrected " + side.toLowerCase() + " (." + extension + ")",
+      copyReady: (name, encoding) => "Download requested · " + name + " · " + encoding,
+      copySize: "This copy exceeds the 1 MB file limit in both supported encodings. Your comparison is still available in this tab.",
+      copyText: "This copy contains characters that cannot be reopened as a ledger file. Check the source text before saving.",
+      copyFailed: "The file could not be prepared. Try saving it again.",
       repairExample: "Practice correcting a value",
       repairPractice: "Practice ledger · Replace the question mark with 11.",
       retryKorean: "Reopen as CP949",
@@ -179,6 +187,14 @@
       edited: "이 탭에서 수정한 사본입니다. 원본 파일은 그대로입니다.",
       editNote: names => names + " · 이 탭에서 수정한 사본으로 계산한 결과입니다.",
       restoreLedger: "수정 취소", restoredLedger: "수정 전 원장 텍스트를 복원했습니다.",
+      copyTitle: "수정본 보관",
+      copyScope: "저장 파일에는 이 탭의 거래 행과 추가 열이 모두 들어갑니다.",
+      copySettings: "다음에도 같은 열 연결을 쓰려면 설정 파일도 함께 저장하세요.",
+      copyDownload: (side, extension) => side + " 사본 저장 (." + extension + ")",
+      copyReady: (name, encoding) => "다운로드 요청 · " + name + " · " + encoding,
+      copySize: "수정본이 두 인코딩 모두에서 파일당 1 MB 한도를 넘습니다. 비교 결과는 이 탭에서 계속 볼 수 있습니다.",
+      copyText: "원장 파일로 다시 읽을 수 없는 문자가 있습니다. 원본 텍스트를 확인한 뒤 저장하세요.",
+      copyFailed: "파일을 준비하지 못했습니다. 다시 저장해 보세요.",
       repairExample: "잘못된 값 수정 연습",
       repairPractice: "연습용 원장입니다. 물음표를 11로 바꿔 보세요.",
       retryKorean: "CP949로 다시 열기",
@@ -229,7 +245,68 @@
   let page = 0;
   let language, terms, amount, result, reportUrl, failure;
   let repair = null, repairPractice = false;
+  const copies = Object.fromEntries(sides.map(side => [side, {url: null, name: "", encoding: "", error: ""}]));
   let settingsRevision = 0, settingsStatus = "", settingsFailure = null, settingsUrl = null;
+
+  function clearCopies() {
+    for (const copy of Object.values(copies)) {
+      if (copy.url) URL.revokeObjectURL(copy.url);
+      copy.url = null;
+      copy.name = "";
+      copy.encoding = "";
+      copy.error = "";
+    }
+  }
+
+  function renderCopies() {
+    const panel = get("compare-copies");
+    panel.hidden = !result || !sides.some(side => inputs[side].status === "edited");
+    const settingsParent = panel.hidden ? results : panel;
+    const settingsRow = get("settings-download-row");
+    if (settingsRow.parentElement !== settingsParent) settingsParent.append(settingsRow);
+    for (const side of sides) {
+      const input = inputs[side];
+      const copy = copies[side];
+      get(side + "-copy").hidden = !result || input.status !== "edited";
+      const extension = input.columns?.delimiter === "\t" ? "tsv" : "csv";
+      get(side + "-copy-download").textContent = terms.copyDownload(terms[side], extension);
+      get(side + "-copy-status").textContent = copy.name ? terms.copyReady(copy.name, copy.encoding) : "";
+      get(side + "-copy-error").textContent = terms[copy.error] ?? "";
+    }
+  }
+
+  function downloadCopy(side) {
+    const input = inputs[side];
+    if (!result || input.status !== "edited" || !input.columns) return;
+    const copy = copies[side];
+    if (copy.url) URL.revokeObjectURL(copy.url);
+    copy.url = null;
+    copy.name = "";
+    copy.encoding = "";
+    copy.error = "";
+    let link;
+    try {
+      const {bytes, encoding} = globalThis.LEDGER_FILE.encodeCopy(input.text.value);
+      const tabSeparated = input.columns.delimiter === "\t";
+      const name = "backtest-" + side + "-corrected." + (tabSeparated ? "tsv" : "csv");
+      const type = (tabSeparated ? "text/tab-separated-values" : "text/csv") + ";charset=" + encoding;
+      copy.url = URL.createObjectURL(new Blob([bytes], {type}));
+      link = document.createElement("a");
+      link.href = copy.url;
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      copy.name = name;
+      copy.encoding = encoding.toUpperCase();
+    } catch (error) {
+      if (copy.url) URL.revokeObjectURL(copy.url);
+      copy.url = null;
+      copy.error = ["copySize", "copyText"].includes(error.code) ? error.code : "copyFailed";
+    } finally {
+      link?.remove();
+    }
+    renderCopies();
+  }
 
   function settingsMessages() {
     const saved = settingsStatus === "columnSettingsSaved";
@@ -515,6 +592,7 @@
       else input.text.removeAttribute("aria-invalid");
     }
     renderRepair(problem);
+    renderCopies();
     const editedSides = sides.filter(side => inputs[side].status === "edited");
     get("compare-edit-note").textContent = editedSides.length ? terms.editNote(editedSides.map(side => terms[side]).join(" · ")) : "";
     const reading = sides.some(side => inputs[side].status === "reading");
@@ -629,6 +707,7 @@
   }
 
   function invalidate() {
+    clearCopies();
     repairPractice = false;
     resetContributors();
     settingsRevision++;
@@ -643,6 +722,7 @@
   }
 
   function compare(focusResult = true) {
+    clearCopies();
     resetContributors();
     settingsRevision++;
     settingsStatus = "";
@@ -803,7 +883,7 @@
     input.status = file ? "reading" : "";
     invalidate();
     if (!file) return;
-    if (file.size > 1_000_000) {
+    if (file.size > globalThis.LEDGER_FILE.maxBytes) {
       input.failure = {code: "tooLarge", side};
     } else {
       let bytes;
@@ -865,6 +945,7 @@
     const input = inputs[side];
     get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
     input.file.addEventListener("change", () => loadFile(side));
+    get(side + "-copy-download").addEventListener("click", () => downloadCopy(side));
     get(side + "-retry-cp949").addEventListener("click", () => loadFile(side, true));
     get(side + "-restore-ledger").addEventListener("click", () => restoreLedger(side));
     input.text.addEventListener("input", () => {
@@ -913,6 +994,10 @@
   }
   get("column-settings-file").addEventListener("change", loadSettings);
   get("column-settings-download").addEventListener("click", downloadSettings);
+  window.addEventListener("pagehide", () => {
+    clearCopies();
+    renderCopies();
+  });
   const fromUrl = () => new URLSearchParams(location.hash.startsWith("#?") ? location.hash.slice(2) : location.search).get("lang") === "ko" ? "ko" : "en";
   for (const link of document.querySelectorAll("[data-language]")) {
     link.addEventListener("click", event => {
