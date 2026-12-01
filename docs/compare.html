@@ -10,16 +10,16 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=10">
+  <link rel="stylesheet" href="compare.css?v=11">
   <link rel="stylesheet" href="compare-share.css?v=6">
   <script defer src="ledger-core.js?v=6"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=2"></script>
   <script defer src="ledger-report.js?v=3"></script>
   <script defer src="result-link.js?v=2"></script>
-  <script defer src="compare-share.js?v=8"></script>
+  <script defer src="compare-share.js?v=9"></script>
   <script defer src="pilot-metrics.js?v=2"></script>
-  <script defer src="compare-app.js?v=16"></script>
+  <script defer src="compare-app.js?v=17"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -38,6 +38,14 @@
     </header>
     <noscript>Enable JavaScript to compare runs. 두 백테스트를 비교하려면 자바스크립트를 켜세요.</noscript>
     <form id="compare-form" autocomplete="off">
+      <div id="compare-pair" hidden>
+        <div class="compare-pair-control">
+          <label class="action secondary" for="compare-pair-file" data-label="pairFile">Choose both trade files together</label>
+          <input type="file" id="compare-pair-file" multiple accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" aria-describedby="compare-pair-help compare-pair-status">
+        </div>
+        <p id="compare-pair-help" class="fine" data-label="pairHelp">The first file listed becomes the baseline, the second the candidate. Check the filenames below and swap roles if needed before comparing.</p>
+        <p id="compare-pair-status" class="fine" role="status"></p>
+      </div>
       <div class="compare-columns">
         <fieldset>
           <legend data-label="baseline">Baseline</legend>

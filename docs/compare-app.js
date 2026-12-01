@@ -52,6 +52,11 @@
       baseDownload: "Baseline CSV", candDownload: "Candidate CSV", baseline: "Baseline", candidate: "Candidate",
       shareResult: "Share this result", nextFile: side => "Choose the " + side.toLowerCase() + " file, or paste its table.",
       file: "Choose a CSV or TSV file", paste: "Or paste a table with column names", compare: "Compare runs", sample: "Try the example", clear: "Clear",
+      pairFile: "Choose both trade files together",
+      pairHelp: "The first file listed becomes the baseline, the second the candidate. Check the filenames below and swap roles if needed before comparing.",
+      pairCount: "Choose two files together, or open them one at a time in the fields below.",
+      pairAssigned: "Both files selected. Check their roles below, then compare.",
+      pairUnavailable: "These files could not be assigned together. Your current inputs and comparison have been kept. Use the individual file controls below.",
       swap: "Swap baseline and candidate", swapped: "Baseline and candidate swapped.",
       swappedResult: delta => "Baseline and candidate swapped. Net P&L change is now " + delta + ".",
       netChange: "Change in net P&L", direction: "Candidate minus baseline, after fees.",
@@ -160,6 +165,11 @@
       baseDownload: "기준 CSV", candDownload: "수정 CSV", baseline: "기준 원장", candidate: "수정 원장",
       shareResult: "이 결과 공유", nextFile: side => side + " 파일을 선택하거나 표를 붙여넣으세요.",
       file: "CSV 또는 TSV 파일 선택", paste: "또는 열 이름을 포함한 표 붙여넣기", compare: "두 원장 비교", sample: "예제로 비교", clear: "지우기",
+      pairFile: "거래 파일 두 개 함께 선택",
+      pairHelp: "첫 파일은 기준, 두 번째는 수정 원장으로 엽니다. 아래 파일명이 반대면 ‘기준·수정 바꾸기’를 누르세요.",
+      pairCount: "파일을 두 개 선택하세요. 하나씩 열려면 아래 기준·수정 원장에서 선택하세요.",
+      pairAssigned: "두 파일을 선택했습니다. 아래 역할을 확인한 뒤 비교하세요.",
+      pairUnavailable: "두 파일을 함께 배정하지 못했습니다. 기존 입력과 비교 결과는 유지됩니다. 아래에서 파일을 각각 선택하세요.",
       swap: "기준·수정 바꾸기", swapped: "기준 원장과 수정 원장을 바꿨습니다.",
       swappedResult: delta => "기준 원장과 수정 원장을 바꿨습니다. 순손익 변화는 " + delta + "입니다.",
       netChange: "순손익 변화", direction: "수정 원장의 순손익에서 기준 원장의 순손익을 뺀 값입니다.",
@@ -258,6 +268,64 @@
   const report = get("compare-report");
   const swapButton = get("compare-swap");
   let showSwapNotice = false;
+  const pairFile = get("compare-pair-file");
+  let pairStatus = "";
+  function fileList(file) {
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    return transfer.files;
+  }
+  function matchesFiles(control, files) {
+    return control.files.length === files.length && Array.from(files).every((file, index) => control.files[index] === file);
+  }
+  function supportsPairFiles() {
+    try {
+      const probe = document.createElement("input");
+      probe.type = "file";
+      const files = fileList(new File([""], "probe.csv"));
+      probe.files = files;
+      if (!matchesFiles(probe, files)) return false;
+      probe.files = new DataTransfer().files;
+      return probe.files.length === 0;
+    } catch {
+      return false;
+    }
+  }
+  get("compare-pair").hidden = !supportsPairFiles();
+  function pairMessages() {
+    get("compare-pair-status").textContent = terms[pairStatus] ?? "";
+    if (pairStatus === "pairCount" || pairStatus === "pairUnavailable") pairFile.setAttribute("aria-invalid", "true");
+    else pairFile.removeAttribute("aria-invalid");
+  }
+  function loadPair() {
+    const files = Array.from(pairFile.files);
+    pairFile.value = "";
+    if (!files.length) return;
+    if (files.length !== 2) {
+      pairStatus = "pairCount";
+      pairMessages();
+      return;
+    }
+    const previous = sides.map(side => inputs[side].file.files);
+    try {
+      const selections = files.map(fileList);
+      for (const [index, side] of sides.entries()) {
+        inputs[side].file.files = selections[index];
+        if (!matchesFiles(inputs[side].file, selections[index])) throw new Error("File selection was not assigned");
+      }
+    } catch {
+      for (const [index, side] of sides.entries()) {
+        if (!matchesFiles(inputs[side].file, previous[index])) inputs[side].file.files = previous[index];
+      }
+      pairStatus = "pairUnavailable";
+      pairMessages();
+      return;
+    }
+    for (const side of sides) loadFile(side);
+    pairStatus = "pairAssigned";
+    pairMessages();
+  }
+  pairFile.addEventListener("change", loadPair);
   const details = get("compare-contributors");
   const searchId = get("contributor-search");
   const groupFilter = get("contributor-kind");
@@ -632,6 +700,7 @@
     settingsMessages();
     const present = sides.filter(side => inputs[side].hasContent);
     const missing = sides.find(side => !inputs[side].hasContent);
+    pairMessages();
     get("compare-next-file").textContent = !reading && !problem && present.length === 1 ? terms.nextFile(terms[missing]) : "";
   }
 
@@ -961,6 +1030,7 @@
   }
 
   function setBoth(values, baselineStatus = "") {
+    pairStatus = "";
     repairPractice = false;
     for (const side of sides) {
       const input = inputs[side];
@@ -984,6 +1054,7 @@
     const file = input.file.files[0];
     if (allowKorean && (!file || input.failure?.code !== "fileEncoding")) return;
     if (allowKorean) input.file.focus({preventScroll: true});
+    pairStatus = "";
     repairPractice = false;
     const revision = ++input.revision;
     input.text.value = "";
@@ -1065,6 +1136,7 @@
     get(side + "-retry-cp949").addEventListener("click", () => loadFile(side, true));
     get(side + "-restore-ledger").addEventListener("click", () => restoreLedger(side));
     input.text.addEventListener("input", () => {
+      pairStatus = "";
       repairPractice = false;
       input.revision++;
       input.file.value = "";
