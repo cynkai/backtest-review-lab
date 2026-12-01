@@ -64,20 +64,54 @@
     return `#${fields.join(".")}.end`;
   }
 
-  // Strict canonical v1 fragments only. Invalid, unsupported, or oversized input throws.
+  function projectDirection(direction, baselineCount, candidateCount, groupCounts) {
+    const baseline = { count: count(baselineCount) };
+    const candidate = { count: count(candidateCount) };
+    if (!["up", "down", "flat"].includes(direction)) invalid();
+    if (!baseline.count && !candidate.count && direction !== "flat") invalid();
+    let attribution = null;
+    if (groupCounts) {
+      const [added, removed, matched] = groupCounts.map(count);
+      if (added + matched !== candidate.count || removed + matched !== baseline.count) invalid();
+      attribution = { added: { count: added }, removed: { count: removed }, matched: { count: matched } };
+    }
+    return { mode: "direction", direction, baseline, candidate, attribution };
+  }
+
+  function encodeDirection(result, includeGroups = false) {
+    const delta = result?.netDelta;
+    if (typeof includeGroups !== "boolean" || !Number.isSafeInteger(delta)) invalid();
+    const direction = delta === 0 ? "flat" : delta > 0 ? "up" : "down";
+    const groupCounts = includeGroups
+      ? ["added", "removed", "matched"].map(name => result.attribution?.[name]?.count)
+      : null;
+    const value = projectDirection(direction, result.baseline?.count, result.candidate?.count, groupCounts);
+    const fields = ["v2", "counts", direction, value.baseline.count, value.candidate.count];
+    if (groupCounts) fields.push(...groupCounts);
+    return `#${fields.join(".")}.end`;
+  }
+
+  function parseInteger(field) {
+    if (!integerPattern.test(field)) invalid();
+    const number = Number(field);
+    if (!Number.isSafeInteger(number)) invalid();
+    return number;
+  }
+
+  // Accept only the complete canonical fragment for each supported format.
   function decode(fragment) {
     if (typeof fragment !== "string" || fragment.length > 256 || fragment[0] !== "#") invalid();
     const fields = fragment.slice(1).split(".");
     if (fields.pop() !== "end") invalid();
+    if (fields[0] === "v2") {
+      if (fields[1] !== "counts" || (fields.length !== 5 && fields.length !== 8)) invalid();
+      const [baselineCount, candidateCount, ...groupCounts] = fields.slice(3).map(parseInteger);
+      return projectDirection(fields[2], baselineCount, candidateCount, groupCounts.length ? groupCounts : null);
+    }
     if ((fields.length !== 6 && fields.length !== 12) || fields[0] !== "v1") invalid();
     const currency = fields[1] === "-" ? "" : fields[1];
     if (!fields[1] || !currencies.includes(currency)) invalid();
-    const numbers = fields.slice(2).map((field) => {
-      if (!integerPattern.test(field)) invalid();
-      const number = Number(field);
-      if (!Number.isSafeInteger(number)) invalid();
-      return number;
-    });
+    const numbers = fields.slice(2).map(parseInteger);
     const [baselineCount, baselineNet, candidateCount, candidateNet, addedCount, addedImpact, removedCount, removedImpact, matchedCount, matchedImpact] = numbers;
     return project({
       baseline: { count: baselineCount, net: baselineNet },
@@ -91,5 +125,5 @@
     }, currency, fields.length === 12);
   }
 
-  globalThis.RESULT_LINK = Object.freeze({ encode, decode, currencies });
+  globalThis.RESULT_LINK = Object.freeze({ encode, encodeDirection, decode, currencies });
 })();
