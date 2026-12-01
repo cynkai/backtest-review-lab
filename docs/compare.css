@@ -105,7 +105,10 @@
 #copy-settings-help { margin-top: .85rem; }
 #compare-copies .compare-report-line { margin-top: .35rem; }
 .compare-actions { margin-top: 1rem; }
-#compare-submit:disabled { opacity: .6; }
+.compare-actions .action { min-height: 2.75rem; }
+.compare-actions button:disabled { opacity: .6; }
+#compare-swap-status:empty { margin: 0; }
+#compare-swap-status:not(:empty) { margin-top: .6rem; }
 #compare-results {
   margin-top: clamp(2rem, 5vw, 3.5rem);
   border-top: 3px double var(--ink);
