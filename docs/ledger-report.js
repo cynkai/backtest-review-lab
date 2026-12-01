@@ -12,6 +12,7 @@
       missedGains: "Gains given up", avoidedLosses: "Losses avoided",
       compareTitle: "Backtest run comparison", baseline: "Baseline", candidate: "Candidate",
       source: "Trades by ID", impact: "Impact on net P&L", added: "Added", removed: "Removed", matched: "In both runs",
+      unmatchedIds: ["No trade IDs matched across the included trades.", "A different prefix or leading zero can place the same trade in both the added and removed groups."],
       inclusion: "When an inclusion column is used, rows marked 1 are counted. Otherwise all rows are counted.",
       netChange: "Change in net P&L", changeNote: "The impacts sum to candidate net P&L minus baseline net P&L. Both runs use the same account currency.",
       note: "Maximum drawdown is the largest drop from a prior peak in cumulative net P&L, starting at zero and following closed-trade row order."
@@ -26,6 +27,7 @@
       missedGains: "제외한 이익", avoidedLosses: "피한 손실",
       compareTitle: "백테스트 실행 결과 비교", baseline: "기준", candidate: "수정 후",
       source: "거래 ID 기준", impact: "순손익에 미친 영향", added: "추가 거래", removed: "제거 거래", matched: "공통 거래",
+      unmatchedIds: ["비교에 포함된 거래 중 공통 거래 ID가 없습니다.", "같은 거래라도 ID의 접두사나 앞자리 0이 달라지면 추가와 제외에 각각 한 건씩 잡힙니다."],
       inclusion: "포함 여부를 지정한 열을 사용하면 값이 1인 거래만 집계합니다. 해당 열을 사용하지 않으면 모든 거래를 집계합니다.",
       netChange: "순손익 변화", changeNote: "각 항목의 영향을 합하면 수정 후 순손익에서 기준 순손익을 뺀 값이 됩니다. 두 원장은 같은 통화 단위를 사용합니다.",
       note: "누적 순손익은 0에서 시작해 원장의 청산 순서대로 더합니다. 최대 낙폭은 누적 순손익이 앞선 고점에서 가장 크게 떨어진 금액입니다."
@@ -78,9 +80,17 @@
     ].join("\n");
   }
 
+  function idMatchNote(result, language = "en") {
+    if (result.baseline.count > 0 && result.candidate.count > 0 && result.attribution?.matched.count === 0) {
+      return labels[language === "ko" ? "ko" : "en"].unmatchedIds;
+    }
+    return [];
+  }
+
   function compareMarkdown(result, language = "en") {
     const terms = language === "ko" ? labels.ko : labels.en;
     const { baseline, candidate, netDelta, attribution } = result;
+    const note = idMatchNote(result, language);
     const impacts = ["added", "removed", "matched"].map(kind =>
       `| ${terms[kind]} | ${attribution[kind].count} | ${amount(attribution[kind].impact)} |`);
     return [
@@ -95,6 +105,7 @@
       ...impacts,
       `| **${terms.netChange}** | | **${amount(netDelta)}** |`,
       "",
+      ...(note.length ? [note.join(" "), ""] : []),
       terms.changeNote,
       "",
       terms.note,
@@ -102,5 +113,5 @@
     ].join("\n");
   }
 
-  globalThis.LEDGER_REPORT = { toMarkdown, compareMarkdown };
+  globalThis.LEDGER_REPORT = { toMarkdown, compareMarkdown, idMatchNote };
 })();

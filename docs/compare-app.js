@@ -57,6 +57,12 @@
       netChange: "Change in net P&L", direction: "Candidate minus baseline, after fees.",
       attribution: "Where the change came from", measure: "Measure", group: "Group", count: "Trades", impact: "Impact",
       added: "Added", removed: "Removed", matched: "In both",
+      idExample: "Practice matching trade IDs across exports", matchHelp: "Choose a unique ID column whose values stay the same across both exports.",
+      matchPractice: "In this example, choose fill_ref in both ledgers to match the two fills.",
+      reviewIds: "Review ID columns", baselineId: "Baseline ID column", candidateId: "Candidate ID column", applyIds: "Compare with these IDs",
+      matchWide: "To change the ID column in a file with over 500 columns, remove unused columns and reopen the file.",
+      matchNoChoice: "Each ledger has only one available ID column. To compare using another identifier, include it in the export.",
+      chooseOtherId: "Choose a different ID column",
       attrNote: "Added trades contribute their candidate net P&L. Removed trades reverse their baseline net P&L. Trades in both runs contribute the difference.",
       summary: "Run totals", winRate: "Win rate", gross: "Gross P&L", fees: "Fees", net: "Net P&L", drawdown: "Max drawdown",
       ddNote: "Drawdown follows each run’s closing order, starting from zero.",
@@ -159,6 +165,12 @@
       netChange: "순손익 변화", direction: "수정 원장의 순손익에서 기준 원장의 순손익을 뺀 값입니다.",
       attribution: "차이가 생긴 거래", measure: "항목", group: "구분", count: "거래 수", impact: "손익 기여",
       added: "추가", removed: "제외", matched: "공통",
+      idExample: "두 원장의 거래 ID 연결 연습", matchHelp: "같은 거래를 연결하려면 두 파일에서 같은 값을 쓰고 원장 안에서는 중복되지 않는 ID 열을 선택하세요.",
+      matchPractice: "이 예제에서는 양쪽 모두 fill_ref를 선택하면 두 체결을 연결할 수 있습니다.",
+      reviewIds: "거래 ID 열 확인", baselineId: "기준 원장의 ID 열", candidateId: "수정 원장의 ID 열", applyIds: "이 ID로 다시 비교",
+      matchWide: "열이 500개가 넘는 파일의 ID 열을 바꾸려면 사용하지 않는 열을 줄인 뒤 파일을 다시 열어 주세요.",
+      matchNoChoice: "각 원장에서 ID로 쓸 수 있는 열은 하나씩입니다. 다른 식별자로 비교하려면 그 열을 포함해 파일을 내보내세요.",
+      chooseOtherId: "다른 ID 열 선택",
       attrNote: "추가 거래는 수정 원장의 순손익을 더하고, 제외 거래는 기준 원장의 순손익을 뺍니다. 공통 거래는 두 원장의 차액을 반영합니다.",
       summary: "원장별 집계", winRate: "승률", gross: "수수료 차감 전 손익", fees: "수수료", net: "순손익", drawdown: "최대 낙폭",
       ddNote: "최대 낙폭은 각 원장의 누적 순손익을 0에서 시작해 청산 순서대로 계산합니다.",
@@ -212,10 +224,14 @@
     baseline: "trade_id,gross,fees\nA,11,1\nB,21,1\nC,-4,1\nD,5,1\n",
     candidate: "trade_id,gross,fees\nA,10,3\nC,-4,1\nD,5,1\nE,9,1\n"
   };
+  const idSamples = {
+    baseline: "trade_id,fill_ref,gross,fees\nRUN-A-1,F-001,101,1\nRUN-A-2,F-002,-19,1\n",
+    candidate: "trade_id,fill_ref,gross,fees\nRUN-B-1,F-001,111,1\nRUN-B-2,F-002,-19,1\n"
+  };
   // Keep these decoded texts in sync with the downloadable examples; the browser
   // journey uploads the actual files so a changed download cannot silently drift.
   const officialExamples = [
-    ...Object.values(samples),
+    ...Object.values(samples), ...Object.values(idSamples),
     "거래번호,수수료 차감 전 손익,총수수료\n개인-갂,30,2\n개인-제외,12,1\n",
     "총수수료\t거래번호\t수수료 차감 전 손익\n3\t개인-갂\t42\n1\t개인-추가\t-4\n"
   ].map(text => text.replace(/\n+$/, ""));
@@ -510,6 +526,7 @@
       get("repair-value").value = globalThis.LEDGER_AUDIT.cellValue(repair.source, problem.cell);
     }
     const field = input.columns.mapping[problem.cell.field];
+    get("repair-id-column").hidden = problem.cell.field !== "trade_id" || !get(problem.side + "-column-trade_id");
     get("repair-title").textContent = terms.repairTitle(terms[problem.side], problem.line);
     get("repair-context").textContent = terms.repairColumn(field)
       + (problem.firstLine ? " " + terms.repairDuplicate(problem.firstLine) : "");
@@ -685,7 +702,50 @@
     }
   }
 
-  function renderResult() {
+  function renderIdReview(keepChoices) {
+    const notice = get("compare-id-review");
+    const note = result ? globalThis.LEDGER_REPORT.idMatchNote(result, language) : [];
+    notice.hidden = !note.length;
+    get("match-title").textContent = note[0] ?? "";
+    get("match-explain").textContent = note[1] ?? "";
+    if (keepChoices) return;
+    get("match-options").open = false;
+    get("match-practice").hidden = true;
+    get("compare-match-apply").disabled = true;
+    let wide = false;
+    let hasChoice = false;
+    for (const side of sides) {
+      const select = get(side + "-match-id");
+      select.replaceChildren();
+      select.removeAttribute("title");
+      if (notice.hidden) continue;
+      const {headers, mapping} = inputs[side].columns;
+      const isWide = headers.length > 500;
+      const names = isWide ? [mapping.trade_id] : headers.filter(name => ![mapping.gross, mapping.fees, mapping.kept].includes(name));
+      for (const name of names) select.add(new Option(name, name));
+      select.value = mapping.trade_id;
+      select.title = select.value;
+      select.disabled = names.length === 1;
+      wide ||= isWide;
+      hasChoice ||= !select.disabled;
+    }
+    get("match-wide").hidden = !wide;
+    get("match-no-choice").hidden = notice.hidden || wide || hasChoice;
+  }
+
+  function applyIdColumns() {
+    if (get("compare-id-review").hidden || get("compare-match-apply").disabled) return;
+    for (const side of sides) {
+      const input = inputs[side];
+      input.columns.mapping.trade_id = get(side + "-match-id").value;
+      input.successfulColumns = null;
+      renderColumns(side);
+    }
+    compare();
+  }
+
+  function renderResult(keepIdChoices = false) {
+    renderIdReview(keepIdChoices);
     results.hidden = !result;
     get("column-settings-download").hidden = !result;
     globalThis.COMPARE_SHARE.render(result, language);
@@ -975,6 +1035,7 @@
     get("compare-home").href = "index.html?lang=" + language;
     get("compare-back").href = "ledger.html?lang=" + language;
     get("header-example").href = "compare.html?lang=" + language + "&example=header";
+    get("ids-example").href = "compare.html?lang=" + language + "&example=ids";
     get("repair-example").href = "compare.html?lang=" + language + "&example=repair";
     get("contributor-table").setAttribute("aria-label", terms.contributors);
     const offline = location.protocol === "file:";
@@ -989,12 +1050,16 @@
     }
     for (const side of sides) renderColumns(side);
     messages();
-    renderResult();
+    renderResult(true);
   }
 
   for (const side of sides) {
     const input = inputs[side];
     get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
+    get(side + "-match-id").addEventListener("change", event => {
+      event.target.title = event.target.value;
+      get("compare-match-apply").disabled = sides.every(key => get(key + "-match-id").value === inputs[key].columns.mapping.trade_id);
+    });
     input.file.addEventListener("change", () => loadFile(side));
     get(side + "-copy-download").addEventListener("click", () => downloadCopy(side));
     get(side + "-retry-cp949").addEventListener("click", () => loadFile(side, true));
@@ -1011,6 +1076,12 @@
       invalidate();
     });
   }
+  get("compare-match-apply").addEventListener("click", applyIdColumns);
+  get("repair-id-column").addEventListener("click", () => {
+    const side = repair.problem.side;
+    get(side + "-columns").open = true;
+    get(side + "-column-trade_id").focus();
+  });
   get("repair-apply").addEventListener("click", applyRepair);
   get("compare-form").addEventListener("submit", event => {
     event.preventDefault();
@@ -1066,6 +1137,10 @@
   const selectedSides = sides.filter(side => inputs[side].file.files.length > 0);
   if (selectedSides.length) {
     for (const side of selectedSides) loadFile(side);
+  } else if (new URLSearchParams(location.search).get("example") === "ids") {
+    setBoth(idSamples);
+    compare();
+    get("match-practice").hidden = false;
   } else if (new URLSearchParams(location.search).get("example") === "repair") {
     setBoth({...samples, baseline: samples.baseline.replace("A,11,", "A,?,")});
     repairPractice = true;

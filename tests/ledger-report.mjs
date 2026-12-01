@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 import "../docs/ledger-core.js";
 import "../docs/ledger-report.js";
 
-const { review } = globalThis.LEDGER_AUDIT;
-const { toMarkdown } = globalThis.LEDGER_REPORT;
+const { compareRuns, review } = globalThis.LEDGER_AUDIT;
+const { compareMarkdown, toMarkdown } = globalThis.LEDGER_REPORT;
 const cli = fileURLToPath(new URL("../scripts/audit-ledger.mjs", import.meta.url));
 const sample = fileURLToPath(new URL("../docs/sample-ledger.csv", import.meta.url));
 
@@ -37,6 +37,20 @@ assert.match(english.stdout, /\| Maximum drawdown \| 6\.00 \| 3\.00 \|/);
 assert.match(english.stdout, /\| Gains given up \| 20\.00 \|/);
 assert.match(english.stdout, /\| Losses avoided \| 3\.00 \|/);
 assert.ok(english.stdout.endsWith("\n") && !english.stdout.endsWith("\n\n"));
+
+const runHeader = "trade_id,gross,fees,kept\n";
+const baseline = runHeader + "PRIVATE_BASE,101,1,1\n";
+const revised = runHeader + "PRIVATE_REV,111,1,1\n";
+const disjoint = compareRuns(baseline, revised + "PRIVATE_BASE,101,1,0\n");
+for (const [language, notice] of [["en", "No trade IDs matched across the included trades."], ["ko", "비교에 포함된 거래 중 공통 거래 ID가 없습니다."]]) {
+  const report = compareMarkdown(disjoint, language);
+  assert.ok(report.includes(notice));
+  assert.ok(!report.includes("PRIVATE_"));
+  for (const [a, b] of [[baseline, revised + "PRIVATE_BASE,101,1,1\n"], [baseline, runHeader],
+    [runHeader + "EXCLUDED,101,1,0\n", revised]]) {
+    assert.ok(!compareMarkdown(compareRuns(a, b), language).includes(notice));
+  }
+}
 
 const source = "gross,fees,kept,notes\r\n10.01,0,0,\"private order a\"\r\n-20,0,0,\"private order b\"\r\n";
 const expected = {
