@@ -60,6 +60,8 @@ The sample revision earns 14 after fees. The baseline earns 29. A new trade adds
 
 To trace the sample’s largest change, open **Inspect individual trades** and search for `B`. It earned 20.00 in the baseline and is absent from the revision, contributing −20.00 to the total change. You can search by part of a case-sensitive ID, filter by trade group, or page through all trades with a nonzero impact, ten at a time. Searches and individual rows stay in the local comparison. [Inspect the sample trades](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1#compare-contributors)
 
+**When no trade IDs match.** If both runs contain included trades and all are listed as added or removed, open **Review ID columns** in the result. Select the column in each file that identifies the same trade across runs, then compare again. In the example, both files have two trades and the revised run earns 10.00 more. Selecting `fill_ref` in both files changes the attribution from two additions and two removals to two matched trades. The 10.00 difference stays the same. [Try the ID-matching example](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=ids)
+
 **Try it with your own exports**
 
 1. Select the baseline and revised files, or paste cells from a spreadsheet, including the header row. Each side accepts comma-, tab- or semicolon-separated text. UTF-8 and UTF-16 with a BOM open directly. If a Korean Windows export prompts for an encoding, tap **Reopen as CP949** on that file. For an Excel workbook (.xlsx or .xls), export the worksheet as CSV first. Keep both runs in the same currency and each run in closing order.
@@ -159,6 +161,8 @@ node scripts/audit-ledger.mjs --lang ko --allow-cp949 --auto-columns docs/exampl
 ```sh
 node scripts/audit-ledger.mjs --lang ko --column-settings backtest-columns.json baseline.csv --compare revised.tsv
 ```
+
+두 원장에 거래가 있는데 모두 추가·제외로 표시되면 결과에서 **거래 ID 열 확인**을 여세요. 양쪽 파일에서 같은 거래를 가리키는 열을 각각 선택해 다시 비교할 수 있습니다. 예제에서는 두 파일 모두 `fill_ref`를 선택하면 공통 거래가 0건에서 2건으로 바뀌고 순손익 변화는 +10.00으로 유지됩니다. [거래 ID 열 바꿔보기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=ids)
 
 휴대폰에서 두 파일을 거꾸로 골랐다면 **기준·수정 바꾸기**를 누르세요. 열 설정과 탭에서 고친 값도 해당 파일을 따라갑니다. 이미 비교했다면 결과가 바로 갱신됩니다. 새 파일 쌍은 **두 원장 비교 → 이 결과 공유**를 누르세요. 손익 규모를 공개하고 싶지 않으면 **금액 숨기기**를 선택하세요. 결과 링크와 복사한 요약, PNG에는 순손익의 변화 방향과 두 원장의 거래 수가 표시됩니다. 추가·제외·공통 거래의 건수도 선택해 담을 수 있습니다. 별도로 저장하는 마크다운 검토 보고서에는 금액이 포함됩니다. 결과 링크를 받은 사람은 같은 요약을 보고 자기 파일 두 개로 새 비교를 시작할 수 있습니다. [금액을 숨긴 예시](https://cynkai.github.io/backtest-review-lab/result.html?lang=ko#v2.counts.down.4.4.1.1.3.end) · [금액을 포함한 예시](https://cynkai.github.io/backtest-review-lab/result.html?lang=ko#v1.-.4.2900.4.1400.end)
 

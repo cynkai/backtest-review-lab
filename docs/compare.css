@@ -128,6 +128,17 @@
   font: 600 clamp(1.7rem, 4vw, 2.8rem)/1.15 var(--serif);
   font-variant-numeric: tabular-nums lining-nums;
 }
+#compare-id-review { margin-top: 1.2rem; max-width: 46rem; }
+#match-title { font: 600 1.2rem/1.35 var(--serif); margin-bottom: .35rem; }
+#match-practice { margin-top: .4rem; }
+#match-options { margin-top: .65rem; }
+#match-options[open] { padding-bottom: .85rem; }
+#match-fields { margin: .65rem 0; }
+#match-fields > div { grid-column: auto; }
+#match-fields label { display: block; margin-bottom: .25rem; font-size: .9rem; font-weight: 600; }
+#match-wide, #match-no-choice { margin-bottom: .65rem; }
+#compare-match-apply, #repair-id-column { min-height: 2.75rem; }
+#compare-match-apply:disabled { opacity: .6; }
 .compare-tables { margin-block: 1.35rem; }
 .compare-tables table, #contributor-table { table-layout: fixed; border-top: 1px solid var(--strong-rule); }
 .compare-tables th:first-child { width: 43%; }

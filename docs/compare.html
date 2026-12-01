@@ -10,16 +10,16 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=9">
+  <link rel="stylesheet" href="compare.css?v=10">
   <link rel="stylesheet" href="compare-share.css?v=6">
   <script defer src="ledger-core.js?v=6"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=2"></script>
-  <script defer src="ledger-report.js?v=2"></script>
+  <script defer src="ledger-report.js?v=3"></script>
   <script defer src="result-link.js?v=2"></script>
-  <script defer src="compare-share.js?v=7"></script>
+  <script defer src="compare-share.js?v=8"></script>
   <script defer src="pilot-metrics.js?v=2"></script>
-  <script defer src="compare-app.js?v=15"></script>
+  <script defer src="compare-app.js?v=16"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -99,6 +99,7 @@
       <section id="compare-repair" aria-labelledby="repair-title" hidden>
         <h2 id="repair-title" tabindex="-1" aria-describedby="compare-error repair-context"></h2>
         <p id="repair-context" class="fine"></p>
+        <button type="button" class="action secondary" id="repair-id-column" data-label="chooseOtherId" hidden>Choose a different ID column</button>
         <p id="repair-practice" class="fine"></p>
         <label for="repair-value" data-label="repairValue">Replacement value</label>
         <textarea id="repair-value" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="compare-error repair-context repair-note repair-error"></textarea>
@@ -116,6 +117,7 @@
         <p><a id="header-example" data-label="headerExample" href="compare.html?lang=en&amp;example=header" target="_blank" rel="noopener">Practice choosing a header line</a></p>
         <p data-label="amountGuide">For amounts like 1,234.56, open that ledger’s column settings and choose “Comma grouping”. A comma separates thousands (1,234 means 1234), and a dot marks decimals. In comma-separated CSV, quote the whole amount as "1,234.56". In tab- or semicolon-separated files, enter 1,234.56 directly.</p>
         <p><a id="repair-example" data-label="repairExample" href="compare.html?lang=en&amp;example=repair" target="_blank" rel="noopener">Practice correcting a value</a></p>
+        <p><a id="ids-example" data-label="idExample" href="compare.html?lang=en&amp;example=ids" target="_blank" rel="noopener">Practice matching trade IDs across exports</a></p>
         <p id="korean-example-help" data-label="koreanExampleHelp" data-offline-label="offlineKoreanExampleHelp">Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&amp;L falls from 39.00 to 34.00 (−5.00).</p>
         <div class="compare-links" data-example-downloads>
           <a class="ledger-sample" id="korean-baseline-download" href="examples/korean-baseline.csv" download="korean-baseline.csv" type="text/csv" data-label="koreanBaseDownload">Korean baseline CSV (CP949)</a>
@@ -148,6 +150,22 @@
         <strong class="delta" data-net-delta></strong>
         <button type="button" class="action secondary" id="compare-share-jump" data-label="shareResult">Share this result</button>
       </header>
+      <section id="compare-id-review" aria-labelledby="match-title" hidden>
+        <h3 id="match-title"></h3>
+        <p id="match-explain"></p>
+        <p class="fine" id="match-practice" data-label="matchPractice" hidden>In this example, choose fill_ref in both ledgers to match the two fills.</p>
+        <details id="match-options" class="evidence">
+          <summary data-label="reviewIds">Review ID columns</summary>
+          <p class="fine" data-label="matchHelp">Choose a unique ID column whose values stay the same across both exports.</p>
+          <div class="compare-columns column-options" id="match-fields">
+            <div><label for="baseline-match-id" data-label="baselineId">Baseline ID column</label><select id="baseline-match-id"></select></div>
+            <div><label for="candidate-match-id" data-label="candidateId">Candidate ID column</label><select id="candidate-match-id"></select></div>
+          </div>
+          <p class="fine" id="match-wide" data-label="matchWide" hidden>To change the ID column in a file with over 500 columns, remove unused columns and reopen the file.</p>
+          <p class="fine" id="match-no-choice" data-label="matchNoChoice" hidden>Each ledger has only one available ID column. To compare using another identifier, include it in the export.</p>
+          <button class="action" type="button" id="compare-match-apply" data-label="applyIds" disabled>Compare with these IDs</button>
+        </details>
+      </section>
       <p class="fine" id="compare-edit-note"></p>
       <section id="compare-copies" aria-labelledby="copy-title" hidden>
         <h3 id="copy-title" data-label="copyTitle">Keep your corrected file</h3>

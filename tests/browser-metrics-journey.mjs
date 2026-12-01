@@ -29,6 +29,20 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     await submit();
     assert.deepEqual(await calls(), [], "example mode and explicit comparison of sample data");
 
+    await page.goto(compareUrl + "&example=ids");
+    await page.locator("#compare-id-review").waitFor();
+    const idExamples = {
+      baseline: await page.locator("#baseline-text").inputValue(),
+      candidate: await page.locator("#candidate-text").inputValue()
+    };
+    for (const side of ["baseline", "candidate"]) {
+      await load(side, idExamples[side], "renamed-practice.csv");
+      await load(side === "baseline" ? "candidate" : "baseline", csv);
+      await submit();
+      assert.equal(await page.locator("#compare-results").isVisible(), true);
+      assert.deepEqual(await calls(), [], "either ID practice ledger excludes an otherwise eligible file pair");
+    }
+
     const examplePaths = ["sample-baseline.csv", "sample-candidate.csv",
       "examples/korean-baseline.csv", "examples/korean-revision.txt"];
     for (const path of examplePaths) {

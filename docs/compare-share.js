@@ -84,7 +84,7 @@
     const fragment = hideAmounts
       ? globalThis.RESULT_LINK.encodeDirection(result, includeGroups)
       : globalThis.RESULT_LINK.encode(result, currency, includeGroups);
-    let base, candidate, delta, rows, units;
+    let base, candidate, delta, rows, units, idNote;
     if (hideAmounts) {
       // Every outgoing format uses the same fields a recipient could read from the link.
       const shared = globalThis.RESULT_LINK.decode(fragment);
@@ -93,6 +93,7 @@
       delta = terms[shared.direction];
       rows = shared.attribution ? groups.map(key => ({label: terms[key], count: count(shared.attribution[key].count)})) : [];
       units = terms.hiddenUnits;
+      idNote = globalThis.LEDGER_REPORT.idMatchNote(shared, language);
     } else {
       const formatter = new Intl.NumberFormat(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const money = cents => formatter.format(cents / 100);
@@ -103,6 +104,7 @@
       rows = groups.map(key => ({
         label: terms[key], count: count(result.attribution[key].count), value: signed(result.attribution[key].impact)
       }));
+      idNote = globalThis.LEDGER_REPORT.idMatchNote(result, language);
       units = currency ? (language === "ko" ? "금액 단위 " + currency + " · 수수료 차감 후" : "Amounts in " + currency + ", after fees.") : terms.units;
     }
     const toolLink = toolUrl + "?lang=" + language;
@@ -114,11 +116,12 @@
       terms.delta + " · " + delta + " (" + terms.direction + ")",
       "",
       ...rows.map(row => row.label + " · " + row.count + (row.value === undefined ? "" : " · " + row.value)),
+      ...(idNote.length ? [idNote.join(" ")] : []),
       ...(rows.length ? [""] : []),
       units, "Backtest Review Lab", link
     ].join("\n");
     const cardHeight = rows.length ? 1000 : 720;
-    return {terms, base, candidate, delta, rows, units, text, link, toolLink, hideAmounts, cardHeight};
+    return {terms, base, candidate, delta, rows, units, idNote, text, link, toolLink, hideAmounts, cardHeight};
   }
 
   function entryText(entry, unit = "") {
@@ -175,6 +178,9 @@
       write(row.value ?? row.count, 1136, y, 30, 450, {align:"right", family:serif, weight:600});
       line(y + 24);
     }
+    data.idNote.forEach((sentence, index) => {
+      write(sentence, 64, 850 + index * 30, 23, 1072, {color:palette.muted});
+    });
     write(data.toolLink, 64, canvas.height - 85, 22, 1072, {color:palette.muted});
     return canvas;
   }
@@ -363,7 +369,7 @@
     image.id = "share-card-preview";
     image.width = 1200;
     image.height = data.cardHeight;
-    image.alt = hideAmounts ? terms.hiddenAlt : terms.alt;
+    image.alt = [hideAmounts ? terms.hiddenAlt : terms.alt, ...data.idNote].join(" ");
     image.hidden = true;
     const imageLink = element("a");
     imageLink.id = "share-full-size";

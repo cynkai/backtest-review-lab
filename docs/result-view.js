@@ -68,6 +68,9 @@
       row.append(label, value);
       $("result-groups").append(row);
     }
+    const note = globalThis.LEDGER_REPORT.idMatchNote(data, lang);
+    $("result-id-note").textContent = note.join(" ");
+    $("result-id-note").hidden = !note.length;
     $("result-attribution").hidden = false;
   }
   function render() {
@@ -90,6 +93,8 @@
     $("result-summary").hidden = true;
     document.querySelector("[data-copy=intro]").hidden = true;
     $("result-attribution").hidden = true;
+    $("result-id-note").hidden = true;
+    $("result-id-note").textContent = "";
     $("result-groups").replaceChildren();
     for (const id of ["delta-value", "baseline-net", "candidate-net", "baseline-count", "candidate-count", "currency"]) $("result-" + id).textContent = "";
     $("result-error").hidden = false;

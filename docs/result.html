@@ -13,7 +13,8 @@
   <link rel="stylesheet" href="result-view.css?v=3">
   <script defer src="result-link.js?v=2"></script>
   <script defer src="pilot-metrics.js?v=2"></script>
-  <script defer src="result-view.js?v=3"></script>
+  <script defer src="ledger-report.js?v=3"></script>
+  <script defer src="result-view.js?v=4"></script>
 </head>
 <body class="result-page">
   <a class="skip-link" href="#result-main" id="result-skip">Skip to comparison</a>
@@ -53,6 +54,7 @@
         <h2 data-copy="groups">Where the difference appears</h2>
         <p class="fine" data-copy="groupsNote">Added trades contribute their net P&amp;L. Removing a trade subtracts its baseline net P&amp;L, so removing a loss increases the total. Matched trades contribute the change in their net P&amp;L. These figures do not establish what caused the change.</p>
         <dl id="result-groups"></dl>
+        <p class="fine" id="result-id-note" hidden></p>
       </section>
       <p class="result-provenance fine" data-copy="provenance">These are sender-provided totals, not independently verified results. Anyone with this link can view them.</p>
     </section>

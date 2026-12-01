@@ -17,6 +17,7 @@ import { verifyGroupedAmounts } from "./browser-grouped-amounts.mjs";
 import { verifyCellRepair } from "./browser-cell-repair.mjs";
 import { verifyCorrectedCopy } from "./browser-corrected-copy.mjs";
 import { verifyHeaderLines } from "./browser-header-lines.mjs";
+import { verifyIdMatch } from "./browser-id-match.mjs";
 import { verifySwap } from "./browser-swap.mjs";
 import { verifyDirectionShare } from "./browser-direction-share.mjs";
 import { verifyResultLinkJourney } from "./browser-result-link.mjs";
@@ -417,6 +418,7 @@ try {
   await verifyResultLinkJourney(browser, devices["Pixel 7"], phoneUrl, server);
   await verifyDirectionShare(browser, devices["Pixel 7"], phoneUrl);
   await verifySwap(browser, devices["Pixel 7"], phoneUrl);
+  await verifyIdMatch(browser, devices["Pixel 7"], phoneUrl);
   await verifyFileCompletionHook(browser, devices["Pixel 7"], phoneUrl);
   await verifyLedgerFileEncodings(browser, devices["Pixel 7"], phoneUrl);
   await verifyLocalExampleFiles(browser, devices["Pixel 7"]);
@@ -441,6 +443,7 @@ try {
       await verifyResultLinkJourney(webkitBrowser, devices["iPhone 13"], phoneUrl, server);
       await verifyDirectionShare(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifySwap(webkitBrowser, devices["iPhone 13"], new URL("../docs/compare.html?lang=en", import.meta.url).href);
+      await verifyIdMatch(webkitBrowser, devices["iPhone 13"], new URL("../docs/compare.html?lang=ko", import.meta.url).href);
       await verifyFileCompletionHook(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyLedgerFileEncodings(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyLocalExampleFiles(webkitBrowser, devices["iPhone 13"]);
