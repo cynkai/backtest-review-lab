@@ -75,8 +75,13 @@ async function verifyEarlierCopy(browser, device) {
 
     const summary = page.locator("#share-preview");
     await page.locator(".share-text > summary").click();
-    // Selection is a setup seam; the keyboard shortcut below must emit a trusted copy event.
-    // This does not automate the phone's OS selection handles or read its clipboard.
+    // Headless Linux WebKit does not deliver a native copy shortcut in the phone profile.
+    // Drive its DOM event boundary; Chromium and macOS WebKit exercise trusted keyboard copies.
+    const keyboardCopy = process.platform !== "linux" || browser.browserType().name() !== "webkit";
+    async function copySelection() {
+      if (keyboardCopy) await page.keyboard.press(process.platform === "darwin" ? "Meta+c" : "Control+c");
+      else await page.locator(":focus").dispatchEvent("copy", {bubbles:true});
+    }
     await summary.evaluate(node => { node.focus(); node.setSelectionRange(0, 12); });
     await hide.check();
     assert(await reminder.isHidden(), "selecting preview text alone is not a copy");
@@ -89,14 +94,14 @@ async function verifyEarlierCopy(browser, device) {
         window.manualCopyEvents.push({trusted:event.isTrusted, field:event.target.id});
       });
     });
-    await page.keyboard.press(process.platform === "darwin" ? "Meta+c" : "Control+c");
-    assert.deepEqual(await page.evaluate(() => window.manualCopyEvents), [{trusted:true, field:"share-preview"}]);
-    await page.keyboard.press(process.platform === "darwin" ? "Meta+c" : "Control+c");
+    await copySelection();
+    assert.deepEqual(await page.evaluate(() => window.manualCopyEvents), [{trusted:keyboardCopy, field:"share-preview"}]);
+    await copySelection();
     await hide.check();
     assert(await reminder.isVisible(), "copying exact preview text directly must warn before hiding amounts");
     await summary.evaluate(node => { node.focus(); node.select(); });
-    await page.keyboard.press(process.platform === "darwin" ? "Meta+c" : "Control+c");
-    assert.deepEqual(await page.evaluate(() => window.manualCopyEvents), Array(3).fill({trusted:true, field:"share-preview"}));
+    await copySelection();
+    assert.deepEqual(await page.evaluate(() => window.manualCopyEvents), Array(3).fill({trusted:keyboardCopy, field:"share-preview"}));
     assert(await reminder.isVisible(), "manual hidden summary copy cannot confirm clipboard replacement");
     await page.locator("#share-kakao-native").click();
     assert(await reminder.isVisible(), "cancelling native share preserves an earlier manual copy warning");
@@ -134,8 +139,8 @@ async function verifyEarlierCopy(browser, device) {
       return field.scrollHeight <= field.clientHeight + 1 && box.top >= -1 && box.bottom <= innerHeight + 1;
     }), "the selected link fits the field and the short phone viewport");
     assert.equal(await page.evaluate(() => window.lastCopy), exact, "selecting a fallback does not overwrite the clipboard");
-    await page.keyboard.press(process.platform === "darwin" ? "Meta+c" : "Control+c");
-    assert.deepEqual(await page.evaluate(() => window.manualCopyEvents.at(-1)), {trusted:true, field:"share-link-preview"});
+    await copySelection();
+    assert.deepEqual(await page.evaluate(() => window.manualCopyEvents.at(-1)), {trusted:keyboardCopy, field:"share-link-preview"});
     assert(await reminder.isVisible(), "manual hidden link copy cannot clear an earlier exact copy warning");
     await page.evaluate(() => { window.copyMode = "ready"; });
     await update.click();
