@@ -64,7 +64,7 @@
 .share-group-choice { display: flex; align-items: center; gap: .65rem; min-height: 2.75rem; max-width: 60ch; font-size: .9rem; cursor: pointer; }
 .share-group-choice input { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; }
 .share-other-exports { border-top: 1px solid var(--rule); padding-top: 1rem; margin-top: 1.5rem; }
-#share-link-preview { min-height: 5rem; overflow-wrap: anywhere; margin-top: .65rem; }
+#share-link-preview { min-height: 5rem; field-sizing: content; overflow-wrap: anywhere; margin-top: .65rem; scroll-margin-block: .5rem; }
 #share-link-status:not(:empty) { margin-top: .4rem; }
 #share-kakao-help { margin-top: 1rem; }
 

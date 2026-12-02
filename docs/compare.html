@@ -10,16 +10,16 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=12">
-  <link rel="stylesheet" href="compare-share.css?v=8">
+  <link rel="stylesheet" href="compare.css?v=13">
+  <link rel="stylesheet" href="compare-share.css?v=9">
   <script defer src="ledger-core.js?v=7"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=2"></script>
   <script defer src="ledger-report.js?v=3"></script>
   <script defer src="result-link.js?v=2"></script>
-  <script defer src="compare-share.js?v=12"></script>
+  <script defer src="compare-share.js?v=13"></script>
   <script defer src="pilot-metrics.js?v=3"></script>
-  <script defer src="compare-app.js?v=21"></script>
+  <script defer src="compare-app.js?v=22"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -34,7 +34,7 @@
     <header class="case-head">
       <a class="ledger-back" id="compare-back" href="ledger.html?lang=en" data-label="back">← Audit one ledger</a>
       <h1 data-label="title">Compare backtest runs</h1>
-      <p class="howto" data-label="intro">Match trades by ID to see where net P&amp;L changed. Both files are processed in this tab.</p>
+      <p class="howto" id="compare-intro" data-label="intro">Match trades by ID to see where net P&amp;L changed. Both files are processed in this tab.</p>
     </header>
     <noscript>Enable JavaScript to compare runs. 두 백테스트를 비교하려면 자바스크립트를 켜세요.</noscript>
     <form id="compare-form" autocomplete="off">
@@ -50,7 +50,9 @@
             <dt data-label="baseline">Baseline</dt><dd id="compare-pair-baseline-name"></dd>
             <dt data-label="candidate">Candidate</dt><dd id="compare-pair-candidate-name"></dd>
           </dl>
-          <button type="submit" class="action" id="compare-pair-submit" data-label="compare" aria-describedby="compare-pair-roles">Compare runs</button>
+          <div class="compare-actions" id="compare-pair-actions">
+            <button type="submit" class="action" id="compare-pair-submit" data-label="compare" aria-describedby="compare-pair-roles">Compare runs</button>
+          </div>
         </div>
       </div>
       <div class="compare-columns">
@@ -164,7 +166,7 @@
           <p class="fine" data-label="direction">Candidate minus baseline, after fees.</p>
         </div>
         <strong class="delta" data-net-delta></strong>
-        <button type="button" class="action secondary" id="compare-share-jump" data-label="shareResult">Share this result</button>
+        <button type="button" class="action secondary" id="compare-share-jump">Share this result</button>
       </header>
       <section id="compare-id-review" aria-labelledby="match-title" hidden>
         <h3 id="match-title"></h3>
