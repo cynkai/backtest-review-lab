@@ -73,6 +73,45 @@ async function verifyEarlierCopy(browser, device) {
     assert(await reminder.isHidden(), "native cancel alone leaves no copy");
     await hide.uncheck();
 
+    const summary = page.locator("#share-preview");
+    await page.locator(".share-text > summary").click();
+    // Headless Linux WebKit does not deliver a native copy shortcut in the phone profile.
+    // Drive its DOM event boundary; Chromium and macOS WebKit exercise trusted keyboard copies.
+    const keyboardCopy = process.platform !== "linux" || browser.browserType().name() !== "webkit";
+    async function copySelection() {
+      if (keyboardCopy) await page.keyboard.press(process.platform === "darwin" ? "Meta+c" : "Control+c");
+      else await page.locator(":focus").dispatchEvent("copy", {bubbles:true});
+    }
+    await summary.evaluate(node => { node.focus(); node.setSelectionRange(0, 12); });
+    await hide.check();
+    assert(await reminder.isHidden(), "selecting preview text alone is not a copy");
+    await hide.uncheck();
+    await summary.evaluate(node => {
+      node.focus();
+      node.setSelectionRange(0, 12);
+      window.manualCopyEvents = [];
+      document.addEventListener("copy", event => {
+        window.manualCopyEvents.push({trusted:event.isTrusted, field:event.target.id});
+      });
+    });
+    await copySelection();
+    assert.deepEqual(await page.evaluate(() => window.manualCopyEvents), [{trusted:keyboardCopy, field:"share-preview"}]);
+    await copySelection();
+    await hide.check();
+    assert(await reminder.isVisible(), "copying exact preview text directly must warn before hiding amounts");
+    await summary.evaluate(node => { node.focus(); node.select(); });
+    await copySelection();
+    assert.deepEqual(await page.evaluate(() => window.manualCopyEvents), Array(3).fill({trusted:keyboardCopy, field:"share-preview"}));
+    assert(await reminder.isVisible(), "manual hidden summary copy cannot confirm clipboard replacement");
+    await page.locator("#share-kakao-native").click();
+    assert(await reminder.isVisible(), "cancelling native share preserves an earlier manual copy warning");
+    await update.click();
+    assert(await reminder.isHidden(), "successful explicit safe copy clears manual copy warning");
+    await hide.uncheck();
+    await hide.check();
+    assert(await reminder.isHidden(), "cleared manual warning stays cleared on subsequent renders");
+    await hide.uncheck();
+
     await page.evaluate(() => { window.copyMode = "pending"; });
     await page.locator("#share-kakao-copy").click();
     await hide.check();
@@ -88,13 +127,21 @@ async function verifyEarlierCopy(browser, device) {
     await hide.uncheck();
     assert(await reminder.isHidden());
     await hide.check();
+    await page.setViewportSize({ width: 320, height: 500 });
     await page.evaluate(() => { window.copyMode = "denied"; });
     await update.click();
     const manual = page.locator("#share-link-preview");
     const safe = await manual.inputValue();
     assert.match(safe, /^https:\/\/cynkai\.github\.io\/backtest-review-lab\/result\.html\?lang=en&via=kakao#v2\.counts\./);
     assert(await manual.isVisible() && await reminder.isVisible());
+    assert.ok(await manual.evaluate(field => {
+      const box = field.getBoundingClientRect();
+      return field.scrollHeight <= field.clientHeight + 1 && box.top >= -1 && box.bottom <= innerHeight + 1;
+    }), "the selected link fits the field and the short phone viewport");
     assert.equal(await page.evaluate(() => window.lastCopy), exact, "selecting a fallback does not overwrite the clipboard");
+    await copySelection();
+    assert.deepEqual(await page.evaluate(() => window.manualCopyEvents.at(-1)), {trusted:keyboardCopy, field:"share-link-preview"});
+    assert(await reminder.isVisible(), "manual hidden link copy cannot clear an earlier exact copy warning");
     await page.evaluate(() => { window.copyMode = "ready"; });
     await update.click();
     assert.equal(await page.evaluate(() => window.lastCopy), safe);
@@ -124,7 +171,104 @@ async function verifyEarlierCopy(browser, device) {
   } finally { await context.close(); }
 }
 
+async function verifyPrivacyHistoryFailure(browser, device, baseUrl) {
+  const context = await browser.newContext({ ...device, serviceWorkers: "block" });
+  const errors = [];
+  context.on("page", page => page.on("pageerror", error => errors.push(error.message)));
+  try {
+    for (const source of [baseUrl, new URL("../docs/compare.html", import.meta.url).href]) for (const seed of ["", "&share=direction"]) {
+      const page = await context.newPage();
+      await page.goto(new URL(compare + seed, source).href);
+      await compareFiles(page, 42917, 37);
+      await page.locator("#compare-share-jump").click();
+      if (seed) await page.locator("#share-hide-amounts").uncheck();
+      await page.evaluate(() => {
+        window.historyWriteAttempts = 0;
+        history.replaceState = () => {
+          window.historyWriteAttempts++;
+          throw new DOMException("History unavailable", "SecurityError");
+        };
+      });
+      await page.locator("#share-hide-amounts").check();
+      assert.match(await page.locator("#share-link-open").getAttribute("href"), /#v2\.counts\.down\.1\.1\.end$/);
+      assert.equal(await page.evaluate(() => window.historyWriteAttempts), seed ? 0 : 1);
+      await page.locator("#compare-format-summary").click();
+      const [next] = await Promise.all([context.waitForEvent("page"), page.locator("#header-example").click()]);
+      await compareFiles(next, 13579, 23);
+      await next.locator("#compare-share-jump").click();
+      assert(await next.locator("#share-hide-amounts").isChecked());
+      assert.match(await next.locator("#share-link-open").getAttribute("href"), /#v2\.counts\.down\.1\.1\.end$/);
+    }
+    assert.deepEqual(errors, []);
+    console.log("Privacy history failure passed: safe current preview and practice popup; seeded entry performs no write");
+  } finally { await context.close(); }
+}
+
+export async function verifyPrivacyNavigation(browser, device, baseUrl) {
+  await verifyPrivacyHistoryFailure(browser, device, baseUrl);
+  for (const mode of ["online", "offline", "dnt"]) {
+    const context = await browser.newContext({ ...device, serviceWorkers: "block" });
+    const errors = [];
+    context.on("page", page => page.on("pageerror", error => errors.push(error.message)));
+    try {
+      await context.addInitScript(dnt => {
+        if (dnt) Object.defineProperty(navigator, "doNotTrack", { configurable: true, value: "1" });
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async value => { window.safeCopy = value; } } });
+      }, mode === "dnt");
+      const source = new URL(mode === "offline" ? "../docs/compare.html?lang=ko&source=privacy#compare-contributors" : "compare.html?lang=ko&source=privacy#compare-contributors", mode === "offline" ? import.meta.url : baseUrl).href;
+      const page = await context.newPage();
+      await page.goto(source);
+      await compareFiles(page, 42713, 17);
+      await page.locator("#compare-share-jump").click();
+      await page.locator("#share-hide-amounts").check();
+      assert.equal(new URL(page.url()).searchParams.get("source"), "privacy");
+      assert.equal(new URL(page.url()).hash, "#compare-contributors");
+      await page.locator("#share-hide-amounts").uncheck();
+      await page.reload();
+      await compareFiles(page, 42713, 17);
+      await page.locator("#compare-share-jump").click();
+      assert(await page.locator("#share-hide-amounts").isChecked(), mode + ": reload restores safe sharing");
+      await page.locator("#share-hide-amounts").uncheck();
+      for (const id of ["compare-sample-tab", "header-example", "repair-example", "ids-example", "compare-en"]) {
+        const link = page.locator("#" + id);
+        const href = new URL(await link.getAttribute("href"), page.url());
+        assert.equal(href.searchParams.get("share"), "direction", mode + ": " + id);
+        let next;
+        if (id === "compare-en") {
+          next = await context.newPage();
+          await next.goto(href.href);
+        } else {
+          if (id !== "compare-sample-tab" && !await page.locator("#compare-format").evaluate(node => node.open)) {
+            await page.locator("#compare-format-summary").click();
+          }
+          [next] = await Promise.all([context.waitForEvent("page"), link.click()]);
+          await next.waitForURL(href.href);
+        }
+        await compareFiles(next, 13579, 23);
+        await next.locator("#compare-share-jump").click();
+        assert(await next.locator("#share-hide-amounts").isChecked(), mode + ": " + id + " own-file share");
+        await next.locator("#share-kakao-copy").click();
+        assert.match(await next.evaluate(() => window.safeCopy), /via=kakao#v2\.counts\.down\.1\.1\.end$/);
+        await next.close();
+      }
+      await page.locator('[data-language="en"]').click();
+      await page.reload();
+      await compareFiles(page, 42713, 17);
+      await page.locator("#compare-share-jump").click();
+      assert(await page.locator("#share-hide-amounts").isChecked(), "language navigation retains the safe reload default");
+      const fresh = await context.newPage();
+      await fresh.goto(source);
+      await compareFiles(fresh, 42713, 17);
+      await fresh.locator("#compare-share-jump").click();
+      assert.equal(await fresh.locator("#share-hide-amounts").isChecked(), false, "a fresh exact comparison starts exact");
+      assert.deepEqual(errors, []);
+      console.log("Privacy navigation passed: " + mode);
+    } finally { await context.close(); }
+  }
+}
+
 export async function verifyDirectionShare(browser, device, baseUrl) {
+  await verifyPrivacyNavigation(browser, device, baseUrl);
   await verifyEarlierCopy(browser, device);
   const context = await browser.newContext({ ...device, locale: "ko-KR", serviceWorkers: "block" });
   const errors = [];
@@ -222,7 +366,9 @@ export async function verifyDirectionShare(browser, device, baseUrl) {
     await to.locator("#result-own-files-bottom").click();
     await to.waitForURL(new URL(compare + "&share=direction", baseUrl).href);
     assert.equal(await to.locator("#baseline-file").inputValue(), "");
+    assert.match(await to.locator("#compare-intro").innerText(), /기본으로 금액을 숨깁니다/);
     await compareFiles(to, 121, 3);
+    assert.equal(await to.locator("#compare-share-jump").innerText(), "금액 숨긴 내 링크 미리보기");
     assert.equal(await to.locator("[data-net-delta]").innerText(), "-3.00");
 
     // B receives A's actual grouped link in a new browser without usable storage.
@@ -290,7 +436,9 @@ export async function verifyDirectionShare(browser, device, baseUrl) {
     }
 
     // An explicit override survives language rerenders and another comparison.
+    assert.equal(await recipient.locator("#compare-share-jump").innerText(), "Preview my link with amounts hidden");
     await recipient.locator("#share-hide-amounts").uncheck();
+    assert.equal(await recipient.locator("#compare-share-jump").innerText(), "Share this result");
     await recipient.locator("#compare-share-jump").click();
     await assertKakaoActionsFit(recipient);
     assert.equal(await recipient.locator("#share-currency").inputValue(), "");

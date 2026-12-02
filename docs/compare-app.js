@@ -5,6 +5,7 @@
     en: {
       skip: "Skip to comparison", back: "← Audit one ledger", title: "Compare backtest runs",
       intro: "Match trades by ID to see where net P&L changed. Both files are processed in this tab.",
+      hiddenIntro: "Choose your two files. You can review the amounts here. Your new result link hides them by default.",
       format: "File format and sample downloads", offlineFormat: "File format and sample locations",
       offlineKoreanExampleHelp: "In the file chooser, start in the folder containing compare.html and select the files at the paths below. For the Korean pair, choose “Reopen as CP949” for the baseline. Net P&L falls from 39.00 to 34.00 (−5.00).",
       columns: "Check columns and amount format", columnsNeeded: "Choose columns to continue", separator: "Column separator",
@@ -50,7 +51,7 @@
       koreanBaseDownload: "Korean baseline CSV (CP949)", koreanRevisionDownload: "Korean revision TXT (UTF-16)",
       koreanExampleHelp: "Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&L falls from 39.00 to 34.00 (−5.00).",
       baseDownload: "Baseline CSV", candDownload: "Candidate CSV", baseline: "Baseline", candidate: "Candidate",
-      shareResult: "Share this result", nextFile: side => "Choose the " + side.toLowerCase() + " file, or paste its table.",
+      nextFile: side => "Choose the " + side.toLowerCase() + " file, or paste its table.",
       file: "Choose a CSV or TSV file", paste: "Or paste a table with column names", compare: "Compare runs", sample: "Try the example", sampleTab: "Open example in new tab", clear: "Clear",
       pairFile: "Choose trade files", pairNext: side => "Choose the " + side.toLowerCase() + " file", pairReplace: "Replace both trade files",
       pairHelp: "Pick the baseline file first. If you choose two together, the first file listed becomes the baseline.",
@@ -121,6 +122,7 @@
     ko: {
       skip: "비교로 건너뛰기", back: "← 거래 원장 검토", title: "두 백테스트 비교",
       intro: "거래 ID를 맞춰 어떤 거래에서 순손익 차이가 생겼는지 살펴봅니다. 두 파일은 이 탭에서 처리합니다.",
+      hiddenIntro: "내 파일 두 개를 선택하세요. 금액은 여기서 확인하고, 새 결과 링크는 기본으로 금액을 숨깁니다.",
       format: "파일 형식과 예제 다운로드", offlineFormat: "파일 형식과 예제 위치",
       offlineKoreanExampleHelp: "파일 선택기에서 compare.html이 있는 폴더를 열고 아래 경로의 파일을 고르세요. 한글 기준 파일은 ‘CP949로 다시 열기’를 누르세요. 한글 예제의 순손익은 39.00에서 34.00으로 줄어듭니다(−5.00).",
       columns: "연결된 열과 금액 형식 확인", columnsNeeded: "비교할 열을 선택하세요", separator: "열 구분 문자",
@@ -166,7 +168,7 @@
       koreanBaseDownload: "한글 기준 CSV (CP949)", koreanRevisionDownload: "한글 수정 TXT (UTF-16)",
       koreanExampleHelp: "한글 예제 두 개를 내려받아 각각 기준 원장과 수정 원장에 넣으세요. 기준 파일을 선택한 뒤 ‘CP949로 다시 열기’를 누르세요. 수정 파일은 바로 열립니다. 비교하면 순손익이 39.00에서 34.00으로 줄어듭니다(−5.00).",
       baseDownload: "기준 CSV", candDownload: "수정 CSV", baseline: "기준 원장", candidate: "수정 원장",
-      shareResult: "이 결과 공유", nextFile: side => side + " 파일을 선택하거나 표를 붙여넣으세요.",
+      nextFile: side => side + " 파일을 선택하거나 표를 붙여넣으세요.",
       file: "CSV 또는 TSV 파일 선택", paste: "또는 열 이름을 포함한 표 붙여넣기", compare: "두 원장 비교", sample: "예제로 비교", sampleTab: "새 탭에서 예제 보기", clear: "지우기",
       pairFile: "거래 파일 선택", pairNext: side => side + " 파일 선택", pairReplace: "두 원장 파일 교체",
       pairHelp: "하나씩 열 때는 기준 원장부터 선택하세요. 두 파일을 함께 열면 목록의 첫 파일이 기준입니다.",
@@ -264,8 +266,29 @@
     return matchesAt(0) || (headerLine > 0 && matchesAt(globalThis.LEDGER_AUDIT.headerOffset(text, headerLine)));
   }
   const get = id => document.getElementById(id);
-  const shareSeed = new URLSearchParams(location.search).get("share") === "direction" ? "&share=direction" : "";
+  let shareSeed = globalThis.COMPARE_SHARE.hidesAmounts() ? "&share=direction" : "";
   const languageQuery = lang => `?lang=${lang}${shareSeed}`;
+  function updateSharingLinks() {
+    for (const [id, example] of [["compare-sample-tab", "1"], ["header-example", "header"], ["ids-example", "ids"], ["repair-example", "repair"]]) {
+      get(id).href = "compare.html" + languageQuery(language) + "&example=" + example;
+    }
+    for (const link of document.querySelectorAll("[data-language]")) link.href = languageQuery(link.dataset.language);
+  }
+  function preserveHiddenSharing() {
+    shareSeed = "&share=direction";
+    try {
+      const url = new URL(location.href);
+      if (url.searchParams.get("share") !== "direction") {
+        if (location.protocol === "file:") {
+          if (!history.state?.compareShareHidden) history.replaceState({...history.state, compareShareHidden: true}, "");
+        } else {
+          url.searchParams.set("share", "direction");
+          history.replaceState(history.state, "", url);
+        }
+      }
+    } catch { /* Restricted history must not prevent hiding this document's shared amounts. */ }
+    updateSharingLinks();
+  }
   const sides = ["baseline", "candidate"];
   const inputs = Object.fromEntries(sides.map(side => [side, {
     file: get(side + "-file"), text: get(side + "-text"), status: "", fileLabel: "", revision: 0, failure: null,
@@ -323,6 +346,13 @@
     }
     const quickCompare = pairStatus === "pairAssigned" && !result && !failure && !sides.some(side => inputs[side].failure);
     get("compare-pair-ready").hidden = !quickCompare;
+    const swapHome = quickCompare ? get("compare-pair-actions") : get("compare-submit").parentElement;
+    if (swapButton.parentElement !== swapHome) {
+      if (quickCompare) swapHome.append(swapButton);
+      else get("compare-submit").after(swapButton);
+      if (quickCompare) get("compare-pair-ready").append(get("compare-swap-status"));
+      else get("compare-error").before(get("compare-swap-status"));
+    }
     pairFile.setAttribute("aria-describedby", quickCompare ? "compare-pair-roles" : "compare-pair-help compare-pair-status");
     for (const side of sides) {
       const input = inputs[side];
@@ -858,7 +888,7 @@
     renderIdReview(keepIdChoices);
     results.hidden = !result;
     get("column-settings-download").hidden = !result;
-    globalThis.COMPARE_SHARE.render(result, language);
+    globalThis.COMPARE_SHARE.render(result, language, preserveHiddenSharing);
     const totals = get("totals-rows");
     const attribution = get("attr-rows");
     totals.replaceChildren();
@@ -1155,19 +1185,16 @@
     get("compare-languages").setAttribute("aria-label", language === "ko" ? "언어" : "Language");
     get("compare-home").href = "index.html?lang=" + language;
     get("compare-back").href = "ledger.html?lang=" + language;
-    get("compare-sample-tab").href = "compare.html" + languageQuery(language) + "&example=1";
-    get("header-example").href = "compare.html?lang=" + language + "&example=header";
-    get("ids-example").href = "compare.html?lang=" + language + "&example=ids";
-    get("repair-example").href = "compare.html?lang=" + language + "&example=repair";
+    updateSharingLinks();
     get("contributor-table").setAttribute("aria-label", terms.contributors);
     const offline = location.protocol === "file:";
+    get("compare-intro").dataset.label = shareSeed ? "hiddenIntro" : "intro";
     for (const node of document.querySelectorAll("[data-label]")) {
       node.textContent = terms[offline && node.dataset.offlineLabel ? node.dataset.offlineLabel : node.dataset.label];
     }
     for (const node of document.querySelectorAll("[data-example-downloads]")) node.hidden = offline;
     get("offline-example-paths").hidden = !offline;
     for (const link of document.querySelectorAll("[data-language]")) {
-      link.href = languageQuery(link.dataset.language);
       if (link.dataset.language === language) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
     }

@@ -238,7 +238,7 @@ export async function verifyComparisonSharing(page) {
   assert.equal(await page.evaluate(() => document.activeElement.id), "share-kakao-copy");
   await page.locator("#share-kakao-copy").click();
   await assertFeedbackAfter("#share-kakao-copy");
-  assert.equal(await page.locator("#share-link-status").innerText(), "Select and copy the link below, then paste it into your chat.");
+  assert.equal(await page.locator("#share-link-status").innerText(), "Copy the selected link and paste it into your chat. On a phone, touch and hold the link to copy it.");
   assert.equal(await page.evaluate(() => document.activeElement.id), "share-link-preview");
   assert.equal(await fallback.inputValue(), kakaoLink.href);
   assert.equal(await fallback.evaluate(node => node.selectionEnd - node.selectionStart), kakaoLink.href.length);

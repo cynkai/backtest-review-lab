@@ -46,6 +46,7 @@ export async function verifyPairFiles(browser, device, compareUrl) {
 
     const label = page.locator("#compare-pair-label");
     const nearbySubmit = page.locator("#compare-pair-submit");
+    const swap = page.locator("#compare-swap");
     assert(await nearbySubmit.isHidden());
     const pairStatus = page.locator("#compare-pair-status");
     assert.equal(await label.innerText(), "거래 파일 선택");
@@ -83,6 +84,7 @@ export async function verifyPairFiles(browser, device, compareUrl) {
     await ready(page, "candidate", candidate.name);
     assert.equal(await page.locator("#compare-submit").isDisabled(), true);
     assert.equal(await nearbySubmit.isDisabled(), true);
+    assert.equal(await swap.isDisabled(), true);
     await page.evaluate(() => window.finishFirstRead());
     await ready(page, "baseline", baseline.name);
     assert.deepEqual((await selection(page)).map(side => side.name), [baseline.name, candidate.name]);
@@ -91,6 +93,25 @@ export async function verifyPairFiles(browser, device, compareUrl) {
     const buttonBox = await nearbySubmit.boundingBox();
     const roleBox = await page.locator("#compare-pair-roles").boundingBox();
     assert(roleBox.y >= 0 && buttonBox.y + buttonBox.height <= 500, "both role names and submit should fit without an extra scroll");
+    const swapBox = await swap.boundingBox();
+    assert(swapBox.y >= roleBox.y && swapBox.y + swapBox.height <= 500,
+      "the role swap must be visible alongside the filenames at 320 by 500");
+    const beforeSwap = await selection(page);
+    const scrollBeforeSwap = await page.evaluate(() => scrollY);
+    for (const expected of [[candidate.name, baseline.name], [baseline.name, candidate.name]]) {
+      await swap.tap();
+      assert.deepEqual((await selection(page)).map(side => side.name), expected);
+      assert.deepEqual(await page.locator("#compare-pair-roles dd").allTextContents(), expected);
+      assert.equal(await page.evaluate(() => document.activeElement.id), "compare-swap");
+      assert.equal(await page.evaluate(() => scrollY), scrollBeforeSwap, "swap keeps the current viewport");
+      assert.equal(await swap.count(), 1);
+      const notice = page.locator("#compare-swap-status");
+      assert.equal(await notice.getAttribute("role"), "status");
+      assert.notEqual(await notice.innerText(), "");
+      const noticeBox = await notice.boundingBox();
+      assert(noticeBox.y >= 0 && noticeBox.y + noticeBox.height <= 500, "swap feedback stays visible");
+    }
+    assert.deepEqual(await selection(page), beforeSwap, "swapping twice restores files, text and mappings");
     await nearbySubmit.tap();
     await page.locator("#compare-results").waitFor();
     assert.equal(await page.evaluate(() => document.activeElement.id), "result-title");
@@ -158,7 +179,14 @@ export async function verifyPairFiles(browser, device, compareUrl) {
     await ready(page, "baseline", baseline.name);
     assert.deepEqual((await selection(page))[1], draft);
     assert.equal(await page.locator("#compare-pair-candidate-name").textContent(), "탭에 입력한 표");
-    await page.locator("#compare-submit").tap();
+    const fileAndDraft = await selection(page);
+    await swap.tap();
+    assert.equal(await page.locator("#compare-pair-baseline-name").textContent(), "탭에 입력한 표");
+    assert.deepEqual((await selection(page)).map(({name, text}) => ({name, text})),
+      fileAndDraft.toReversed().map(({name, text}) => ({name, text})));
+    await swap.tap();
+    assert.deepEqual(await selection(page), fileAndDraft);
+    await nearbySubmit.tap();
     assert.equal(await page.locator("[data-net-delta]").innerText(), "-5.00");
 
     await page.locator("#compare-clear").tap();
