@@ -51,7 +51,7 @@
       koreanExampleHelp: "Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&L falls from 39.00 to 34.00 (−5.00).",
       baseDownload: "Baseline CSV", candDownload: "Candidate CSV", baseline: "Baseline", candidate: "Candidate",
       shareResult: "Share this result", nextFile: side => "Choose the " + side.toLowerCase() + " file, or paste its table.",
-      file: "Choose a CSV or TSV file", paste: "Or paste a table with column names", compare: "Compare runs", sample: "Try the example", clear: "Clear",
+      file: "Choose a CSV or TSV file", paste: "Or paste a table with column names", compare: "Compare runs", sample: "Try the example", sampleTab: "Open example in new tab", clear: "Clear",
       pairFile: "Choose both trade files together",
       pairHelp: "The first file listed becomes the baseline, the second the candidate. Check the filenames below and swap roles if needed before comparing.",
       pairCount: "Choose two files together, or open them one at a time in the fields below.",
@@ -83,7 +83,7 @@
       reading: "Reading file…", ready: "CSV loaded.", line: n => "Line " + n + ".",
       tooLarge: "Use a file up to 1 MB or paste up to one million characters.",
       tooMany: "Use at most 10,000 trades per run.", empty: "Add CSV headers. A header-only file represents a run with zero trades.",
-      header: "Each column needs a unique, nonempty name.",
+      header: "Give the trade ID, gross P&L and fee columns distinct names. Remove or rename duplicate headers.",
       shape: "Check the number of fields.", syntax: "Check the CSV quoting or line endings.",
       grossError: "Gross must be between −1,000,000,000 and 1,000,000,000 with up to two decimal places.",
       feesError: "Fees must be between 0 and 1,000,000,000 with up to two decimal places.",
@@ -164,7 +164,7 @@
       koreanExampleHelp: "한글 예제 두 개를 내려받아 각각 기준 원장과 수정 원장에 넣으세요. 기준 파일을 선택한 뒤 ‘CP949로 다시 열기’를 누르세요. 수정 파일은 바로 열립니다. 비교하면 순손익이 39.00에서 34.00으로 줄어듭니다(−5.00).",
       baseDownload: "기준 CSV", candDownload: "수정 CSV", baseline: "기준 원장", candidate: "수정 원장",
       shareResult: "이 결과 공유", nextFile: side => side + " 파일을 선택하거나 표를 붙여넣으세요.",
-      file: "CSV 또는 TSV 파일 선택", paste: "또는 열 이름을 포함한 표 붙여넣기", compare: "두 원장 비교", sample: "예제로 비교", clear: "지우기",
+      file: "CSV 또는 TSV 파일 선택", paste: "또는 열 이름을 포함한 표 붙여넣기", compare: "두 원장 비교", sample: "예제로 비교", sampleTab: "새 탭에서 예제 보기", clear: "지우기",
       pairFile: "거래 파일 두 개 함께 선택",
       pairHelp: "첫 파일은 기준, 두 번째는 수정 원장으로 엽니다. 아래 파일명이 반대면 ‘기준·수정 바꾸기’를 누르세요.",
       pairCount: "파일을 두 개 선택하세요. 하나씩 열려면 아래 기준·수정 원장에서 선택하세요.",
@@ -196,7 +196,7 @@
       reading: "파일 읽는 중…", ready: "CSV를 불러왔습니다.", line: n => n + "행.",
       tooLarge: "파일은 1MB 이하, 붙여넣는 텍스트는 100만 자 이하로 줄여 주세요.",
       tooMany: "원장당 거래 10,000건까지 입력해 주세요.", empty: "열 이름을 입력하세요. 열 이름만 있으면 거래 0건으로 계산합니다.",
-      header: "모든 열 이름에 빈칸이나 중복된 이름이 있는지 확인하세요.",
+      header: "거래 ID·손익·수수료 열에 서로 다른 이름을 붙이고 중복된 열 이름을 확인하세요.",
       shape: "행의 열 개수를 확인하세요.", syntax: "CSV의 따옴표와 줄바꿈을 확인하세요.",
       grossError: "수수료 차감 전 손익은 −10억부터 10억까지 소수점 아래 두 자리 이내로 입력하세요.",
       feesError: "수수료는 0부터 10억까지 소수점 아래 두 자리 이내로 입력하세요.",
@@ -692,10 +692,13 @@
     const busy = reading || settingsStatus === "columnSettingsReading";
     get("compare-submit").disabled = busy;
     swapButton.disabled = busy;
-    swapButton.hidden = !sides.some(side => {
+    const hasLedgerInput = sides.some(side => {
       const input = inputs[side];
       return input.text.textLength || input.file.files.length || input.failure;
     });
+    swapButton.hidden = !hasLedgerInput;
+    get("compare-sample").hidden = hasLedgerInput;
+    get("compare-sample-tab").hidden = !hasLedgerInput;
     get("compare-swap-status").textContent = showSwapNotice
       ? result ? terms.swappedResult(signed(result.netDelta)) : terms.swapped
       : "";
@@ -1116,6 +1119,7 @@
     get("compare-languages").setAttribute("aria-label", language === "ko" ? "언어" : "Language");
     get("compare-home").href = "index.html?lang=" + language;
     get("compare-back").href = "ledger.html?lang=" + language;
+    get("compare-sample-tab").href = "compare.html" + languageQuery(language) + "&example=1";
     get("header-example").href = "compare.html?lang=" + language + "&example=header";
     get("ids-example").href = "compare.html?lang=" + language + "&example=ids";
     get("repair-example").href = "compare.html?lang=" + language + "&example=repair";
@@ -1138,7 +1142,7 @@
 
   for (const side of sides) {
     const input = inputs[side];
-    get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
+    get(side + "-paste").open = input.text.textLength > 0 || !matchMedia("(max-width: 43rem)").matches;
     get(side + "-match-id").addEventListener("change", event => {
       event.target.title = event.target.value;
       get("compare-match-apply").disabled = sides.every(key => get(key + "-match-id").value === inputs[key].columns.mapping.trade_id);
@@ -1216,9 +1220,13 @@
   }
   window.addEventListener("popstate", () => setLanguage(fromUrl()));
   setLanguage(fromUrl());
-  const selectedSides = sides.filter(side => inputs[side].file.files.length > 0);
-  if (selectedSides.length) {
-    for (const side of selectedSides) loadFile(side);
+  const enteredSides = sides.filter(side => inputs[side].file.files.length || inputs[side].text.textLength);
+  if (enteredSides.length) {
+    for (const side of enteredSides) {
+      if (inputs[side].file.files.length) loadFile(side);
+      else inspectColumns(side, {newText: true});
+    }
+    messages();
   } else if (new URLSearchParams(location.search).get("example") === "ids") {
     setBoth(idSamples);
     compare();

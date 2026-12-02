@@ -67,6 +67,20 @@ try {
   writeFileSync(settings, "\uFEFF" + JSON.stringify(config));
   report();
 
+  const indexedBase = ",trade_id,gross,fees\n0,private-A,30,2\n1,private-B,12,1";
+  const indexedCandidate = "fees\t\ttrade_id\tgross\n3\tprivate-note\tprivate-A\t42\n1\tprivate-note\tprivate-C\t-4";
+  writeFileSync(baseline, indexedBase);
+  writeFileSync(candidate, indexedCandidate);
+  const indexed = invoke(["--auto-columns", "--format", "json", baseline, "--compare", candidate]);
+  assert.equal(indexed.status, 0, indexed.stderr);
+  assert.deepEqual(JSON.parse(indexed.stdout), expected);
+  const namedMapping = { trade_id: "trade_id", gross: "gross", fees: "fees", kept: "" };
+  save({ version: 1, baseline: { delimiter: ",", mapping: namedMapping }, candidate: { delimiter: "\t", mapping: namedMapping } });
+  report();
+  writeFileSync(baseline, baseText);
+  writeFileSync(candidate, revisedText);
+  save();
+
   const groupedBase = baseText.replace(";30;2;", ";1,030;1,002;");
   const groupedConfig = {
     version: 2, baseline: { ...config.baseline, amountFormat: "grouped" },

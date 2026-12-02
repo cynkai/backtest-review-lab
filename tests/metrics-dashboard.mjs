@@ -58,7 +58,20 @@ try {
   await page.locator("#refresh").click();
   await page.waitForFunction(() => document.querySelector("#months tr td:last-child")?.textContent === "0");
   assert.deepEqual(await page.locator("#months tr > *").allTextContents(), [currentMonth,"0","0","—","0"]);
-  report = {months:[{month:currentMonth,opened:3,completed:1,relayOpened:2}], relayTracking:true};
+  // An observed zero month stays visible across rollover. The server supplies the UTC month.
+  const december = {month:"2001-12",opened:0,completed:0,relayOpened:0};
+  const january = {...december, month:"2002-01"};
+  report = {months:[december], reportMonth:december.month, relayTracking:true};
+  await page.locator("#refresh").click();
+  await page.waitForFunction(() => document.querySelector("#months th")?.textContent === "2001-12");
+  assert.match(await page.locator("#status").textContent(), /아직 집계된 참여가 없습니다/);
+  assert.equal(await page.locator("#months tr").count(), 1);
+  report = {months:[january,december], reportMonth:january.month, relayTracking:true};
+  await page.locator("#refresh").click();
+  await page.waitForFunction(() => document.querySelector("#months th")?.textContent === "2002-01");
+  assert.deepEqual(await page.locator("#months tr > *").allTextContents(), ["2002-01","0","0","—","0","2001-12","0","0","—","0"]);
+  assert.match(await page.locator("#status").textContent(), /아직 집계된 참여가 없습니다/);
+  report = {months:[{month:currentMonth,opened:3,completed:1,relayOpened:2}], reportMonth:currentMonth, relayTracking:true};
   await page.locator("#refresh").click();
   await page.waitForFunction(() => document.getElementById("months").textContent.includes("33.3%"));
   await page.locator('[data-lang="en"]').click();
@@ -66,7 +79,7 @@ try {
   assert.equal(await page.locator('[data-text="relayOpened"]').textContent(), "Reshared link opens");
   assert.deepEqual(await page.locator("#months tr > *").allTextContents(), [currentMonth,"3","1","33.3%","2"]);
   assert.match(await page.locator("#relay-note").textContent(), /included in Opened and can exceed Compared/);
-  assert.equal(requests.length, 4);
+  assert.equal(requests.length, 6);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   if (process.env.DASHBOARD_EVIDENCE_DIR) {
     await mkdir(process.env.DASHBOARD_EVIDENCE_DIR, {recursive:true});

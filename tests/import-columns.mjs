@@ -103,7 +103,22 @@ rejects(() => inspectColumns(null), "empty");
 rejects(() => inspectColumns("\uFEFF\n"), "empty");
 rejects(() => inspectColumns("x".repeat(1_000_001)), "tooLarge");
 rejects(() => inspectColumns("\ntrade_id,trade_id,gross,fees\n"), "header", 2);
-rejects(() => inspectColumns("trade_id,gross,fees, \n"), "header", 1);
+// Mapping uses named headers, but values, row widths and repair spans use source positions.
+const indexed = ',trade_id, ,gross,fees,""\n0,001,private,10,1,\n1,1,other,-2,0.25,tail';
+const indexedColumns = inspectColumns(indexed);
+assert.deepEqual(indexedColumns, inspectColumns(canonical));
+const indexedOptions = { columns: { candidate: indexedColumns }, includeTrades: true };
+assert.deepEqual(compareRuns(canonical, indexed, indexedOptions), compareRuns(canonical, canonical, { includeTrades: true }));
+rejects(() => compareRuns(canonical, indexed.replace("0.25,tail", "0.25"), indexedOptions), "shape", 3, "candidate");
+rejects(() => inspectColumns(",trade_id,gross,fees,fees"), "header", 1);
+rejects(() => inspectColumns(",gross,fees"), "header", 1);
+const missingId = ",ticker,gross,fees\n0,001,2,1";
+rejects(() => compareRuns(canonical, missingId, { columns: { candidate: inspectColumns(missingId) } }), "mapping", 1, "candidate");
+rejects(() => inspectColumns(indexed, { mapping: { ...indexedColumns.mapping, trade_id: " " } }), "mapping", 1);
+const indexedError = indexed.replace("other,-2", "other,bad");
+assert.throws(() => compareRuns(canonical, indexedError, indexedOptions), error =>
+  error.code === "gross" && error.line === 3 && cellValue(indexedError, error.cell) === "bad" &&
+  replaceCell(indexedError, error.cell, "-2", ",") === indexed);
 rejects(() => inspectColumns('"trade_id;gross;fees\n'), "syntax", 1);
 
 function configured(input, mapping, delimiter = ";") {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
+import { mock } from "node:test";
 import worker from "../metrics/worker.mjs";
 
 const sql = new DatabaseSync(":memory:");
@@ -67,21 +68,45 @@ async function months() {
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   const body = await response.json();
   assert.equal(body.relayTracking, true);
+  assert.equal(body.reportMonth, new Date().toISOString().slice(0, 7));
   return body.months;
 }
 
-assert.deepEqual(await months(), [{ month: "2000-01", opened: 7, completed: 3, relayOpened: null }]);
-assert.equal(sql.prepare("SELECT count(*) AS n FROM monthly_receipts").get().n, 0);
-sql.exec("DELETE FROM monthly_totals");
-sql.prepare("INSERT INTO monthly_totals VALUES (?, 2, 1)").run(month);
-assert.deepEqual(await months(), [{ month, opened: 2, completed: 1, relayOpened: 0 }]);
-sql.exec("DELETE FROM monthly_totals");
+function emptyMonth(month) { return { month, opened: 0, completed: 0, relayOpened: 0 }; }
+const legacy = { month: "2000-01", opened: 7, completed: 3, relayOpened: null };
 for (const key of [undefined, "", "Bearer ", "Bearer bad", "Basic " + env.REPORT_KEY]) {
   assert.equal((await report(key)).status, 401);
 }
 assert.equal((await worker.fetch(new Request(service + "/v1/report", {
   headers: { Authorization: "Bearer undefined" }
 }), { DB: env.DB })).status, 401);
+assert.equal(sql.prepare("SELECT count(*) AS n FROM monthly_totals").get().n, 1);
+assert.equal(sql.prepare("SELECT count(*) AS n FROM monthly_relay_totals").get().n, 0);
+assert.equal(sql.prepare("SELECT count(*) AS n FROM monthly_receipts").get().n, 1);
+
+// Read an empty December, refresh across the UTC year boundary, then skip February.
+mock.timers.enable({apis: ["Date"], now: Date.parse("2001-12-31T23:59:59Z")});
+try {
+  assert.deepEqual(await months(), [emptyMonth("2001-12"), legacy]);
+  mock.timers.tick(1000);
+  const january = [emptyMonth("2002-01"), emptyMonth("2001-12"), legacy];
+  assert.deepEqual(await months(), january);
+  assert.deepEqual(await months(), january);
+  mock.timers.setTime(Date.parse("2002-03-01T00:00:00Z"));
+  sql.exec("CREATE TRIGGER fail_observation BEFORE INSERT ON monthly_relay_totals BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+  assert.equal((await report("Bearer " + env.REPORT_KEY)).status, 503);
+  assert.equal(sql.prepare("SELECT count(*) AS n FROM monthly_totals WHERE month = '2002-03'").get().n, 0);
+  sql.exec("DROP TRIGGER fail_observation");
+  assert.deepEqual(await months(), [emptyMonth("2002-03"), ...january]);
+} finally {
+  mock.timers.reset();
+}
+assert.equal(sql.prepare("SELECT count(*) AS n FROM monthly_receipts").get().n, 0);
+assert.equal(sql.prepare("SELECT count(*) AS n FROM monthly_relay_receipts").get().n, 0);
+sql.exec("DELETE FROM monthly_totals; DELETE FROM monthly_relay_totals");
+sql.prepare("INSERT INTO monthly_totals VALUES (?, 2, 1)").run(month);
+assert.deepEqual(await months(), [{ month, opened: 2, completed: 1, relayOpened: 0 }]);
+sql.exec("DELETE FROM monthly_totals; DELETE FROM monthly_relay_totals");
 for (const [body, headers, path, status] of [
   [open, { Origin: "https://another.example" }, undefined, 403],
   [open, { Referer: origin + "/private-file" }, undefined, 403],
@@ -115,7 +140,8 @@ const cors = await worker.fetch(new Request(service + "/v1/event", {
 assert.equal(cors.status, 204);
 assert.equal(cors.headers.get("Access-Control-Allow-Origin"), origin);
 assert.equal(cors.headers.get("Access-Control-Allow-Credentials"), null);
-assert.deepEqual(await months(), []);
+assert.equal(sql.prepare("SELECT count(*) AS n FROM monthly_totals").get().n, 0);
+assert.deepEqual(await months(), [emptyMonth(month)]);
 
 const retry = body => post(body).then(async response => {
   assert.equal(response.status, 204);
@@ -177,4 +203,4 @@ sql.exec("DROP TABLE monthly_receipts");
 assert.equal((await post(open)).status, 503);
 assert.equal((await report("Bearer " + env.REPORT_KEY)).status, 503);
 sql.close();
-console.log("Metrics worker passed: additive migration preserves old data; relay first/open/complete ordering and retries count independently; relay is a subset of opens; atomic rollback; monthly receipt expiry preserves aggregates; exact private event schema and authenticated report.");
+console.log("Metrics worker passed: additive migration preserves old data; relay first/open/complete ordering and retries count independently; relay is a subset of opens; atomic rollback; monthly receipt expiry preserves aggregates; authenticated zero-month observations survive UTC rollover without receipts or gap backfill; exact private event schema and authenticated report.");
