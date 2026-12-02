@@ -26,7 +26,7 @@ async function selection(page) {
 }
 
 export async function verifyPairFiles(browser, device, compareUrl) {
-  const context = await browser.newContext({ ...device, locale: "ko-KR" });
+  const context = await browser.newContext({ ...device, viewport: {width: 320, height: 500}, locale: "ko-KR" });
   const errors = [];
   const requests = [];
   try {
@@ -44,13 +44,59 @@ export async function verifyPairFiles(browser, device, compareUrl) {
       return route.abort();
     });
 
-    await choosePairFiles(page, [baseline, candidate]);
+    const label = page.locator("#compare-pair-label");
+    const nearbySubmit = page.locator("#compare-pair-submit");
+    assert(await nearbySubmit.isHidden());
+    const pairStatus = page.locator("#compare-pair-status");
+    assert.equal(await label.innerText(), "거래 파일 선택");
+    const extra = payload("third.csv", "trade_id,gross,fees\nC,1,0");
+    await choosePairFiles(page, [baseline, candidate, extra]);
+    assert.deepEqual((await selection(page)).map(side => side.name), ["", ""]);
+    await choosePairFiles(page, [baseline]);
     await ready(page, "baseline", baseline.name);
+    assert.equal(await label.innerText(), "수정 원장 파일 선택");
+    assert(await nearbySubmit.isHidden());
+    assert.equal(await pairStatus.innerText(), "기준 원장 · " + baseline.name);
+    const first = await selection(page);
+    await choosePairFiles(page, [baseline, candidate, extra]);
+    assert.deepEqual(await selection(page), first);
+    await page.locator("#compare-swap").tap();
+    assert.equal(await label.innerText(), "기준 원장 파일 선택");
+    await choosePairFiles(page, [candidate]);
+    await ready(page, "baseline", candidate.name);
+    assert.equal(await label.innerText(), "두 원장 파일 교체");
+    assert.deepEqual((await selection(page)).map(side => side.name), [candidate.name, baseline.name]);
+    await page.locator("#compare-clear").tap();
+
+    // Selecting the next file from a different folder must work during an earlier device read.
+    await page.evaluate(() => {
+      const read = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = function () {
+        File.prototype.arrayBuffer = read;
+        return new Promise(resolve => { window.finishFirstRead = () => resolve(read.call(this)); });
+      };
+    });
+    await choosePairFiles(page, [baseline]);
+    await page.waitForFunction(() => typeof window.finishFirstRead === "function");
+    assert.equal(await label.innerText(), "수정 원장 파일 선택");
+    await choosePairFiles(page, [candidate]);
     await ready(page, "candidate", candidate.name);
+    assert.equal(await page.locator("#compare-submit").isDisabled(), true);
+    assert.equal(await nearbySubmit.isDisabled(), true);
+    await page.evaluate(() => window.finishFirstRead());
+    await ready(page, "baseline", baseline.name);
     assert.deepEqual((await selection(page)).map(side => side.name), [baseline.name, candidate.name]);
     assert.equal(await page.locator("#compare-results").isHidden(), true, "selection requires explicit comparison");
-    await page.locator("#compare-submit").tap();
+    assert.deepEqual(await page.locator("#compare-pair-roles dd").allTextContents(), [baseline.name, candidate.name]);
+    const buttonBox = await nearbySubmit.boundingBox();
+    const roleBox = await page.locator("#compare-pair-roles").boundingBox();
+    assert(roleBox.y >= 0 && buttonBox.y + buttonBox.height <= 500, "both role names and submit should fit without an extra scroll");
+    await nearbySubmit.tap();
     await page.locator("#compare-results").waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), "result-title");
+    const titleBox = await page.locator("#result-title").boundingBox();
+    assert(titleBox.y >= 0 && titleBox.y + titleBox.height <= 500, "the result is visible after tapping the nearby action");
+    assert(await nearbySubmit.isHidden());
     assert.deepEqual(await page.locator("#totals-rows [data-metric=net] td").allTextContents(), ["39.00", "34.00"]);
     assert.equal(await page.locator("[data-net-delta]").textContent(), "-5.00");
     await page.locator("#compare-share-jump").tap();
@@ -62,7 +108,7 @@ export async function verifyPairFiles(browser, device, compareUrl) {
 
     // A wrong nonzero count cannot replace either selected file or its existing result.
     const originalSelection = await selection(page);
-    for (const files of [[baseline], [baseline, candidate, payload("third.csv", "trade_id,gross,fees\nC,1,0")]]) {
+    for (const files of [[baseline], [baseline, candidate, extra]]) {
       await choosePairFiles(page, files);
       assert.equal(await page.locator("#compare-pair-file").getAttribute("aria-invalid"), "true");
       assert.deepEqual(await selection(page), originalSelection);
@@ -88,8 +134,11 @@ export async function verifyPairFiles(browser, device, compareUrl) {
     const korean = payload("PRIVATE_CP949.csv", Buffer.concat([
       Buffer.from("trade_id,gross,fees\nPRIVATE_"), Buffer.from([0x81, 0x41]), Buffer.from(",30,2\n")
     ]));
-    await choosePairFiles(page, [korean, candidate]);
+    await page.locator("#compare-clear").tap();
+    await choosePairFiles(page, [korean]);
     await page.locator("#baseline-retry-cp949").waitFor();
+    assert.equal(await label.innerText(), "수정 원장 파일 선택");
+    await choosePairFiles(page, [candidate]);
     await ready(page, "candidate", candidate.name);
     const retained = (await selection(page))[1];
     await page.locator("#baseline-retry-cp949").tap();
@@ -98,6 +147,34 @@ export async function verifyPairFiles(browser, device, compareUrl) {
     await page.locator("#compare-submit").tap();
     await page.locator("#compare-results").waitFor();
     assert.equal(await page.locator("[data-net-delta]").textContent(), "+6.00");
+
+    // An empty native control can still represent a pasted or corrected ledger.
+    await page.locator("#compare-clear").tap();
+    await page.locator("#candidate-paste summary").tap();
+    await page.locator("#candidate-text").fill(candidate.buffer.toString());
+    assert.equal(await label.innerText(), "기준 원장 파일 선택");
+    const draft = (await selection(page))[1];
+    await choosePairFiles(page, [baseline]);
+    await ready(page, "baseline", baseline.name);
+    assert.deepEqual((await selection(page))[1], draft);
+    assert.equal(await page.locator("#compare-pair-candidate-name").textContent(), "탭에 입력한 표");
+    await page.locator("#compare-submit").tap();
+    assert.equal(await page.locator("[data-net-delta]").innerText(), "-5.00");
+
+    await page.locator("#compare-clear").tap();
+    const malformed = payload("needs-repair.csv", baseline.buffer.toString().replace("30,2", "?,2"));
+    await choosePairFiles(page, [malformed]);
+    await ready(page, "baseline", malformed.name);
+    await page.locator("#compare-submit").tap();
+    await page.locator("#repair-value").fill("30");
+    await page.locator("#repair-apply").tap();
+    assert.equal(await label.innerText(), "수정 원장 파일 선택");
+    assert.equal(await page.locator("#baseline-file").inputValue(), "");
+    await choosePairFiles(page, [candidate]);
+    await ready(page, "candidate", candidate.name);
+    await page.locator("#compare-submit").tap();
+    assert.equal(await page.locator("[data-net-delta]").innerText(), "-5.00");
+    assert.equal(await page.locator("#baseline-copy-download").isVisible(), true, "the local correction stays downloadable");
 
     // Inject only the OS read failure, then recover through the ordinary individual picker.
     await page.evaluate(() => {
