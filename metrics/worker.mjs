@@ -109,16 +109,19 @@ async function reportResponse(request, env) {
     return new Response(null, { status: 401, headers: noStore });
   }
   try {
-    const [, , totals] = await env.DB.batch([
+    const reportMonth = new Date().toISOString().slice(0, 7);
+    const batch = await env.DB.batch([
       env.DB.prepare(prune),
       env.DB.prepare(pruneRelay),
-      env.DB.prepare(`SELECT t.month, t.opened, t.completed,
-                        CASE WHEN t.month = strftime('%Y-%m', 'now') THEN COALESCE(r.relay_opened, 0)
-                             ELSE r.relay_opened END AS relayOpened
+      env.DB.prepare(`INSERT INTO monthly_totals (month, opened, completed) VALUES (?1, 0, 0)
+                      ON CONFLICT (month) DO NOTHING`).bind(reportMonth),
+      env.DB.prepare(`INSERT INTO monthly_relay_totals (month, relay_opened) VALUES (?1, 0)
+                      ON CONFLICT (month) DO NOTHING`).bind(reportMonth),
+      env.DB.prepare(`SELECT t.month, t.opened, t.completed, r.relay_opened AS relayOpened
                       FROM monthly_totals t LEFT JOIN monthly_relay_totals r ON r.month = t.month
                       ORDER BY t.month DESC`)
     ]);
-    return Response.json({ months: totals.results, relayTracking: true }, { headers: noStore });
+    return Response.json({ months: batch.at(-1).results, reportMonth, relayTracking: true }, { headers: noStore });
   } catch {
     return new Response(null, { status: 503, headers: noStore });
   }

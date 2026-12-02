@@ -88,10 +88,13 @@ function startDashboard() {
               && Number.isSafeInteger(row.completed) && row.completed >= 0 && row.completed <= row.opened
               && (row.relayOpened == null || (Number.isSafeInteger(row.relayOpened) && row.relayOpened >= 0 && row.relayOpened <= row.opened)))) throw new Error("invalid report");
           months = data.months.slice();
-          const current = new Date().toISOString().slice(0, 7);
-          if (!months.some(row => row.month === current)) months.push({month: current, opened: 0, completed: 0, relayOpened: data.relayTracking === true ? 0 : null});
+          if (data.reportMonth === undefined) {
+            // Older collectors only return months with activity.
+            const current = new Date().toISOString().slice(0, 7);
+            if (!months.some(row => row.month === current)) months.push({month: current, opened: 0, completed: 0, relayOpened: data.relayTracking === true ? 0 : null});
+          } else if (!months.some(row => row.month === data.reportMonth)) throw new Error("missing report month");
           months.sort((a, b) => b.month.localeCompare(a.month));
-          state = data.months.length ? "ready" : "empty";
+          state = months.some(row => row.opened > 0) ? "ready" : "empty";
         }
       } catch {
         state = "failed";
