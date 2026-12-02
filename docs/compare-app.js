@@ -4,7 +4,7 @@
   const copy = {
     en: {
       skip: "Skip to comparison", back: "← Audit one ledger", title: "Compare backtest runs",
-      intro: "Match trades by ID to see where net P&L changed. Both CSVs are processed in this tab.",
+      intro: "Match trades by ID to see where net P&L changed. Both files are processed in this tab.",
       format: "File format and sample downloads", offlineFormat: "File format and sample locations",
       offlineKoreanExampleHelp: "In the file chooser, start in the folder containing compare.html and select the files at the paths below. For the Korean pair, choose “Reopen as CP949” for the baseline. Net P&L falls from 39.00 to 34.00 (−5.00).",
       columns: "Check columns and amount format", columnsNeeded: "Choose columns to continue", separator: "Column separator",
@@ -52,11 +52,14 @@
       baseDownload: "Baseline CSV", candDownload: "Candidate CSV", baseline: "Baseline", candidate: "Candidate",
       shareResult: "Share this result", nextFile: side => "Choose the " + side.toLowerCase() + " file, or paste its table.",
       file: "Choose a CSV or TSV file", paste: "Or paste a table with column names", compare: "Compare runs", sample: "Try the example", sampleTab: "Open example in new tab", clear: "Clear",
-      pairFile: "Choose both trade files together",
-      pairHelp: "The first file listed becomes the baseline, the second the candidate. Check the filenames below and swap roles if needed before comparing.",
-      pairCount: "Choose two files together, or open them one at a time in the fields below.",
-      pairAssigned: "Both files selected. Check their roles below, then compare.",
-      pairUnavailable: "These files could not be assigned together. Your current inputs and comparison have been kept. Use the individual file controls below.",
+      pairFile: "Choose trade files", pairNext: side => "Choose the " + side.toLowerCase() + " file", pairReplace: "Replace both trade files",
+      pairHelp: "Pick the baseline file first. If you choose two together, the first file listed becomes the baseline.",
+      pairContinueHelp: "Choose the remaining file here, even from another folder. Selecting two files replaces both ledgers in baseline–candidate order.",
+      pairReplaceHelp: "Choose the baseline first and the candidate second. To replace just one file, use its field below.",
+      pairCount: "Choose up to two files at a time.", pairFull: "Both ledgers already have input. To change one file, use its field below.",
+      pairDraft: "Table in this tab", pairEdited: "Edited in this tab",
+      pairAssigned: "Check the filenames below. If their roles are reversed, use Swap baseline and candidate before comparing.",
+      pairUnavailable: "Use the individual file controls below. Your current inputs and comparison have been kept.",
       swap: "Swap baseline and candidate", swapped: "Baseline and candidate swapped.",
       swappedResult: delta => "Baseline and candidate swapped. Net P&L change is now " + delta + ".",
       netChange: "Change in net P&L", direction: "Candidate minus baseline, after fees.",
@@ -117,7 +120,7 @@
     },
     ko: {
       skip: "비교로 건너뛰기", back: "← 거래 원장 검토", title: "두 백테스트 비교",
-      intro: "거래 ID를 맞춰 어떤 거래에서 순손익 차이가 생겼는지 살펴봅니다. 두 CSV 모두 이 탭에서 처리합니다.",
+      intro: "거래 ID를 맞춰 어떤 거래에서 순손익 차이가 생겼는지 살펴봅니다. 두 파일은 이 탭에서 처리합니다.",
       format: "파일 형식과 예제 다운로드", offlineFormat: "파일 형식과 예제 위치",
       offlineKoreanExampleHelp: "파일 선택기에서 compare.html이 있는 폴더를 열고 아래 경로의 파일을 고르세요. 한글 기준 파일은 ‘CP949로 다시 열기’를 누르세요. 한글 예제의 순손익은 39.00에서 34.00으로 줄어듭니다(−5.00).",
       columns: "연결된 열과 금액 형식 확인", columnsNeeded: "비교할 열을 선택하세요", separator: "열 구분 문자",
@@ -165,11 +168,14 @@
       baseDownload: "기준 CSV", candDownload: "수정 CSV", baseline: "기준 원장", candidate: "수정 원장",
       shareResult: "이 결과 공유", nextFile: side => side + " 파일을 선택하거나 표를 붙여넣으세요.",
       file: "CSV 또는 TSV 파일 선택", paste: "또는 열 이름을 포함한 표 붙여넣기", compare: "두 원장 비교", sample: "예제로 비교", sampleTab: "새 탭에서 예제 보기", clear: "지우기",
-      pairFile: "거래 파일 두 개 함께 선택",
-      pairHelp: "첫 파일은 기준, 두 번째는 수정 원장으로 엽니다. 아래 파일명이 반대면 ‘기준·수정 바꾸기’를 누르세요.",
-      pairCount: "파일을 두 개 선택하세요. 하나씩 열려면 아래 기준·수정 원장에서 선택하세요.",
-      pairAssigned: "두 파일을 선택했습니다. 아래 역할을 확인한 뒤 비교하세요.",
-      pairUnavailable: "두 파일을 함께 배정하지 못했습니다. 기존 입력과 비교 결과는 유지됩니다. 아래에서 파일을 각각 선택하세요.",
+      pairFile: "거래 파일 선택", pairNext: side => side + " 파일 선택", pairReplace: "두 원장 파일 교체",
+      pairHelp: "하나씩 열 때는 기준 원장부터 선택하세요. 두 파일을 함께 열면 목록의 첫 파일이 기준입니다.",
+      pairContinueHelp: "나머지 파일이 다른 폴더에 있어도 여기서 이어서 선택하세요. 두 개를 함께 고르면 기준·수정 순서로 두 원장을 교체합니다.",
+      pairReplaceHelp: "첫 파일은 기준, 두 번째는 수정 원장으로 엽니다. 하나만 바꾸려면 아래에서 해당 원장의 파일을 선택하세요.",
+      pairCount: "파일은 한 번에 두 개까지 선택하세요.", pairFull: "양쪽 원장에 입력이 있습니다. 하나만 바꾸려면 아래에서 해당 원장의 파일을 선택하세요.",
+      pairDraft: "탭에 입력한 표", pairEdited: "탭에서 수정한 원장",
+      pairAssigned: "아래 파일명을 확인하세요. 순서가 반대면 비교하기 전에 ‘기준·수정 바꾸기’를 누르세요.",
+      pairUnavailable: "아래에서 해당 원장의 파일을 선택하세요. 기존 입력과 비교 결과는 유지됩니다.",
       swap: "기준·수정 바꾸기", swapped: "기준 원장과 수정 원장을 바꿨습니다.",
       swappedResult: delta => "기준 원장과 수정 원장을 바꿨습니다. 순손익 변화는 " + delta + "입니다.",
       netChange: "순손익 변화", direction: "수정 원장의 순손익에서 기준 원장의 순손익을 뺀 값입니다.",
@@ -294,37 +300,69 @@
     }
   }
   get("compare-pair").hidden = !supportsPairFiles();
+  function hasLedgerInput(side) {
+    const input = inputs[side];
+    return Boolean(input.file.files.length || input.text.textLength || input.failure);
+  }
   function pairMessages() {
-    get("compare-pair-status").textContent = terms[pairStatus] ?? "";
-    if (pairStatus === "pairCount" || pairStatus === "pairUnavailable") pairFile.setAttribute("aria-invalid", "true");
+    const empty = sides.filter(side => !hasLedgerInput(side));
+    let label = terms.pairFile, help = terms.pairHelp;
+    let status = terms[pairStatus] ?? "";
+    if (empty.length === 1) {
+      label = terms.pairNext(terms[empty[0]]);
+      help = terms.pairContinueHelp;
+      if (pairStatus === "pairStarted") {
+        const chosen = sides.find(hasLedgerInput);
+        const input = inputs[chosen];
+        if (input.failure) status = terms[input.failure.code];
+        else if (input.file.files.length) status = terms[chosen] + " · " + input.file.files[0].name;
+      }
+    } else if (!empty.length) {
+      label = terms.pairReplace;
+      help = terms.pairReplaceHelp;
+    }
+    const quickCompare = pairStatus === "pairAssigned" && !result && !failure && !sides.some(side => inputs[side].failure);
+    get("compare-pair-ready").hidden = !quickCompare;
+    pairFile.setAttribute("aria-describedby", quickCompare ? "compare-pair-roles" : "compare-pair-help compare-pair-status");
+    for (const side of sides) {
+      const input = inputs[side];
+      const name = input.file.files[0]?.name ?? (input.status === "edited" ? terms.pairEdited : terms.pairDraft);
+      get("compare-pair-" + side + "-name").textContent = quickCompare ? name : "";
+    }
+    get("compare-pair-label").textContent = label;
+    get("compare-pair-help").textContent = help;
+    get("compare-pair-help").hidden = quickCompare;
+    get("compare-pair-status").textContent = quickCompare ? "" : status;
+    if (["pairCount", "pairFull", "pairUnavailable"].includes(pairStatus)) pairFile.setAttribute("aria-invalid", "true");
     else pairFile.removeAttribute("aria-invalid");
   }
   function loadPair() {
     const files = Array.from(pairFile.files);
     pairFile.value = "";
     if (!files.length) return;
-    if (files.length !== 2) {
-      pairStatus = "pairCount";
+    const target = files.length === 1 ? sides.filter(side => !hasLedgerInput(side)).slice(0, 1) : sides;
+    if (files.length !== target.length) {
+      pairStatus = target.length ? "pairCount" : "pairFull";
       pairMessages();
       return;
     }
-    const previous = sides.map(side => inputs[side].file.files);
+    const previous = target.map(side => inputs[side].file.files);
     try {
       const selections = files.map(fileList);
-      for (const [index, side] of sides.entries()) {
+      for (const [index, side] of target.entries()) {
         inputs[side].file.files = selections[index];
         if (!matchesFiles(inputs[side].file, selections[index])) throw new Error("File selection was not assigned");
       }
     } catch {
-      for (const [index, side] of sides.entries()) {
+      for (const [index, side] of target.entries()) {
         if (!matchesFiles(inputs[side].file, previous[index])) inputs[side].file.files = previous[index];
       }
       pairStatus = "pairUnavailable";
       pairMessages();
       return;
     }
-    for (const side of sides) loadFile(side);
-    pairStatus = "pairAssigned";
+    for (const side of target) loadFile(side);
+    pairStatus = sides.every(hasLedgerInput) ? "pairAssigned" : "pairStarted";
     pairMessages();
   }
   pairFile.addEventListener("change", loadPair);
@@ -691,14 +729,12 @@
     const reading = sides.some(side => inputs[side].status === "reading");
     const busy = reading || settingsStatus === "columnSettingsReading";
     get("compare-submit").disabled = busy;
+    get("compare-pair-submit").disabled = busy;
     swapButton.disabled = busy;
-    const hasLedgerInput = sides.some(side => {
-      const input = inputs[side];
-      return input.text.textLength || input.file.files.length || input.failure;
-    });
-    swapButton.hidden = !hasLedgerInput;
-    get("compare-sample").hidden = hasLedgerInput;
-    get("compare-sample-tab").hidden = !hasLedgerInput;
+    const hasInput = sides.some(hasLedgerInput);
+    swapButton.hidden = !hasInput;
+    get("compare-sample").hidden = hasInput;
+    get("compare-sample-tab").hidden = !hasInput;
     get("compare-swap-status").textContent = showSwapNotice
       ? result ? terms.swappedResult(signed(result.netDelta)) : terms.swapped
       : "";

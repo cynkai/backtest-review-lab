@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#faf9f4" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1d1d1a" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="Match trades from two backtest runs and see which trades changed net P&amp;L. Both CSVs are processed in your browser.">
+  <meta name="description" content="Match trades from two backtest runs and see which trades changed net P&amp;L. Both files are processed in your browser.">
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=11">
+  <link rel="stylesheet" href="compare.css?v=12">
   <link rel="stylesheet" href="compare-share.css?v=8">
   <script defer src="ledger-core.js?v=7"></script>
   <script defer src="column-settings.js?v=3"></script>
@@ -19,7 +19,7 @@
   <script defer src="result-link.js?v=2"></script>
   <script defer src="compare-share.js?v=12"></script>
   <script defer src="pilot-metrics.js?v=3"></script>
-  <script defer src="compare-app.js?v=20"></script>
+  <script defer src="compare-app.js?v=21"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -34,17 +34,24 @@
     <header class="case-head">
       <a class="ledger-back" id="compare-back" href="ledger.html?lang=en" data-label="back">← Audit one ledger</a>
       <h1 data-label="title">Compare backtest runs</h1>
-      <p class="howto" data-label="intro">Match trades by ID to see where net P&amp;L changed. Both CSVs are processed in this tab.</p>
+      <p class="howto" data-label="intro">Match trades by ID to see where net P&amp;L changed. Both files are processed in this tab.</p>
     </header>
     <noscript>Enable JavaScript to compare runs. 두 백테스트를 비교하려면 자바스크립트를 켜세요.</noscript>
     <form id="compare-form" autocomplete="off">
       <div id="compare-pair" hidden>
         <div class="compare-pair-control">
-          <label class="action secondary" for="compare-pair-file" data-label="pairFile">Choose both trade files together</label>
+          <label class="action secondary" for="compare-pair-file" id="compare-pair-label">Choose trade files</label>
           <input type="file" id="compare-pair-file" multiple accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" aria-describedby="compare-pair-help compare-pair-status">
         </div>
-        <p id="compare-pair-help" class="fine" data-label="pairHelp">The first file listed becomes the baseline, the second the candidate. Check the filenames below and swap roles if needed before comparing.</p>
+        <p id="compare-pair-help" class="fine">Pick the baseline file first. If you choose two together, the first file listed becomes the baseline.</p>
         <p id="compare-pair-status" class="fine" role="status"></p>
+        <div id="compare-pair-ready" hidden>
+          <dl id="compare-pair-roles">
+            <dt data-label="baseline">Baseline</dt><dd id="compare-pair-baseline-name"></dd>
+            <dt data-label="candidate">Candidate</dt><dd id="compare-pair-candidate-name"></dd>
+          </dl>
+          <button type="submit" class="action" id="compare-pair-submit" data-label="compare" aria-describedby="compare-pair-roles">Compare runs</button>
+        </div>
       </div>
       <div class="compare-columns">
         <fieldset>
