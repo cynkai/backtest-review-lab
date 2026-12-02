@@ -25,6 +25,15 @@ async function compareFiles(page, gross, fee = 1) {
   await page.locator("#compare-results").waitFor();
 }
 
+async function assertKakaoActionsFit(page) {
+  const actions = page.locator("#share-kakao-native, #share-kakao-copy");
+  const inside = await actions.evaluateAll(buttons => buttons.map(button => {
+    const box = button.getBoundingClientRect();
+    return box.width > 0 && box.height >= 44 && box.x >= 0 && box.right <= innerWidth && box.y >= 0 && box.bottom <= innerHeight;
+  }));
+  assert.deepEqual(inside, [true, true], "both Kakao actions fit the 320 × 500 share view");
+}
+
 async function downloadCard(page) {
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#share-image").click()]);
   const chunks = [];
@@ -34,7 +43,89 @@ async function downloadCard(page) {
   return png;
 }
 
+// Exercise the ZIP offline with a clipboard that can delay or deny an explicit write.
+async function verifyEarlierCopy(browser, device) {
+  const context = await browser.newContext({ ...device, serviceWorkers: "block" });
+  const requests = [];
+  try {
+    await context.route(/^https?:/, route => { requests.push(route.request().url()); return route.abort(); });
+    await context.addInitScript(() => {
+      window.copyMode = "ready";
+      Object.defineProperties(navigator, {
+        clipboard: { value: { writeText: async value => {
+          if (window.copyMode === "denied") throw new Error("Clipboard denied");
+          if (window.copyMode === "pending") await new Promise(resolve => { window.finishCopy = resolve; });
+          window.lastCopy = value;
+        } } },
+        canShare: { value: () => true },
+        share: { value: async () => { throw new DOMException("Cancelled", "AbortError"); } }
+      });
+    });
+    const page = await context.newPage();
+    await page.goto(new URL("../docs/compare.html?lang=ko", import.meta.url).href);
+    await compareFiles(page, 32101, 19);
+    await page.locator("#compare-share-jump").click();
+    const hide = page.locator("#share-hide-amounts");
+    const reminder = page.locator("#share-recopy");
+    const update = page.locator("#share-kakao-recopy");
+    await page.locator("#share-kakao-native").click();
+    await hide.check();
+    assert(await reminder.isHidden(), "native cancel alone leaves no copy");
+    await hide.uncheck();
+
+    await page.evaluate(() => { window.copyMode = "pending"; });
+    await page.locator("#share-kakao-copy").click();
+    await hide.check();
+    assert(await page.locator("#share-link-copy").isDisabled(), "no overlapping write from a redrawn panel");
+    await page.evaluate(() => { window.copyMode = "ready"; window.finishCopy(); });
+    await reminder.waitFor();
+    const exact = await page.evaluate(() => window.lastCopy);
+    assert.match(exact, /via=kakao#v1\./);
+    await page.locator('[data-language="en"]').click();
+    await page.locator("#share-kakao-native").click();
+    assert.match(await reminder.innerText(), /earlier link or summary/);
+    assert.equal(await page.evaluate(() => window.lastCopy), exact);
+    await hide.uncheck();
+    assert(await reminder.isHidden());
+    await hide.check();
+    await page.evaluate(() => { window.copyMode = "denied"; });
+    await update.click();
+    const manual = page.locator("#share-link-preview");
+    const safe = await manual.inputValue();
+    assert.match(safe, /^https:\/\/cynkai\.github\.io\/backtest-review-lab\/result\.html\?lang=en&via=kakao#v2\.counts\./);
+    assert(await manual.isVisible() && await reminder.isVisible());
+    assert.equal(await page.evaluate(() => window.lastCopy), exact, "selecting a fallback does not overwrite the clipboard");
+    await page.evaluate(() => { window.copyMode = "ready"; });
+    await update.click();
+    assert.equal(await page.evaluate(() => window.lastCopy), safe);
+    assert(await reminder.isHidden());
+    assert.match(await page.locator("#share-link-status").innerText(), /KakaoTalk link copied/);
+
+    await hide.uncheck();
+    await page.evaluate(() => { window.copyMode = "denied"; });
+    await page.locator("#share-copy").click();
+    assert(await page.locator("#share-preview").isVisible());
+    await compareFiles(page, 1001, 1);
+    await page.locator("#compare-share-jump").click();
+    await hide.check();
+    assert(await reminder.isVisible(), "an earlier manual exact summary may still be in the clipboard");
+    await page.evaluate(() => { window.copyMode = "ready"; });
+    await page.locator("#share-link-copy").click();
+    assert(await reminder.isHidden(), "explicit safe standard link copy also replaces earlier contents");
+    const standard = new URL(await page.evaluate(() => window.lastCopy));
+    assert.equal(standard.origin + standard.pathname, publicSite + "result.html");
+    assert.deepEqual([...standard.searchParams], [["lang", "en"]]);
+    const [preview] = await Promise.all([context.waitForEvent("page"), page.locator("#share-link-open").click()]);
+    await preview.locator("#result-summary").waitFor();
+    assert.equal(preview.url(), new URL("../docs/result.html" + standard.search + standard.hash, import.meta.url).href);
+    assert.equal(await preview.locator("#result-delta-value").innerText(), "Decreased");
+    assert.equal(await preview.evaluate(() => window.opener), null);
+    assert.deepEqual(requests, []);
+  } finally { await context.close(); }
+}
+
 export async function verifyDirectionShare(browser, device, baseUrl) {
+  await verifyEarlierCopy(browser, device);
   const context = await browser.newContext({ ...device, locale: "ko-KR", serviceWorkers: "block" });
   const errors = [];
   const readers = [];
@@ -50,14 +141,18 @@ export async function verifyDirectionShare(browser, device, baseUrl) {
       });
     });
     const from = await context.newPage();
+    await from.setViewportSize({ width: 320, height: 500 });
     await from.goto(new URL(compare, baseUrl).href);
     await compareFiles(from, 81749, 19);
     await from.locator("#compare-share-jump").click();
+    await assertKakaoActionsFit(from);
     await from.locator("#share-currency").selectOption("KRW");
     const exact = await from.locator("#share-link-open").getAttribute("href");
     assert.match(exact, /#v1\.KRW\.1\.8173000/);
     const exactPng = await downloadCard(from);
     await from.locator("#share-hide-amounts").check();
+    await from.locator("#compare-share-jump").click();
+    await assertKakaoActionsFit(from);
     const counts = publicSite + "result.html?lang=ko#v2.counts.down.1.1.end";
     assert.equal(await from.locator("#share-link-open").getAttribute("href"), counts);
     const plainPng = await downloadCard(from);
@@ -156,7 +251,7 @@ export async function verifyDirectionShare(browser, device, baseUrl) {
     assert.equal(new URL(recipient.url()).searchParams.get("share"), "direction");
     await recipient.reload();
     assert.equal(new URL(recipient.url()).searchParams.get("share"), "direction");
-    await recipient.setViewportSize({ width: 320, height: 640 });
+    await recipient.setViewportSize({ width: 320, height: 500 });
     for (const [side, values] of [["baseline", [10, 20]], ["candidate", [50, 70, 90]]]) {
       const name = "RECEIVER_B_" + side + ".csv";
       const csv = "trade_id,gross,fees\n" + values.map((value, index) => "B_ONLY_" + index + "," + value + ",1").join("\n");
@@ -169,11 +264,7 @@ export async function verifyDirectionShare(browser, device, baseUrl) {
     await recipient.locator("#compare-share-jump").click();
     assert.equal(await recipient.locator("#share-hide-amounts").isChecked(), true);
     assert.equal(await recipient.locator("#share-link-groups").isChecked(), false);
-    const actionsFit = await recipient.locator("#share-kakao-native, #share-kakao-copy").evaluateAll(buttons => buttons.map(button => {
-      const box = button.getBoundingClientRect();
-      return box.x >= 0 && box.right <= innerWidth && box.y >= 0 && box.bottom <= innerHeight;
-    }));
-    assert.deepEqual(actionsFit, [true, true], "default Kakao actions fit the 320 × 640 viewport after opening share");
+    await assertKakaoActionsFit(recipient);
     const relay = publicSite + "result.html?lang=en&via=kakao#v2.counts.up.2.3.end";
     await recipient.locator("#share-kakao-copy").click();
     assert.equal(await recipient.evaluate(() => window.relayCopied), relay);
@@ -200,6 +291,8 @@ export async function verifyDirectionShare(browser, device, baseUrl) {
 
     // An explicit override survives language rerenders and another comparison.
     await recipient.locator("#share-hide-amounts").uncheck();
+    await recipient.locator("#compare-share-jump").click();
+    await assertKakaoActionsFit(recipient);
     assert.equal(await recipient.locator("#share-currency").inputValue(), "");
     assert.match(await recipient.locator("#share-link-open").getAttribute("href"), /#v1\./);
     await recipient.locator('[data-language="ko"]').click();

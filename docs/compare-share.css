@@ -67,3 +67,10 @@
 #share-link-preview { min-height: 5rem; overflow-wrap: anywhere; margin-top: .65rem; }
 #share-link-status:not(:empty) { margin-top: .4rem; }
 #share-kakao-help { margin-top: 1rem; }
+
+#share-recopy {
+  margin-block: .65rem;
+  border-inline-start: 2px solid var(--ink);
+  padding-inline-start: .75rem;
+}
+#share-recopy .action { margin-top: .35rem; min-height: 2.75rem; }

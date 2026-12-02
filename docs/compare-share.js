@@ -5,8 +5,9 @@
   const words = {
     en: {
       currency: "Account currency", chooseCurrency: "Choose currency", currencyHelp: "Choose the unit used by both files. This labels the amounts without converting them.",
-      title: "Share the comparison", note: "The preview contains your aggregate amounts and trade counts. Review it before sharing.",
+      title: "Share the comparison", note: "Anyone with the link can see the amounts and trade counts below.",
       hideAmounts: "Hide amounts", hiddenScope: "Share only the direction of the net P&L change and trade counts in links, images and text.",
+      copiedAmounts: "If you copied the earlier link or summary, it still includes amounts. Copy the updated link before pasting into your chat.", recopy: "Copy KakaoTalk link with amounts hidden",
       sharedPreview: "Preview of your comparison", forwardNote: "Anyone with the link can view and forward this summary.",
       hiddenUnits: "Net P&L after fees · amounts hidden", up: "Increased", down: "Decreased", flat: "Unchanged",
       groupCounts: "Include counts of added, removed and matched trades", hiddenAlt: "Share image showing the direction of the net P&L change and trade counts. The same details appear in Preview text.",
@@ -17,7 +18,7 @@
       imageHelp: "Choose KakaoTalk in the share sheet, then a chat. If it is missing, save the image and attach that file in KakaoTalk.",
       textHelp: "Choose KakaoTalk in the share sheet, then a chat. You can also copy the summary and paste it into your chat.",
       localHelp: "Save the image and attach that file in KakaoTalk, or copy the summary and paste it into a chat.",
-      linkNote: "Anyone with this link can see and forward these figures. It contains no trade rows, IDs or filenames. The figures are stored in the link itself.",
+      linkNote: "The figures travel with the link when it’s forwarded. Trade rows, IDs and filenames stay private.",
       groups: "Include added, removed and shared trade totals", linkCopy: "Copy standard link", linkNative: "Share standard link…", linkOpen: "Open recipient preview ↗", linkPreview: "Result link", linkCopied: "Standard link copied.", linkFallback: "Select and copy the link below, then paste it into your chat.", linkHelp: "The recipient can open the results without your files, then compare their own files.", otherExports: "Image and text exports include the grouped totals below.",
       kakaoNative: "Share KakaoTalk link…", kakaoChoose: "Choose KakaoTalk in the share sheet.",
       kakaoFailed: "Sharing did not finish. Copy the KakaoTalk link below and paste it into your chat.",
@@ -31,8 +32,9 @@
     },
     ko: {
       currency: "계좌 통화", chooseCurrency: "통화 선택", currencyHelp: "두 원장의 통화를 고르세요. 금액을 환산하지 않고 통화 단위를 표시합니다.",
-      title: "비교 결과 공유", note: "미리보기에 집계 금액과 거래 수가 담깁니다. 공유할 내용을 확인하세요.",
+      title: "비교 결과 공유", note: "링크를 가진 사람은 아래 집계 금액과 거래 수를 볼 수 있습니다.",
       hideAmounts: "금액 숨기기", hiddenScope: "링크, 이미지, 복사할 요약에 순손익의 변화 방향과 거래 수만 담습니다.",
+      copiedAmounts: "앞선 링크나 요약을 복사했다면 그 내용에는 금액이 남아 있습니다. 채팅방에 붙여넣기 전에 새 링크를 복사하세요.", recopy: "금액 숨긴 카톡 링크 복사",
       sharedPreview: "내 비교 결과 미리보기", forwardNote: "링크를 가진 사람은 이 요약을 보고 다시 전달할 수 있습니다.",
       hiddenUnits: "수수료 차감 후 순손익 · 금액 비공개", up: "증가", down: "감소", flat: "변동 없음",
       groupCounts: "추가·제외·공통 거래 건수도 포함", hiddenAlt: "순손익의 변화 방향과 거래 수가 담긴 공유 이미지입니다. 복사할 내용 보기에서도 확인할 수 있습니다.",
@@ -43,7 +45,7 @@
       imageHelp: "공유 창에서 카카오톡과 보낼 채팅방을 고르세요. 카카오톡이 없으면 이미지를 저장한 뒤 채팅방에서 해당 파일을 첨부하세요.",
       textHelp: "공유 창에서 카카오톡과 보낼 채팅방을 고르세요. 요약을 복사해 채팅방에 붙여넣을 수도 있습니다.",
       localHelp: "이미지를 저장한 뒤 카카오톡 채팅방에서 해당 파일을 첨부하거나, 요약을 복사해 붙여넣으세요.",
-      linkNote: "링크를 가진 사람은 이 수치를 보고 다시 전달할 수 있습니다. 거래 행·식별자·파일명은 포함하지 않습니다. 공유할 수치는 링크 자체에 담깁니다.",
+      linkNote: "링크를 전달하면 그 안에 담긴 수치도 함께 전달됩니다. 거래 행·식별자·파일명은 포함되지 않습니다.",
       groups: "추가·제외·공통 거래의 건수와 변화 금액도 포함", linkCopy: "일반 링크 복사", linkNative: "일반 링크 공유…", linkOpen: "받는 사람 화면 미리보기 ↗", linkPreview: "결과 링크", linkCopied: "일반 링크를 복사했습니다.", linkFallback: "아래 링크를 선택해 복사한 뒤 채팅방에 붙여넣으세요.", linkHelp: "받은 사람은 파일 없이 결과를 열고, 바로 자기 파일로 비교할 수 있습니다.", otherExports: "이미지와 텍스트 요약에는 아래의 그룹별 집계도 포함됩니다.",
       kakaoNative: "카톡용 링크 공유…", kakaoChoose: "공유 창에서 카카오톡을 고르세요.",
       kakaoFailed: "공유를 마치지 못했습니다. 아래 카톡용 링크를 복사해 채팅방에 붙여넣으세요.",
@@ -60,8 +62,33 @@
   let imageUrl;
   let currency = "";
   let sharePending = false;
+  let clipboardPending = false;
+  let lastCopyMayContainAmounts = false;
   let includeGroups = false;
   let hideAmounts = new URLSearchParams(globalThis.location.search).get("share") === "direction";
+
+  function syncClipboardControls() {
+    const host = document.getElementById("compare-share");
+    for (const button of host.querySelectorAll("[data-copy-result]")) button.disabled = clipboardPending;
+    const reminder = host.querySelector("#share-recopy");
+    if (!reminder) return;
+    reminder.hidden = !(hideAmounts && lastCopyMayContainAmounts);
+    host.querySelector("#share-hide-amounts").setAttribute("aria-describedby",
+      reminder.hidden ? "share-amount-note" : "share-amount-note share-recopy-note");
+  }
+
+  async function writeResultCopy(text, includesAmounts) {
+    clipboardPending = true;
+    syncClipboardControls();
+    try {
+      await navigator.clipboard.writeText(text);
+      // The disclosure mode is enough to warn about earlier copies across comparisons.
+      lastCopyMayContainAmounts = includesAmounts;
+    } finally {
+      clipboardPending = false;
+      syncClipboardControls();
+    }
+  }
 
   function supportedShare(payload) {
     if (typeof navigator.share !== "function") return false;
@@ -253,17 +280,22 @@
       hideAmounts = checked;
       refresh("share-hide-amounts");
     }), amountNote);
-    if (!hideAmounts) body.append(currencyField(terms, refresh));
+    const reminder = element("div");
+    reminder.id = "share-recopy";
+    const previousCopy = element("p", terms.copiedAmounts, "fine");
+    previousCopy.id = "share-recopy-note";
+    previousCopy.setAttribute("role", "status");
+    const recopy = element("button", terms.recopy, "action secondary");
+    recopy.id = "share-kakao-recopy";
+    recopy.type = "button";
+    recopy.setAttribute("aria-describedby", previousCopy.id);
+    reminder.append(previousCopy, recopy);
+    body.append(reminder);
     const previewHeading = element("h3", terms.sharedPreview, "share-link-heading");
     previewHeading.id = "share-link-heading";
     body.append(previewHeading);
     const linkNote = element("p", hideAmounts ? terms.forwardNote : terms.linkNote, "fine");
     linkNote.id = "share-link-disclosure";
-    body.append(linkNote);
-    body.append(checkbox("share-link-groups", hideAmounts ? terms.groupCounts : terms.groups, includeGroups, linkNote.id, checked => {
-      includeGroups = checked;
-      refresh("share-link-groups");
-    }));
     const overview = element("dl", undefined, "share-overview");
     overview.id = "share-link-overview";
     overview.setAttribute("aria-labelledby", previewHeading.id);
@@ -311,7 +343,9 @@
     linkNative.disabled = sharePending;
     const linkOpen = element("a", terms.linkOpen, "action secondary");
     linkOpen.id = "share-link-open";
-    linkOpen.href = data.link;
+    const publicLink = new URL(data.link);
+    linkOpen.href = location.protocol === "file:"
+      ? new URL("result.html" + publicLink.search + publicLink.hash, location.href).href : data.link;
     linkOpen.target = "_blank";
     linkOpen.rel = "noopener noreferrer";
     kakaoActions.append(kakaoNative, kakaoCopy);
@@ -327,7 +361,13 @@
     linkPreview.setAttribute("aria-label", terms.linkPreview);
     linkPreview.spellcheck = false;
     linkPreview.hidden = true;
-    body.append(kakaoActions, linkStatus, linkPreview, kakaoHelp, linkActions, element("p", terms.linkHelp, "fine"));
+    body.append(kakaoActions, linkStatus, linkPreview, linkNote, kakaoHelp);
+    if (!hideAmounts) body.append(currencyField(terms, refresh));
+    body.append(checkbox("share-link-groups", hideAmounts ? terms.groupCounts : terms.groups, includeGroups, linkNote.id, checked => {
+      includeGroups = checked;
+      refresh("share-link-groups");
+    }));
+    body.append(linkActions, element("p", terms.linkHelp, "fine"));
     let linkAction = 0;
     function startLinkAction(actions) {
       actions.after(linkStatus, linkPreview);
@@ -335,26 +375,34 @@
       linkPreview.hidden = true;
       return ++linkAction;
     }
+    function offerManualCopy(field) {
+      if (!data.hideAmounts) {
+        lastCopyMayContainAmounts = true;
+        syncClipboardControls();
+      }
+      field.focus();
+      field.select();
+    }
     function selectLink(url, message) {
       linkStatus.textContent = message;
       linkPreview.value = url;
       linkPreview.hidden = false;
-      linkPreview.focus();
-      linkPreview.select();
+      offerManualCopy(linkPreview);
     }
     async function copyLink(url, copiedMessage, actions) {
-      if (current !== revision) return;
+      if (current !== revision || clipboardPending) return;
       const action = startLinkAction(actions);
-      kakaoCopy.disabled = linkCopy.disabled = true;
       try {
-        await navigator.clipboard.writeText(url);
-        if (current === revision && action === linkAction) linkStatus.textContent = copiedMessage;
+        await writeResultCopy(url, !data.hideAmounts);
+        if (current === revision && action === linkAction) {
+          linkStatus.textContent = copiedMessage;
+          if (actions === reminder) document.getElementById("share-hide-amounts").focus({preventScroll:true});
+        }
       } catch {
-        if (current === revision && action === linkAction) selectLink(actions === kakaoActions ? kakaoUrl() : url, terms.linkFallback);
-      } finally {
-        if (current === revision) kakaoCopy.disabled = linkCopy.disabled = false;
+        if (current === revision && action === linkAction) selectLink(actions === linkActions ? url : kakaoUrl(), terms.linkFallback);
       }
     }
+    recopy.addEventListener("click", () => copyLink(kakaoUrl(), terms.kakaoCopied, reminder));
     kakaoCopy.addEventListener("click", () => copyLink(kakaoUrl(), terms.kakaoCopied, kakaoActions));
     linkCopy.addEventListener("click", () => copyLink(data.link, terms.linkCopied, linkActions));
     function setSharePending(value) {
@@ -438,22 +486,20 @@
     textDetails.append(preview);
     body.append(textDetails);
     disclosure.append(body);
+    for (const button of [recopy, kakaoCopy, linkCopy, copy]) button.dataset.copyResult = "";
     host.append(disclosure);
+    syncClipboardControls();
     copy.addEventListener("click", async () => {
-      if (current !== revision) return;
-      copy.disabled = true;
+      if (current !== revision || clipboardPending) return;
       try {
-        await navigator.clipboard.writeText(data.text);
+        await writeResultCopy(data.text, !data.hideAmounts);
         if (current === revision) status.textContent = terms.copied;
       } catch {
         if (current === revision) {
           status.textContent = terms.fallback;
           textDetails.open = true;
-          preview.focus();
-          preview.select();
+          offerManualCopy(preview);
         }
-      } finally {
-        if (current === revision) copy.disabled = false;
       }
     });
     function prepareSharing(blob) {
