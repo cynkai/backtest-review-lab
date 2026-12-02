@@ -85,6 +85,36 @@ export async function verifyResultLinkJourney(browser, device, compareUrl, serve
     await to.locator("#result-attribution").waitFor();
     assert.deepEqual(await to.locator("#result-groups dd").allTextContents(), ["+8.00", "−20.00", "−3.00"]);
     assert.equal(await to.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    // A recipient in a short chat webview can read the result before choosing their own files.
+    await to.setViewportSize({ width: 320, height: 500 });
+    const tagged = new URL(groups);
+    tagged.searchParams.set("via", "kakao");
+    for (const [hash, delta] of [[groups.hash, "−15.00"], ["#v2.counts.down.4.4.1.1.3.end", "감소"]]) {
+      tagged.hash = hash;
+      await open(tagged);
+      await to.locator("#result-delta-value").getByText(delta, { exact: true }).waitFor();
+      const bounds = await to.evaluate(() => {
+        const box = id => document.getElementById(id).getBoundingClientRect();
+        return {
+          deltaTop: box("result-delta-value").top,
+          countsEnd: Math.max(box("result-baseline-count").bottom, box("result-candidate-count").bottom),
+          actionTop: box("result-own-files").top, actionEnd: box("result-own-files").bottom,
+          noticeTop: box("result-counting").top, optOutEnd: box("result-metrics-opt-out").bottom,
+          groupsTop: box("result-attribution").top, height: innerHeight
+        };
+      });
+      assert.ok(bounds.deltaTop >= 0 && bounds.countsEnd <= bounds.height, JSON.stringify(bounds));
+      assert.ok(bounds.countsEnd <= bounds.actionTop && bounds.actionEnd <= bounds.noticeTop, JSON.stringify(bounds));
+      assert.ok(bounds.noticeTop < bounds.optOutEnd && bounds.optOutEnd <= bounds.groupsTop, JSON.stringify(bounds));
+    }
+    tagged.hash = "#v1.KRW.10000.999999999999999.10000.0.end";
+    await open(tagged);
+    await to.locator("#result-summary.result-wide-amounts").waitFor();
+    assert.ok(await to.evaluate(() => {
+      const [base, revised] = document.querySelectorAll(".result-runs section");
+      return base.getBoundingClientRect().bottom <= revised.getBoundingClientRect().top &&
+        document.documentElement.scrollWidth <= innerWidth;
+    }), "wide financial totals stack without horizontal scrolling");
     for (const fragment of ["#v9.unsupported", totals.hash.slice(0, -5), ""]) {
       const damaged = new URL(totals.href);
       damaged.hash = fragment;
@@ -93,6 +123,9 @@ export async function verifyResultLinkJourney(browser, device, compareUrl, serve
       assert.equal(await to.locator("#result-summary").isHidden(), true);
       assert.equal(await to.locator("#result-baseline-net").textContent(), "");
       assert.equal(await to.locator("#result-own-files").isVisible(), true);
+      assert.ok(await to.evaluate(() => document.getElementById("result-error").getBoundingClientRect().bottom
+        <= document.getElementById("result-own-files").getBoundingClientRect().top));
+      assert.equal(await to.locator("#result-details").isVisible(), false);
     }
     await open(totals);
     await to.locator("#result-summary").waitFor();

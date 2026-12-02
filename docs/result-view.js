@@ -2,9 +2,9 @@
   "use strict";
   const copy = {
     en: {
-      heading: "Backtest comparison", intro: "Shared aggregate results, without individual trade records.",
-      delta: "Net change", deltaNote: "Revised ledger minus baseline, after fees.", baseline: "Baseline ledger", candidate: "Revised ledger", net: "Net P&L", count: "Trades",
-      directionIntro: "The sender hid the amounts. This link shows the direction of the net P&L change and the trade counts.", directionNote: "Revised net P&L compared with baseline, after fees.",
+      heading: "Backtest comparison", intro: "Individual trade records stay private.",
+      delta: "Net change", deltaNote: "After fees · revised minus baseline.", baseline: "Baseline ledger", candidate: "Revised ledger", net: "Net P&L", count: "Trades",
+      directionIntro: "The sender hid the amounts.", directionNote: "Revised vs. baseline, after fees.",
       up: "Increased", down: "Decreased", flat: "Unchanged", groupCounts: "Trades by group",
       groups: "Where the difference appears", groupsNote: "Added trades contribute their net P&L. Removing a trade subtracts its baseline net P&L, so removing a loss increases the total. Matched trades contribute the change in their net P&L. These figures do not establish what caused the change.",
       provenance: "These are sender-provided totals, not independently verified results. Anyone with this link can view them.",
@@ -15,9 +15,9 @@
       currency: "Currency", noCurrency: "Currency not specified by the sender. Amounts use the source files’ units.", added: "Added trades", removed: "Removed trades", matched: "Matched trades", skip: "Skip to comparison", summary: "Shared comparison totals"
     },
     ko: {
-      heading: "백테스트 비교 결과", intro: "개별 거래 내역 없이 집계 결과만 공유했습니다.",
-      delta: "순손익 변화", deltaNote: "수수료 차감 후, 수정 원장에서 기준 원장을 뺀 값입니다.", baseline: "기준 원장", candidate: "수정 원장", net: "순손익", count: "거래 수",
-      directionIntro: "보낸 사람이 금액을 숨기고 순손익 변화 방향과 거래 수를 공유했습니다.", directionNote: "기준 원장과 비교한 수정 원장의 수수료 차감 후 순손익입니다.",
+      heading: "백테스트 비교 결과", intro: "개별 거래 내역은 공유하지 않았습니다.",
+      delta: "순손익 변화", deltaNote: "수수료 차감 후 · 수정 원장 − 기준 원장", baseline: "기준 원장", candidate: "수정 원장", net: "순손익", count: "거래 수",
+      directionIntro: "보낸 사람이 금액을 숨겼습니다.", directionNote: "수수료 차감 후 · 기준 원장 대비 수정 원장",
       up: "증가", down: "감소", flat: "변동 없음", groupCounts: "그룹별 거래 수",
       groups: "차이가 나타난 거래 그룹", groupsNote: "추가 거래는 순손익을 더하고, 제외 거래는 기준 원장의 순손익을 뺍니다. 손실 거래를 제외하면 그만큼 합계가 늘어납니다. 공통 거래는 두 원장의 순손익 차이를 반영합니다. 이 값은 그룹별 기여분으로, 변화의 원인을 입증하지는 않습니다.",
       provenance: "보낸 사람이 제공한 집계값으로, 별도로 검증된 결과는 아닙니다. 링크를 가진 누구나 볼 수 있습니다.",
@@ -98,7 +98,7 @@
     }
     $("result-home").href = $("result-about").href = `index.html?lang=${lang}`;
     for (const link of ownFileLinks) link.href = `compare.html?lang=${lang}`;
-    $("result-own-files-bottom").hidden = true;
+    $("result-details").hidden = true;
     $("result-counting").hidden = true;
     $("result-summary").hidden = true;
     document.querySelector("[data-copy=intro]").hidden = true;
@@ -136,7 +136,7 @@
     if (data.attribution) renderGroups(data, words, lang);
     $("result-error").hidden = true;
     $("result-summary").hidden = false;
-    $("result-own-files-bottom").hidden = false;
+    $("result-details").hidden = false;
     document.querySelector("[data-copy=intro]").hidden = false;
     if (kakaoLink() && location.protocol !== "file:" && globalThis.PILOT_METRICS) {
       const excluded = globalThis.PILOT_METRICS.excluded();
