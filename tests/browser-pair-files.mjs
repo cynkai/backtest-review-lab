@@ -9,8 +9,8 @@ export async function choosePairFiles(page, files) {
 }
 
 const payload = (name, contents) => ({ name, mimeType: "text/csv", buffer: Buffer.from(contents) });
-const baseline = payload("PRIVATE_original.csv", "trade_id,gross,fees\nPRIVATE_A,30,2\nPRIVATE_OLD,12,1\n");
-const candidate = payload("PRIVATE_revision.csv", "trade_id,gross,fees\nPRIVATE_A,42,3\nPRIVATE_NEW,-4,1\n");
+const baseline = payload("PRIVATE_original.csv", ",trade_id,gross,fees\n0,PRIVATE_A,30,2\n1,PRIVATE_OLD,12,1\n");
+const candidate = payload("PRIVATE_revision.csv", "trade_id,gross,fees,\nPRIVATE_A,42,3,PRIVATE_note\nPRIVATE_NEW,-4,1,PRIVATE_note\n");
 
 async function ready(page, side, name) {
   await page.locator("#" + side + "-status").getByText(name, { exact: false }).waitFor();

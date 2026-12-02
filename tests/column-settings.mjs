@@ -146,9 +146,14 @@ for (const mapping of [null, {}, { ...expected.baseline.mapping, gross: "" },
 rejects(() => stringify({ ...baseline, delimiter: "auto" }, candidate));
 rejects(() => stringify(null, candidate));
 
+const blankMetadataHeader = baselineText.replace("unused-private-header", " ");
+const blankMetadataColumns = resolve(blankMetadataHeader, expected.baseline, "baseline");
+assert.deepEqual(blankMetadataColumns.headers, [" 거래 ID ", "수익;전", "요금"]);
+assert.equal(stringify(blankMetadataColumns, candidate), serialized);
+
 // Given changed headers, when applying an old mapping, no automatic alias fallback can replace explicit choices.
 for (const csv of ['"거래 ID";"수익;전";요금\n', '" 거래 ID ";gross;요금\n',
-  '" 거래 ID ";"수익;전";요금;요금\n', '" 거래 ID ";"수익;전";요금; \n',
+  '" 거래 ID ";"수익;전";요금;요금\n',
   '" 거래 ID ","수익;전",요금\n', '"private-broken-header\n', ""]) {
   rejects(() => resolve(csv, expected.baseline, "baseline"), "columnSettingsMismatch", "baseline");
 }

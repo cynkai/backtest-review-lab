@@ -234,14 +234,35 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     await recipient.waitForLoadState("networkidle");
     assert.deepEqual(events.slice(relayStart + 2).map(event => event.body), [relayBody], "C emits relay once, without an extra open");
 
-    await forwarder.locator("#compare-sample").click();
-    await forwarder.locator("#compare-submit").click();
-    await exportedKakao(false);
-    await selectFiles(forwarder, ["10", "30"]);
-    await exportedKakao(true);
+    async function openExampleTab() {
+      assert.equal(await forwarder.locator("#compare-sample").isHidden(), true);
+      const link = forwarder.getByRole("link", {name: "Open example in new tab"});
+      const [example] = await Promise.all([forwarding.waitForEvent("page"), link.click()]);
+      try {
+        await example.locator("#compare-results").waitFor();
+        assert.equal(example.url(), site + "compare.html?lang=en&share=direction&example=1");
+        assert.equal(await example.evaluate(() => window.opener), null);
+        assert.equal(await example.locator("[data-net-delta]").innerText(), "-15.00");
+        await example.locator("#compare-share-jump").click();
+        await example.locator("#share-kakao-copy").click();
+        const sharedExample = new URL(await example.evaluate(() => window.clip));
+        assert.equal(sharedExample.hash, "#v2.counts.down.4.4.end");
+        assert.equal(sharedExample.searchParams.has("relay"), false);
+      } finally {
+        await example.close();
+      }
+    }
+    await openExampleTab();
+    for (const side of ["baseline", "candidate"]) {
+      assert.equal(await forwarder.locator("#" + side + "-file").evaluate(node => node.files[0]?.name),
+        "PRIVATE_NAME_" + side + ".csv");
+    }
+    assert.equal((await exportedKakao(true)).hash, relayLink.hash);
     await forwarder.locator("#baseline-paste > summary").click();
     await forwarder.locator("#baseline-text").fill("trade_id,gross,fees\nPRIVATE_TRADE,20,1");
     assert.equal(await forwarder.locator("#compare-results").isHidden(), true);
+    await openExampleTab();
+    assert.equal(await forwarder.locator("#baseline-text").inputValue(), "trade_id,gross,fees\nPRIVATE_TRADE,20,1");
     await forwarder.locator("#compare-submit").click();
     await exportedKakao(false);
     await selectFiles(forwarder, ["10", "30"]);
@@ -257,6 +278,10 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     await forwarder.locator("#repair-value").fill("20");
     await forwarder.locator("#repair-apply").click();
     await forwarder.locator("#compare-results").waitFor();
+    const corrected = await forwarder.locator("#baseline-text").inputValue();
+    await openExampleTab();
+    assert.equal(await forwarder.locator("#baseline-text").inputValue(), corrected);
+    assert.equal(await forwarder.locator("#baseline-restore-ledger").isVisible(), true);
     await exportedKakao(false);
     await selectFiles(forwarder, ["10", "30"]);
     await exportedKakao(true);

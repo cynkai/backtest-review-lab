@@ -176,17 +176,19 @@
     return found.values().next().value ?? ",";
   }
 
-  function readHeader(csvText, delimiter, headerLine = 0) {
+  function readHeader(csvText, delimiter, headerLine = 0, allowUnnamed = false) {
     const offset = headerOffset(csvText, headerLine);
     delimiter ??= detectDelimiter(csvText, offset, headerLine);
     if (![",", "\t", ";"].includes(delimiter)) fail("delimiter", "Choose comma, tab or semicolon.");
     const rows = csvRows(csvText, delimiter, offset, headerLine);
     const header = rows.next().value;
     if (!header) fail("empty", "The CSV needs a header row.");
-    if (header.fields.some(name => !name.trim()) || new Set(header.fields).size !== header.fields.length) {
+    const namedHeaders = header.fields.filter(name => name.trim());
+    const hasUnnamed = namedHeaders.length !== header.fields.length;
+    if (new Set(namedHeaders).size !== namedHeaders.length || (hasUnnamed && (!allowUnnamed || namedHeaders.length < 3))) {
       fail("header", "Use unique, nonempty column names.", header.line);
     }
-    return { rows, header, delimiter };
+    return { rows, header, namedHeaders, delimiter };
   }
 
   function checkAmountFormat(format = "plain") {
@@ -195,8 +197,7 @@
   }
 
   function inspectColumns(csvText, { delimiter: selectedDelimiter, mapping: selectedMapping, amountFormat, headerLine } = {}) {
-    const { header, delimiter } = readHeader(csvText, selectedDelimiter, headerLine);
-    const headers = header.fields;
+    const { header, namedHeaders: headers, delimiter } = readHeader(csvText, selectedDelimiter, headerLine, true);
     let mapping;
     if (selectedMapping === undefined) {
       mapping = {};
@@ -263,11 +264,11 @@
   function* readTrades(csvText, requireIds, columns) {
     checkInput(csvText);
     const amountFormat = requireIds ? checkAmountFormat(columns?.amountFormat) : undefined;
-    const { rows, header } = readHeader(csvText, columns?.delimiter ?? ",", columns?.headerLine);
+    const { rows, header, namedHeaders } = readHeader(csvText, columns?.delimiter ?? ",", columns?.headerLine, requireIds && columns !== undefined);
     const names = header.fields;
     const required = requireIds ? ["trade_id", "gross", "fees"] : ["gross", "fees", "kept"];
     const mapping = columns === undefined ? { trade_id: "trade_id", gross: "gross", fees: "fees", kept: "kept" }
-      : mappedNames(names, columns?.mapping, header.line);
+      : mappedNames(namedHeaders, columns?.mapping, header.line);
     if (required.some(name => !names.includes(mapping[name]))) {
       fail("header", requireIds ? "Use unique column names and include trade_id, gross and fees."
         : "The CSV needs unique column names and must include gross, fees and kept.", header.line);
@@ -275,7 +276,7 @@
 
     const grossIndex = names.indexOf(mapping.gross);
     const feeIndex = names.indexOf(mapping.fees);
-    const keptIndex = names.indexOf(mapping.kept);
+    const keptIndex = mapping.kept ? names.indexOf(mapping.kept) : -1;
     const idIndex = names.indexOf(mapping.trade_id);
     const ids = requireIds ? new Map() : null;
     let count = 0;

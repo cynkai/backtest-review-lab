@@ -26,6 +26,7 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     }
 
     await submit();
+    await page.locator("#compare-clear").click();
     await page.locator("#compare-sample").click();
     await submit();
     assert.deepEqual(await calls(), [], "example mode and explicit comparison of sample data");
@@ -127,6 +128,7 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     assert.deepEqual(await calls(), [[]], "distinct own files with sample names and totals count with no raw arguments");
     console.log("PASS own files: distinct contents with sample filenames and totals count; examples compare and share");
     await page.evaluate(() => { window.completedCalls = []; });
+    await page.locator("#compare-clear").click();
     await page.locator("#compare-sample").click();
 
     await load("baseline", csv);
@@ -156,20 +158,30 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     await submit();
     assert.deepEqual(await calls(), [[]], "clear removes both file selections");
 
-    // File inputs work as soon as the HTML is parsed, even while deferred scripts are loading.
-    let releaseScript;
-    const paused = new Promise(resolve => { releaseScript = resolve; });
-    await page.route("**/compare-app.js*", async route => {
-      await paused;
-      await route.continue();
+    // A person can start entering a ledger before the deferred scripts initialize an example.
+    async function enterBeforeStartup(enter) {
+      let releaseScript;
+      const paused = new Promise(resolve => { releaseScript = resolve; });
+      await page.route("**/compare-app.js*", async route => {
+        await paused;
+        await route.continue();
+      }, {times: 1});
+      await page.goto(compareUrl + "&example=1", {waitUntil: "commit"});
+      try { await enter(); } finally { releaseScript(); }
+      await page.waitForLoadState("load");
+    }
+    await enterBeforeStartup(async () => {
+      await page.locator("#baseline-paste > summary").click();
+      await page.locator("#baseline-text").fill(csv);
     });
-    await page.goto(compareUrl + "&example=1", {waitUntil: "commit"});
-    try {
-      await page.locator("#baseline-file").setInputFiles({
-        name: "early.csv", mimeType: "text/csv", buffer: Buffer.from(csv)
-      });
-    } finally { releaseScript(); }
-    await page.waitForLoadState("load");
+    assert.equal(await page.locator("#baseline-text").inputValue(), csv);
+    assert.equal(await page.locator("#baseline-paste").evaluate(node => node.open), true);
+    assert.equal(await page.locator("#candidate-text").inputValue(), "");
+    assert.equal(await page.locator("#compare-sample-tab").isVisible(), true);
+
+    await enterBeforeStartup(() => page.locator("#baseline-file").setInputFiles({
+      name: "early.csv", mimeType: "text/csv", buffer: Buffer.from(csv)
+    }));
     assert.equal(await page.locator("#baseline-file").evaluate(node => node.files[0]?.name), "early.csv",
       "startup preserves a file selected before the deferred script ran");
     await page.locator("#baseline-status").getByText("early.csv", {exact: false}).waitFor({timeout: 5000});

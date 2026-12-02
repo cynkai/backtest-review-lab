@@ -12,14 +12,14 @@
   <link rel="stylesheet" href="ledger.css">
   <link rel="stylesheet" href="compare.css?v=11">
   <link rel="stylesheet" href="compare-share.css?v=7">
-  <script defer src="ledger-core.js?v=6"></script>
+  <script defer src="ledger-core.js?v=7"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=2"></script>
   <script defer src="ledger-report.js?v=3"></script>
   <script defer src="result-link.js?v=2"></script>
   <script defer src="compare-share.js?v=11"></script>
   <script defer src="pilot-metrics.js?v=3"></script>
-  <script defer src="compare-app.js?v=19"></script>
+  <script defer src="compare-app.js?v=20"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -100,6 +100,7 @@
         <button class="action" type="submit" id="compare-submit" data-label="compare">Compare runs</button>
         <button class="action secondary" type="button" id="compare-swap" data-label="swap" hidden>Swap baseline and candidate</button>
         <button class="action secondary" type="button" id="compare-sample" data-label="sample">Try the example</button>
+        <a class="action secondary" id="compare-sample-tab" data-label="sampleTab" href="compare.html?lang=en&amp;example=1" target="_blank" rel="noopener noreferrer" hidden>Open example in new tab</a>
         <button class="action secondary" type="button" id="compare-clear" data-label="clear">Clear</button>
       </div>
       <p id="compare-swap-status" class="fine" role="status"></p>
