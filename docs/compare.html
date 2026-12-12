@@ -10,16 +10,16 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=13">
+  <link rel="stylesheet" href="compare.css?v=14">
   <link rel="stylesheet" href="compare-share.css?v=9">
   <script defer src="ledger-core.js?v=7"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=2"></script>
   <script defer src="ledger-report.js?v=3"></script>
   <script defer src="result-link.js?v=2"></script>
-  <script defer src="compare-share.js?v=13"></script>
+  <script defer src="compare-share.js?v=14"></script>
   <script defer src="pilot-metrics.js?v=3"></script>
-  <script defer src="compare-app.js?v=22"></script>
+  <script defer src="compare-app.js?v=23"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -45,10 +45,24 @@
         </div>
         <p id="compare-pair-help" class="fine">Pick the baseline file first. If you choose two together, the first file listed becomes the baseline.</p>
         <p id="compare-pair-status" class="fine" role="status"></p>
-        <div id="compare-pair-ready" hidden>
+        <div id="compare-pair-ready" role="group" tabindex="-1" aria-label="File roles" hidden>
           <dl id="compare-pair-roles">
-            <dt data-label="baseline">Baseline</dt><dd id="compare-pair-baseline-name"></dd>
-            <dt data-label="candidate">Candidate</dt><dd id="compare-pair-candidate-name"></dd>
+            <div class="compare-pair-role">
+              <dt><span data-label="baseline">Baseline</span>
+                <button type="button" class="action secondary" id="compare-pair-baseline-change" aria-describedby="compare-pair-baseline-name">Change</button>
+                <p class="fine" id="compare-pair-baseline-error" role="status"></p>
+                <button type="button" class="action secondary compare-pair-retry" id="compare-pair-baseline-retry" aria-describedby="compare-pair-baseline-name compare-pair-baseline-error" data-label="retryKorean" hidden>Reopen as CP949</button>
+              </dt>
+              <dd id="compare-pair-baseline-name" dir="auto"></dd>
+            </div>
+            <div class="compare-pair-role">
+              <dt><span data-label="candidate">Candidate</span>
+                <button type="button" class="action secondary" id="compare-pair-candidate-change" aria-describedby="compare-pair-candidate-name">Change</button>
+                <p class="fine" id="compare-pair-candidate-error" role="status"></p>
+                <button type="button" class="action secondary compare-pair-retry" id="compare-pair-candidate-retry" aria-describedby="compare-pair-candidate-name compare-pair-candidate-error" data-label="retryKorean" hidden>Reopen as CP949</button>
+              </dt>
+              <dd id="compare-pair-candidate-name" dir="auto"></dd>
+            </div>
           </dl>
           <div class="compare-actions" id="compare-pair-actions">
             <button type="submit" class="action" id="compare-pair-submit" data-label="compare" aria-describedby="compare-pair-roles">Compare runs</button>
@@ -168,6 +182,17 @@
         <strong class="delta" data-net-delta></strong>
         <button type="button" class="action secondary" id="compare-share-jump">Share this result</button>
       </header>
+      <div id="compare-run-files" hidden>
+        <p id="compare-same-files" data-label="sameFiles" hidden>Both files have the same contents. Check whether you picked the same export twice.</p>
+        <dl>
+          <dt data-label="baseline">Baseline</dt>
+          <dd id="compare-result-baseline-name" dir="auto"></dd>
+          <dt data-label="candidate">Candidate</dt>
+          <dd id="compare-result-candidate-name" dir="auto"></dd>
+        </dl>
+        <button type="button" class="action secondary" id="compare-replace-candidate" data-label="replaceCandidate"
+          aria-describedby="compare-result-candidate-name">Replace candidate file</button>
+      </div>
       <section id="compare-id-review" aria-labelledby="match-title" hidden>
         <h3 id="match-title"></h3>
         <p id="match-explain"></p>
