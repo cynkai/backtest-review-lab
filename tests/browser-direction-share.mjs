@@ -167,6 +167,62 @@ async function verifyEarlierCopy(browser, device) {
     assert.equal(preview.url(), new URL("../docs/result.html" + standard.search + standard.hash, import.meta.url).href);
     assert.equal(await preview.locator("#result-delta-value").innerText(), "Decreased");
     assert.equal(await preview.evaluate(() => window.opener), null);
+
+    const previous = page.locator("#share-previous-run");
+    await page.locator("#compare-ko").click();
+    await page.locator("#compare-share-jump").click();
+    assert(await previous.isHidden(), "translating and reopening the same result keeps the copy current");
+    await page.evaluate(() => { window.copyMode = "pending"; window.finishCopy = null; });
+    await page.locator("#share-kakao-copy").click();
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#compare-replace-candidate").click()]);
+    await chooser.setFiles({name: "PRIVATE_new.csv", mimeType: "text/csv",
+      buffer: Buffer.from("trade_id,gross,fees\nA,1500,1\nB,500,1")});
+    await page.locator("#compare-pair-submit").click();
+    await page.locator("#compare-share-jump").click();
+    assert(await page.locator("#share-kakao-copy").isDisabled());
+    await page.evaluate(() => { window.copyMode = "denied"; window.finishCopy(); });
+    await page.waitForFunction(() => !document.getElementById("share-kakao-copy").disabled);
+    assert.match(await previous.innerText(), /다시 복사/);
+    assert(await previous.isVisible() && await reminder.isHidden(), "the delayed hidden copy belongs to the older run");
+    assert.match(await page.evaluate(() => window.lastCopy), /#v2\.counts\.down\.1\.1\.end$/);
+    await page.locator("#share-kakao-copy").click();
+    assert.match(await manual.inputValue(), /#v2\.counts\.up\.1\.2\.end$/);
+    assert(await previous.isVisible(), "selecting the new link after denial does not confirm a copy");
+    await page.evaluate(() => { window.copyMode = "ready"; });
+    await page.locator("#share-kakao-copy").click();
+    assert(await previous.isHidden());
+    await hide.uncheck();
+    await page.locator("#share-copy").click();
+    await compareFiles(page, 900, 1);
+    await page.locator("#compare-en").click();
+    await page.locator("#compare-share-jump").click();
+    assert(await previous.isVisible(), "compare again after copying an exact summary");
+    assert.match(await previous.innerText(), /Earlier copies/);
+    await hide.check();
+    assert(await previous.isHidden() && await reminder.isVisible(), "the amount warning takes priority");
+    await update.click();
+    assert(await previous.isHidden() && await reminder.isHidden());
+    await page.locator("#compare-swap").click();
+    assert(await previous.isVisible(), "swapping baseline and candidate can reverse the copied direction");
+    await page.locator("#share-kakao-copy").click();
+    assert(await previous.isHidden());
+
+    // A chat browser may allow only manual copies throughout the visit.
+    await page.reload();
+    await page.evaluate(() => { window.copyMode = "denied"; });
+    await compareFiles(page, 40, 1);
+    await page.locator("#compare-share-jump").click();
+    await hide.check();
+    await page.locator("#share-kakao-copy").click();
+    await manual.waitFor();
+    await copySelection();
+    await compareFiles(page, 20, 1);
+    await page.locator("#compare-share-jump").click();
+    assert(await previous.isVisible() && await reminder.isHidden(), "remember a manual hidden copy across file replacement");
+    await page.locator("#share-kakao-copy").click();
+    await manual.waitFor();
+    await copySelection();
+    assert(await previous.isVisible(), "manual copy events alone cannot confirm that the clipboard changed");
     assert.deepEqual(requests, []);
   } finally { await context.close(); }
 }

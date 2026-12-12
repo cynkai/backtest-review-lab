@@ -56,14 +56,19 @@
       pairFile: "Choose trade files", pairNext: side => "Choose the " + side.toLowerCase() + " file", pairReplace: "Replace both trade files",
       pairHelp: "Pick the baseline file first. If you choose two together, the first file listed becomes the baseline.",
       pairContinueHelp: "Choose the remaining file here, even from another folder. Selecting two files replaces both ledgers in baseline–candidate order.",
-      pairReplaceHelp: "Choose the baseline first and the candidate second. To replace just one file, use its field below.",
-      pairCount: "Choose up to two files at a time.", pairFull: "Both ledgers already have input. To change one file, use its field below.",
+      pairReplaceHelp: "Choose two files here. To replace one, use that ledger’s file picker below.",
+      pairReviewLabel: "Review file roles", pairChange: "Change", pairEmpty: "No file selected", pairRetry: side => "Replace the " + side.toLowerCase() + " file",
+      pairRecoveryHelp: "Choose one file to replace the failed file, or change either side below.",
+      pairStale: "The ledgers changed while the chooser was open. Choose the file again.",
+      pairCount: "Choose up to two files at a time.", pairFull: "To replace one file, tap Change next to its name.",
       pairDraft: "Table in this tab", pairEdited: "Edited in this tab",
       pairAssigned: "Check the filenames below. If their roles are reversed, use Swap baseline and candidate before comparing.",
       pairUnavailable: "Use the individual file controls below. Your current inputs and comparison have been kept.",
       swap: "Swap baseline and candidate", swapped: "Baseline and candidate swapped.",
       swappedResult: delta => "Baseline and candidate swapped. Net P&L change is now " + delta + ".",
       netChange: "Change in net P&L", direction: "Candidate minus baseline, after fees.",
+      replaceCandidate: "Replace candidate file",
+      sameFiles: "Both files have the same contents. Check whether you picked the same export twice.",
       attribution: "Where the change came from", measure: "Measure", group: "Group", count: "Trades", impact: "Impact",
       added: "Added", removed: "Removed", matched: "In both",
       idExample: "Practice matching trade IDs across exports", matchHelp: "Choose a unique ID column whose values stay the same across both exports.",
@@ -84,7 +89,7 @@
       noMatches: "No trades with a nonzero impact on net P&L match these filters.",
       noChanges: "No individual trade changed net P&L.",
       report: "Download report (.md)", reportNote: "The report contains aggregate figures only.", feedback: "Send feedback",
-      reading: "Reading file…", ready: "CSV loaded.", line: n => "Line " + n + ".",
+      reading: "Reading file…", ready: "File loaded.", line: n => "Line " + n + ".",
       tooLarge: "Use a file up to 1 MB or paste up to one million characters.",
       tooMany: "Use at most 10,000 trades per run.", empty: "Add CSV headers. A header-only file represents a run with zero trades.",
       header: "Give the trade ID, gross P&L and fee columns distinct names. Remove or rename duplicate headers.",
@@ -173,14 +178,19 @@
       pairFile: "거래 파일 선택", pairNext: side => side + " 파일 선택", pairReplace: "두 원장 파일 교체",
       pairHelp: "하나씩 열 때는 기준 원장부터 선택하세요. 두 파일을 함께 열면 목록의 첫 파일이 기준입니다.",
       pairContinueHelp: "나머지 파일이 다른 폴더에 있어도 여기서 이어서 선택하세요. 두 개를 함께 고르면 기준·수정 순서로 두 원장을 교체합니다.",
-      pairReplaceHelp: "첫 파일은 기준, 두 번째는 수정 원장으로 엽니다. 하나만 바꾸려면 아래에서 해당 원장의 파일을 선택하세요.",
-      pairCount: "파일은 한 번에 두 개까지 선택하세요.", pairFull: "양쪽 원장에 입력이 있습니다. 하나만 바꾸려면 아래에서 해당 원장의 파일을 선택하세요.",
+      pairReplaceHelp: "두 파일을 함께 고르세요. 하나만 바꾸려면 아래에서 해당 원장의 파일을 선택하세요.",
+      pairReviewLabel: "파일 역할 확인", pairChange: "바꾸기", pairEmpty: "선택한 파일 없음", pairRetry: side => side + " 파일 다시 선택",
+      pairRecoveryHelp: "파일 하나를 고르면 실패한 파일을 교체합니다. 아래에서 각 원장을 바꿀 수도 있습니다.",
+      pairStale: "파일 선택 중 원장이 변경되었습니다. 파일을 다시 선택하세요.",
+      pairCount: "파일은 한 번에 두 개까지 선택하세요.", pairFull: "한쪽만 교체하려면 파일명 옆 ‘바꾸기’를 누르세요.",
       pairDraft: "탭에 입력한 표", pairEdited: "탭에서 수정한 원장",
       pairAssigned: "아래 파일명을 확인하세요. 순서가 반대면 비교하기 전에 ‘기준·수정 바꾸기’를 누르세요.",
       pairUnavailable: "아래에서 해당 원장의 파일을 선택하세요. 기존 입력과 비교 결과는 유지됩니다.",
       swap: "기준·수정 바꾸기", swapped: "기준 원장과 수정 원장을 바꿨습니다.",
       swappedResult: delta => "기준 원장과 수정 원장을 바꿨습니다. 순손익 변화는 " + delta + "입니다.",
       netChange: "순손익 변화", direction: "수정 원장의 순손익에서 기준 원장의 순손익을 뺀 값입니다.",
+      replaceCandidate: "수정 파일만 교체",
+      sameFiles: "두 파일의 내용이 같습니다. 같은 파일을 두 번 골랐는지 확인하세요.",
       attribution: "차이가 생긴 거래", measure: "항목", group: "구분", count: "거래 수", impact: "손익 기여",
       added: "추가", removed: "제외", matched: "공통",
       idExample: "두 원장의 거래 ID 연결 연습", matchHelp: "같은 거래를 연결하려면 두 파일에서 같은 값을 쓰고 원장 안에서는 중복되지 않는 ID 열을 선택하세요.",
@@ -201,7 +211,7 @@
       noMatches: "순손익 차이가 있는 거래 중 검색 조건에 맞는 거래가 없습니다.",
       noChanges: "순손익 차이가 있는 거래가 없습니다.",
       report: "리포트 다운로드 (.md)", reportNote: "리포트에는 집계 수치만 담깁니다.", feedback: "의견 보내기",
-      reading: "파일 읽는 중…", ready: "CSV를 불러왔습니다.", line: n => n + "행.",
+      reading: "파일 읽는 중…", ready: "파일을 불러왔습니다.", line: n => n + "행.",
       tooLarge: "파일은 1MB 이하, 붙여넣는 텍스트는 100만 자 이하로 줄여 주세요.",
       tooMany: "원장당 거래 10,000건까지 입력해 주세요.", empty: "열 이름을 입력하세요. 열 이름만 있으면 거래 0건으로 계산합니다.",
       header: "거래 ID·손익·수수료 열에 서로 다른 이름을 붙이고 중복된 열 이름을 확인하세요.",
@@ -300,7 +310,7 @@
   const swapButton = get("compare-swap");
   let showSwapNotice = false;
   const pairFile = get("compare-pair-file");
-  let pairStatus = "";
+  let pairStatus = "", pairReview = false;
   function fileList(file) {
     const transfer = new DataTransfer();
     transfer.items.add(file);
@@ -327,55 +337,72 @@
     const input = inputs[side];
     return Boolean(input.file.files.length || input.text.textLength || input.failure);
   }
+  function ledgerName(side) {
+    const input = inputs[side];
+    if (!hasLedgerInput(side)) return terms.pairEmpty;
+    return input.file.files[0]?.name ?? input.failure?.fileName
+      ?? (input.status === "edited" ? terms.pairEdited : terms.pairDraft);
+  }
   function pairMessages() {
     const empty = sides.filter(side => !hasLedgerInput(side));
+    const failed = sides.filter(side => inputs[side].failure);
     let label = terms.pairFile, help = terms.pairHelp;
     let status = terms[pairStatus] ?? "";
-    if (empty.length === 1) {
+    if (failed.length === 1) {
+      label = terms.pairRetry(terms[failed[0]]);
+      help = terms.pairRecoveryHelp;
+    } else if (empty.length === 1) {
       label = terms.pairNext(terms[empty[0]]);
       help = terms.pairContinueHelp;
       if (pairStatus === "pairStarted") {
         const chosen = sides.find(hasLedgerInput);
         const input = inputs[chosen];
-        if (input.failure) status = terms[input.failure.code];
-        else if (input.file.files.length) status = terms[chosen] + " · " + input.file.files[0].name;
+        if (input.file.files.length) status = terms[chosen] + " · " + input.file.files[0].name;
       }
     } else if (!empty.length) {
       label = terms.pairReplace;
       help = terms.pairReplaceHelp;
     }
-    const quickCompare = pairStatus === "pairAssigned" && !result && !failure && !sides.some(side => inputs[side].failure);
-    get("compare-pair-ready").hidden = !quickCompare;
-    const swapHome = quickCompare ? get("compare-pair-actions") : get("compare-submit").parentElement;
+    const review = pairReview && !result && (!failure || failed.length > 0)
+      && (!empty.length || failed.length > 0);
+    const showRoles = review || (result && sides.some(side => inputs[side].status === "ready"));
+    get("compare-pair-ready").hidden = !showRoles;
+    get("compare-pair-ready").setAttribute("aria-label", terms.pairReviewLabel);
+    get("compare-pair-submit").hidden = !review || empty.length > 0 || failed.length > 0;
+    const swapHome = review ? get("compare-pair-actions") : get("compare-submit").parentElement;
     if (swapButton.parentElement !== swapHome) {
-      if (quickCompare) swapHome.append(swapButton);
+      if (review) swapHome.append(swapButton);
       else get("compare-submit").after(swapButton);
-      if (quickCompare) get("compare-pair-ready").append(get("compare-swap-status"));
+      if (review) get("compare-pair-ready").append(get("compare-swap-status"));
       else get("compare-error").before(get("compare-swap-status"));
     }
-    pairFile.setAttribute("aria-describedby", quickCompare ? "compare-pair-roles" : "compare-pair-help compare-pair-status");
+    pairFile.setAttribute("aria-describedby", showRoles ? "compare-pair-roles compare-pair-status" : "compare-pair-help compare-pair-status");
     for (const side of sides) {
       const input = inputs[side];
-      const name = input.file.files[0]?.name ?? (input.status === "edited" ? terms.pairEdited : terms.pairDraft);
-      get("compare-pair-" + side + "-name").textContent = quickCompare ? name : "";
+      get("compare-pair-" + side + "-name").textContent = showRoles ? ledgerName(side) : "";
+      get("compare-pair-" + side + "-error").textContent = input.failure ? terms[input.failure.code] ?? terms.unknown
+        : input.status === "reading" ? terms.reading : "";
+      const change = get("compare-pair-" + side + "-change");
+      change.textContent = terms.pairChange;
+      change.setAttribute("aria-label", terms[side] + " · " + terms.pairChange);
+      const retry = get("compare-pair-" + side + "-retry");
+      retry.hidden = input.failure?.code !== "fileEncoding";
+      retry.setAttribute("aria-label", terms[side] + " · " + terms.retryKorean);
     }
     get("compare-pair-label").textContent = label;
     get("compare-pair-help").textContent = help;
-    get("compare-pair-help").hidden = quickCompare;
-    get("compare-pair-status").textContent = quickCompare ? "" : status;
-    if (["pairCount", "pairFull", "pairUnavailable"].includes(pairStatus)) pairFile.setAttribute("aria-invalid", "true");
+    get("compare-pair-help").hidden = showRoles;
+    if (!showRoles && pairStatus === "pairFull") status = terms.pairReplaceHelp;
+    get("compare-pair-status").textContent = showRoles && ["pairAssigned", "pairStarted"].includes(pairStatus) ? "" : status;
+    if (["pairCount", "pairFull", "pairUnavailable", "pairStale"].includes(pairStatus)) pairFile.setAttribute("aria-invalid", "true");
     else pairFile.removeAttribute("aria-invalid");
   }
-  function loadPair() {
-    const files = Array.from(pairFile.files);
-    pairFile.value = "";
-    if (!files.length) return;
-    const target = files.length === 1 ? sides.filter(side => !hasLedgerInput(side)).slice(0, 1) : sides;
-    if (files.length !== target.length) {
-      pairStatus = target.length ? "pairCount" : "pairFull";
-      pairMessages();
-      return;
-    }
+  function focusPairReview() {
+    const target = get("compare-pair-ready").hidden ? pairFile : get("compare-pair-ready");
+    target.focus({preventScroll: true});
+    target.scrollIntoView({block: "start"});
+  }
+  function assignPair(files, target) {
     const previous = target.map(side => inputs[side].file.files);
     try {
       const selections = files.map(fileList);
@@ -389,11 +416,62 @@
       }
       pairStatus = "pairUnavailable";
       pairMessages();
+      focusPairReview();
       return;
     }
-    for (const side of target) loadFile(side);
+    for (const side of target) loadFile(side, false, true);
     pairStatus = sides.every(hasLedgerInput) ? "pairAssigned" : "pairStarted";
     pairMessages();
+    focusPairReview();
+  }
+  function loadPair() {
+    const files = Array.from(pairFile.files);
+    pairFile.value = "";
+    if (!files.length) return;
+    const failed = sides.filter(side => inputs[side].failure);
+    const target = files.length === 1
+      ? failed.length === 1 ? failed : failed.length > 1 ? [] : sides.filter(side => !hasLedgerInput(side)).slice(0, 1)
+      : sides;
+    if (files.length !== target.length) {
+      pairStatus = target.length ? "pairCount" : "pairFull";
+      pairMessages();
+      return;
+    }
+    assignPair(files, target);
+  }
+  const replacementFile = document.createElement("input");
+  replacementFile.type = "file";
+  replacementFile.accept = pairFile.accept;
+  replacementFile.hidden = true;
+  get("compare-pair").append(replacementFile);
+  let pendingReplacement = null;
+  replacementFile.addEventListener("change", () => {
+    const request = pendingReplacement;
+    pendingReplacement = null;
+    const files = Array.from(replacementFile.files);
+    replacementFile.value = "";
+    if (!request || !files.length) return;
+    if (sides.some((key, index) => inputs[key].revision !== request.revisions[index])) {
+      pairStatus = "pairStale";
+      pairMessages();
+      focusPairReview();
+      return;
+    }
+    assignPair(files, [request.side]);
+  });
+  replacementFile.addEventListener("cancel", () => { pendingReplacement = null; });
+  function chooseReplacement(side) {
+    if (!sides.includes(side)) return;
+    replacementFile.value = "";
+    pendingReplacement = {side, revisions: sides.map(key => inputs[key].revision)};
+    replacementFile.click();
+  }
+  for (const side of sides) {
+    get("compare-pair-" + side + "-change").addEventListener("click", () => chooseReplacement(side));
+    get("compare-pair-" + side + "-retry").addEventListener("click", () => {
+      loadFile(side, true, true);
+      focusPairReview();
+    });
   }
   pairFile.addEventListener("change", loadPair);
   const details = get("compare-contributors");
@@ -875,6 +953,7 @@
 
   function applyIdColumns() {
     if (get("compare-id-review").hidden || get("compare-match-apply").disabled) return;
+    globalThis.COMPARE_SHARE.inputsChanged();
     for (const side of sides) {
       const input = inputs[side];
       input.columns.mapping.trade_id = get(side + "-match-id").value;
@@ -884,7 +963,29 @@
     compare();
   }
 
+  function sameFileInputs() {
+    const {baseline, candidate} = inputs;
+    const a = baseline.columns, b = candidate.columns;
+    return baseline.status === "ready" && a && b
+      && a.headerLine === b.headerLine && a.delimiter === b.delimiter && a.amountFormat === b.amountFormat
+      && ["trade_id", "gross", "fees", "kept"].every(field => a.mapping[field] === b.mapping[field])
+      && baseline.text.value === candidate.text.value;
+  }
+
+  function renderRunFiles() {
+    const visible = result && inputs.candidate.status === "ready" && inputs.candidate.file.files.length === 1;
+    get("compare-run-files").hidden = !visible;
+    for (const side of sides) {
+      get("compare-result-" + side + "-name").textContent = visible ? ledgerName(side) : "";
+    }
+    const sameFiles = visible && sameFileInputs();
+    get("compare-same-files").hidden = !sameFiles;
+    if (sameFiles) get("result-title").setAttribute("aria-describedby", "compare-same-files");
+    else get("result-title").removeAttribute("aria-describedby");
+  }
+
   function renderResult(keepIdChoices = false) {
+    renderRunFiles();
     renderIdReview(keepIdChoices);
     results.hidden = !result;
     get("column-settings-download").hidden = !result;
@@ -930,6 +1031,7 @@
   }
 
   function invalidate() {
+    globalThis.COMPARE_SHARE.inputsChanged();
     globalThis.PILOT_METRICS?.qualify?.(false);
     showSwapNotice = false;
     clearCopies();
@@ -979,7 +1081,10 @@
     messages();
     if (focusResult) {
       const fileProblem = inputs.baseline.failure ?? inputs.candidate.failure;
-      if (result) get("result-title").focus();
+      if (result) {
+        get("result-title").focus({preventScroll: true});
+        results.scrollIntoView({block: "start"});
+      }
       else if (fileProblem) {
         const control = fileProblem.code === "fileEncoding" ? get(fileProblem.side + "-retry-cp949") : inputs[fileProblem.side].file;
         control.focus();
@@ -1079,6 +1184,7 @@
 
   function swapInputs() {
     if (swapButton.hidden || swapButton.disabled) return;
+    globalThis.COMPARE_SHARE.inputsChanged();
     // Take both snapshots before changing either native file selection.
     function snapshot(side) {
       const {file, text, revision, ...ledger} = inputs[side];
@@ -1111,6 +1217,7 @@
 
   function setBoth(values, baselineStatus = "") {
     pairStatus = "";
+    pairReview = false;
     repairPractice = false;
     for (const side of sides) {
       const input = inputs[side];
@@ -1129,12 +1236,13 @@
     invalidate();
   }
 
-  async function loadFile(side, allowKorean = false) {
+  async function loadFile(side, allowKorean = false, keepPairReview = false) {
     const input = inputs[side];
     const file = input.file.files[0];
     if (allowKorean && (!file || input.failure?.code !== "fileEncoding")) return;
-    if (allowKorean) input.file.focus({preventScroll: true});
-    pairStatus = "";
+    if (allowKorean && !keepPairReview) input.file.focus({preventScroll: true});
+    pairReview = keepPairReview;
+    if (!keepPairReview) pairStatus = "";
     repairPractice = false;
     const revision = ++input.revision;
     input.text.value = "";
@@ -1167,6 +1275,7 @@
         }
       }
     }
+    if (input.failure) input.failure.fileName = file.name;
     if (input.failure && input.failure.code !== "fileEncoding") input.file.value = "";
     input.status = input.failure ? "" : "ready";
     if (!input.failure && matchMedia("(max-width: 43rem)").matches) get(side + "-paste").open = false;
@@ -1250,6 +1359,13 @@
     inputs.baseline.file.focus();
   });
   get("compare-share-jump").addEventListener("click", () => globalThis.COMPARE_SHARE.open());
+  get("compare-replace-candidate").addEventListener("click", () => {
+    if (!get("compare-pair").hidden) chooseReplacement("candidate");
+    else {
+      inputs.candidate.file.focus();
+      inputs.candidate.file.click();
+    }
+  });
   function filterContributors() {
     page = 0;
     renderContributors();

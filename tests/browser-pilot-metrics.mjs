@@ -199,14 +199,34 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
       return url;
     }
 
-    const relayLink = await exportedKakao(true);
-    assert.equal(relayLink.hash, "#v2.counts.up.1.1.end", "B shares B's aggregates, not A's decreasing result");
+    const firstRelay = await exportedKakao(true);
+    assert.equal(firstRelay.hash, "#v2.counts.up.1.1.end", "B shares B's aggregates, not A's decreasing result");
     await forwarder.locator("#share-hide-amounts").uncheck();
     assert.equal((await exportedKakao(true)).hash, "#v1.-.1.900.1.2900.end");
     await forwarder.locator("#share-hide-amounts").check();
     await forwarder.locator('[data-language="en"]').click();
     await forwarder.locator("#compare-submit").click();
-    assert.equal((await exportedKakao(true)).hash, relayLink.hash);
+    assert.equal((await exportedKakao(true)).hash, firstRelay.hash);
+
+    const keptBaseline = await forwarder.locator("#baseline-text").inputValue();
+    const replacementName = "PRIVATE_NAME_revised.csv";
+    const [replacement] = await Promise.all([
+      forwarder.waitForEvent("filechooser"), forwarder.locator("#compare-replace-candidate").click()
+    ]);
+    assert.equal(replacement.isMultiple(), false);
+    await replacement.setFiles({
+      name: replacementName, mimeType: "text/csv",
+      buffer: Buffer.from("trade_id,gross,fees,PRIVATE_COLUMN\nPRIVATE_TRADE,2,1,PRIVATE_NOTE\nPRIVATE_NEW,4,1,PRIVATE_NOTE")
+    });
+    await forwarder.locator("#candidate-status").getByText(replacementName, {exact: false}).waitFor();
+    assert.equal(await forwarder.locator("#baseline-text").inputValue(), keptBaseline);
+    assert.equal(await forwarder.locator("#compare-results").isHidden(), true);
+    assert.equal(await forwarder.locator("#compare-share").isHidden(), true);
+    assert.equal(await forwarder.locator("#share-link-open, #share-kakao-copy, #share-kakao-native").count(), 0);
+    await forwarder.locator("#compare-pair-submit").click();
+    assert.equal(await forwarder.locator("[data-net-delta]").innerText(), "-5.00");
+    const relayLink = await exportedKakao(true);
+    assert.equal(relayLink.hash, "#v2.counts.down.1.2.end", "only the revised comparison reaches the next reader");
     assert.deepEqual(events.slice(relayStart).map(event => event.body.split(".")[0]), ["open", "complete"]);
 
     const onward = await client();
@@ -217,6 +237,7 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     assert.equal(events.length, relayStart + 2, "an invalid relay is not counted");
     await recipient.goto(relayLink.href);
     await recipient.locator("#result-summary").waitFor();
+    assert.deepEqual(await recipient.locator("#result-baseline-count, #result-candidate-count").allTextContents(), ["1", "2"]);
     assert.equal(await recipient.evaluate(() => document.visibilityState), "visible");
     await recipient.waitForFunction(() => JSON.parse(localStorage.getItem("backtest-review:kakao:v1:month"))?.relaySent === true);
     const relayBody = events[relayStart + 2].body;
@@ -253,9 +274,8 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
       }
     }
     await openExampleTab();
-    for (const side of ["baseline", "candidate"]) {
-      assert.equal(await forwarder.locator("#" + side + "-file").evaluate(node => node.files[0]?.name),
-        "PRIVATE_NAME_" + side + ".csv");
+    for (const [side, expected] of [["baseline", "PRIVATE_NAME_baseline.csv"], ["candidate", replacementName]]) {
+      assert.equal(await forwarder.locator("#" + side + "-file").evaluate(node => node.files[0]?.name), expected);
     }
     assert.equal((await exportedKakao(true)).hash, relayLink.hash);
     await forwarder.locator("#baseline-paste > summary").click();
