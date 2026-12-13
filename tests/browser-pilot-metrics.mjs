@@ -227,6 +227,18 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     assert.equal(await forwarder.locator("[data-net-delta]").innerText(), "-5.00");
     const relayLink = await exportedKakao(true);
     assert.equal(relayLink.hash, "#v2.counts.down.1.2.end", "only the revised comparison reaches the next reader");
+    assert.deepEqual(await forwarder.locator("#previous-totals [data-metric=net] td").allTextContents(), ["29.00", "4.00"]);
+    for (const expected of [firstRelay, relayLink]) {
+      await forwarder.locator("#previous-restore").click();
+      assert.equal(await forwarder.locator("#share-kakao-copy").count(), 0);
+      assert.equal(await forwarder.locator("#compare-report").getAttribute("href"), null);
+      await forwarder.locator("#compare-pair-submit").click();
+      assert(await forwarder.locator("#share-hide-amounts").isChecked());
+      assert.equal((await exportedKakao(true)).hash, expected.hash);
+      assert.doesNotMatch(await forwarder.locator("#share-preview").inputValue(), /PRIVATE|29\.00|4\.00|9\.00/);
+      const storage = await forwarder.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state]));
+      assert.doesNotMatch(storage, /PRIVATE|29\.00|4\.00|9\.00/);
+    }
     assert.deepEqual(events.slice(relayStart).map(event => event.body.split(".")[0]), ["open", "complete"]);
 
     const onward = await client();

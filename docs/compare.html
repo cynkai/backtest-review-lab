@@ -10,16 +10,16 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=14">
+  <link rel="stylesheet" href="compare.css?v=15">
   <link rel="stylesheet" href="compare-share.css?v=9">
   <script defer src="ledger-core.js?v=7"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=2"></script>
   <script defer src="ledger-report.js?v=3"></script>
   <script defer src="result-link.js?v=2"></script>
-  <script defer src="compare-share.js?v=14"></script>
+  <script defer src="compare-share.js?v=15"></script>
   <script defer src="pilot-metrics.js?v=3"></script>
-  <script defer src="compare-app.js?v=23"></script>
+  <script defer src="compare-app.js?v=24"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -150,6 +150,7 @@
         <p data-label="amountGuide">For amounts like 1,234.56, open that ledger’s column settings and choose “Comma grouping”. A comma separates thousands (1,234 means 1234), and a dot marks decimals. In comma-separated CSV, quote the whole amount as "1,234.56". In tab- or semicolon-separated files, enter 1,234.56 directly.</p>
         <p><a id="repair-example" data-label="repairExample" href="compare.html?lang=en&amp;example=repair" target="_blank" rel="noopener">Practice correcting a value</a></p>
         <p><a id="ids-example" data-label="idExample" href="compare.html?lang=en&amp;example=ids" target="_blank" rel="noopener">Practice matching trade IDs across exports</a></p>
+        <p><a id="revisions-example" data-label="revisionExample" href="compare.html?lang=en&amp;example=revisions" target="_blank" rel="noopener noreferrer">Try two revisions against one baseline</a></p>
         <p id="korean-example-help" data-label="koreanExampleHelp" data-offline-label="offlineKoreanExampleHelp">Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&amp;L falls from 39.00 to 34.00 (−5.00).</p>
         <div class="compare-links" data-example-downloads>
           <a class="ledger-sample" id="korean-baseline-download" href="examples/korean-baseline.csv" download="korean-baseline.csv" type="text/csv" data-label="koreanBaseDownload">Korean baseline CSV (CP949)</a>
@@ -192,7 +193,23 @@
         </dl>
         <button type="button" class="action secondary" id="compare-replace-candidate" data-label="replaceCandidate"
           aria-describedby="compare-result-candidate-name">Replace candidate file</button>
+        <a class="action secondary" id="compare-start-own" href="compare.html?lang=en" data-label="startOwn" hidden>Compare my own files</a>
       </div>
+      <section id="compare-previous" aria-labelledby="previous-title" hidden>
+        <h3 id="previous-title"><span data-label="previousCandidate">Previous candidate</span> <bdi id="previous-name"></bdi></h3>
+        <table id="previous-totals" aria-labelledby="previous-title" hidden>
+          <thead><tr><th scope="col" data-label="measure">Measure</th><th scope="col" data-label="previousRun">Previous</th><th scope="col" data-label="currentRun">Current</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="previous-controls">
+          <div class="compare-actions">
+            <button type="button" class="action secondary" id="previous-restore" data-label="restorePrevious" aria-describedby="previous-name previous-note">Use previous candidate</button>
+            <button type="button" class="action secondary" id="previous-forget" data-label="forgetPrevious" aria-describedby="previous-name">Forget previous</button>
+          </div>
+          <p class="fine" id="previous-note"></p>
+          <p class="ledger-error" id="previous-error" role="alert" data-label="previousUnavailable" hidden>The browser couldn’t restore the file. Use the candidate file picker to reopen it.</p>
+        </div>
+      </section>
       <section id="compare-id-review" aria-labelledby="match-title" hidden>
         <h3 id="match-title"></h3>
         <p id="match-explain"></p>

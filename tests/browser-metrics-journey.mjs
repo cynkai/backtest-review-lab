@@ -31,6 +31,33 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     await submit();
     assert.deepEqual(await calls(), [], "example mode and explicit comparison of sample data");
 
+    await page.goto(compareUrl + "&share=direction&example=revisions");
+    const practiceFiles = [];
+    for (const [name, delta, hash] of [["B", "-55.00", "#v2.counts.down.4.2.end"], ["A", "+15.00", "#v2.counts.up.4.4.end"]]) {
+      if (name === "A") {
+        await page.locator("#previous-restore").tap();
+        await page.locator("#compare-pair-submit").tap();
+      }
+      await page.locator("#compare-previous").waitFor();
+      assert.match(await page.locator("#compare-result-candidate-name").innerText(), new RegExp(name + "$"));
+      assert.equal(await page.locator("[data-net-delta]").innerText(), delta);
+      assert.equal(new URL(await page.locator("#share-link-open").getAttribute("href")).hash, hash);
+      practiceFiles.push(await page.locator("#candidate-text").inputValue());
+    }
+    assert.deepEqual(await calls(), [], "switching practice revisions does not count as a file comparison");
+    await page.locator("#compare-start-own").tap();
+    await page.waitForURL(compareUrl + "&share=direction");
+    assert(await page.locator("#compare-previous").isHidden());
+    assert.equal(await page.locator("#baseline-text").inputValue(), "");
+    assert.equal(await page.locator("#candidate-text").inputValue(), "");
+    await load("baseline", csv);
+    for (const contents of practiceFiles) {
+      await load("candidate", contents, "renamed-revision.csv");
+      await submit();
+      assert(await page.locator("#compare-results").isVisible());
+      assert.deepEqual(await calls(), [], "a downloaded revision stays excluded with a different baseline");
+    }
+
     await page.goto(compareUrl + "&example=ids");
     await page.locator("#compare-id-review").waitFor();
     const idExamples = {
