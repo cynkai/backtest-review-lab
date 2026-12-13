@@ -68,6 +68,13 @@
       swappedResult: delta => "Baseline and candidate swapped. Net P&L change is now " + delta + ".",
       netChange: "Change in net P&L", direction: "Candidate minus baseline, after fees.",
       replaceCandidate: "Replace candidate file",
+      previousCandidate: "Previous candidate", previousRun: "Previous", currentRun: "Current",
+      revisionExample: "Try two revisions against one baseline", startOwn: "Compare my own files",
+      demoBase: "Sample baseline", demoA: "Sample A", demoB: "Sample B",
+      restorePrevious: "Use previous candidate", forgetPrevious: "Forget previous",
+      previousNote: "This tab keeps one previous candidate. Sharing includes only the current comparison.",
+      previousPending: "Kept in this tab only. If you switch back, check the filenames and compare again.",
+      previousUnavailable: "The browser couldn’t restore the file. Use the candidate file picker to reopen it.",
       sameFiles: "Both files have the same contents. Check whether you picked the same export twice.",
       attribution: "Where the change came from", measure: "Measure", group: "Group", count: "Trades", impact: "Impact",
       added: "Added", removed: "Removed", matched: "In both",
@@ -190,6 +197,13 @@
       swappedResult: delta => "기준 원장과 수정 원장을 바꿨습니다. 순손익 변화는 " + delta + "입니다.",
       netChange: "순손익 변화", direction: "수정 원장의 순손익에서 기준 원장의 순손익을 뺀 값입니다.",
       replaceCandidate: "수정 파일만 교체",
+      previousCandidate: "이전 수정본", previousRun: "이전 수정본", currentRun: "현재 수정본",
+      revisionExample: "기준 하나로 수정본 두 개 비교해 보기", startOwn: "내 파일로 비교하기",
+      demoBase: "연습용 기준", demoA: "연습용 A", demoB: "연습용 B",
+      restorePrevious: "이전 수정본으로 교체", forgetPrevious: "이전 기록 지우기",
+      previousNote: "이전 수정본 하나만 이 탭에 보관합니다. 공유할 때는 현재 비교 결과만 담깁니다.",
+      previousPending: "이전 수정본은 이 탭에만 남습니다. 교체 후 파일명을 확인하고 다시 비교하세요.",
+      previousUnavailable: "브라우저에서 이전 파일을 복원하지 못했습니다. 수정 원장에서 파일을 다시 선택하세요.",
       sameFiles: "두 파일의 내용이 같습니다. 같은 파일을 두 번 골랐는지 확인하세요.",
       attribution: "차이가 생긴 거래", measure: "항목", group: "구분", count: "거래 수", impact: "손익 기여",
       added: "추가", removed: "제외", matched: "공통",
@@ -252,6 +266,10 @@
     baseline: "trade_id,gross,fees\nA,11,1\nB,21,1\nC,-4,1\nD,5,1\n",
     candidate: "trade_id,gross,fees\nA,10,3\nC,-4,1\nD,5,1\nE,9,1\n"
   };
+  const revisionSamples = {
+    demoA: "trade_id,gross,fees\nA,21,1\nB,26,1\nC,-4,1\nD,5,1\n",
+    demoB: "trade_id\tgross\tfees\nA\t-22\t1\nB\t-2\t1\n"
+  };
   const idSamples = {
     baseline: "trade_id,fill_ref,gross,fees\nRUN-A-1,F-001,101,1\nRUN-A-2,F-002,-19,1\n",
     candidate: "trade_id,fill_ref,gross,fees\nRUN-B-1,F-001,111,1\nRUN-B-2,F-002,-19,1\n"
@@ -259,7 +277,7 @@
   // Keep these decoded texts in sync with the downloadable examples; the browser
   // journey uploads the actual files so a changed download cannot silently drift.
   const officialExamples = [
-    ...Object.values(samples), ...Object.values(idSamples),
+    ...Object.values(samples), ...Object.values(idSamples), ...Object.values(revisionSamples),
     "거래번호,수수료 차감 전 손익,총수수료\n개인-갂,30,2\n개인-제외,12,1\n",
     "총수수료\t거래번호\t수수료 차감 전 손익\n3\t개인-갂\t42\n1\t개인-추가\t-4\n"
   ].map(text => text.replace(/\n+$/, ""));
@@ -279,7 +297,8 @@
   let shareSeed = globalThis.COMPARE_SHARE.hidesAmounts() ? "&share=direction" : "";
   const languageQuery = lang => `?lang=${lang}${shareSeed}`;
   function updateSharingLinks() {
-    for (const [id, example] of [["compare-sample-tab", "1"], ["header-example", "header"], ["ids-example", "ids"], ["repair-example", "repair"]]) {
+    get("compare-start-own").href = "compare.html" + languageQuery(language);
+    for (const [id, example] of [["compare-sample-tab", "1"], ["header-example", "header"], ["ids-example", "ids"], ["repair-example", "repair"], ["revisions-example", "revisions"]]) {
       get(id).href = "compare.html" + languageQuery(language) + "&example=" + example;
     }
     for (const link of document.querySelectorAll("[data-language]")) link.href = languageQuery(link.dataset.language);
@@ -308,6 +327,7 @@
   const results = get("compare-results");
   const report = get("compare-report");
   const swapButton = get("compare-swap");
+  let comparedCandidate = null, previousCandidate = null;
   let showSwapNotice = false;
   const pairFile = get("compare-pair-file");
   let pairStatus = "", pairReview = false;
@@ -340,6 +360,7 @@
   function ledgerName(side) {
     const input = inputs[side];
     if (!hasLedgerInput(side)) return terms.pairEmpty;
+    if (isDemo(input.status)) return terms[input.status];
     return input.file.files[0]?.name ?? input.failure?.fileName
       ?? (input.status === "edited" ? terms.pairEdited : terms.pairDraft);
   }
@@ -616,7 +637,7 @@
       input.delimiter = "";
       input.successfulColumns = null;
       inspectColumns(side);
-      invalidate();
+      invalidate(side);
       get(side + "-header-line").focus({preventScroll: true});
     });
     const hint = document.createElement("p");
@@ -636,7 +657,7 @@
         input.delimiter = value;
         input.successfulColumns = null;
         inspectColumns(side, {previous: input.columns});
-        invalidate();
+        invalidate(side);
       });
     const wide = input.columns?.headers.length > 500;
     get(side + "-columns-note").textContent = wide ? terms.wideColumns : mapping && !needsHeaderHelp(input) ? terms.mappingHelp : "";
@@ -647,7 +668,7 @@
         else delete input.columns.amountFormat;
         input.successfulColumns = null;
         renderColumnsTitle(side);
-        invalidate();
+        invalidate(side);
       });
     const amountError = document.createElement("p");
     amountError.id = side + "-amount-error";
@@ -663,7 +684,7 @@
         input.columns.mapping[key] = value;
         input.successfulColumns = null;
         renderColumnsTitle(side);
-        invalidate();
+        invalidate(side);
       });
     }
   }
@@ -756,7 +777,7 @@
     const {problem, source, revision} = repair;
     const input = inputs[problem.side];
     if (input.revision !== revision || input.text.value !== source) {
-      invalidate();
+      invalidate(problem.side);
       return;
     }
     const value = get("repair-value").value;
@@ -783,7 +804,7 @@
     input.successfulColumns = null;
     inspectColumns(problem.side, {newText: true, previous: input.columns, separator: input.delimiter});
     repairPractice = false;
-    invalidate();
+    invalidate(problem.side);
     compare();
   }
 
@@ -795,7 +816,7 @@
     input.revision++;
     input.status = "restoredLedger";
     inspectColumns(side, {newText: true, previous: input.columns, separator: input.delimiter});
-    invalidate();
+    invalidate(side);
     compare();
   }
 
@@ -850,6 +871,7 @@
     const present = sides.filter(side => inputs[side].hasContent);
     const missing = sides.find(side => !inputs[side].hasContent);
     pairMessages();
+    renderPrevious();
     get("compare-next-file").textContent = !reading && !problem && present.length === 1 ? terms.nextFile(terms[missing]) : "";
   }
 
@@ -953,6 +975,7 @@
 
   function applyIdColumns() {
     if (get("compare-id-review").hidden || get("compare-match-apply").disabled) return;
+    if (inputs.baseline.columns.mapping.trade_id !== get("baseline-match-id").value) previousCandidate = null;
     globalThis.COMPARE_SHARE.inputsChanged();
     for (const side of sides) {
       const input = inputs[side];
@@ -966,14 +989,25 @@
   function sameFileInputs() {
     const {baseline, candidate} = inputs;
     const a = baseline.columns, b = candidate.columns;
-    return baseline.status === "ready" && a && b
+    return baseline.status === "ready" && candidate.status === "ready" && a && b
       && a.headerLine === b.headerLine && a.delimiter === b.delimiter && a.amountFormat === b.amountFormat
       && ["trade_id", "gross", "fees", "kept"].every(field => a.mapping[field] === b.mapping[field])
       && baseline.text.value === candidate.text.value;
   }
 
+  function isDemo(status) {
+    return ["demoBase", "demoA", "demoB"].includes(status);
+  }
+
+  function canReviewCandidate() {
+    return isDemo(inputs.candidate.status) || ["ready", "edited"].includes(inputs.candidate.status);
+  }
+
   function renderRunFiles() {
-    const visible = result && inputs.candidate.status === "ready" && inputs.candidate.file.files.length === 1;
+    const visible = result && canReviewCandidate();
+    const demo = sides.every(side => isDemo(inputs[side].status));
+    get("compare-replace-candidate").hidden = demo;
+    get("compare-start-own").hidden = !demo;
     get("compare-run-files").hidden = !visible;
     for (const side of sides) {
       get("compare-result-" + side + "-name").textContent = visible ? ledgerName(side) : "";
@@ -1030,7 +1064,9 @@
     settingsUrl = null;
   }
 
-  function invalidate() {
+  function invalidate(changedSide) {
+    comparedCandidate = null;
+    if (changedSide !== "candidate") previousCandidate = null;
     globalThis.COMPARE_SHARE.inputsChanged();
     globalThis.PILOT_METRICS?.qualify?.(false);
     showSwapNotice = false;
@@ -1076,6 +1112,13 @@
       }
     }
     const ownFiles = ownFileResult();
+    comparedCandidate = null;
+    if (result && canReviewCandidate() && (!get("compare-pair").hidden || isDemo(inputs.candidate.status))) {
+      const {net, drawdown, count} = result.candidate;
+      // Clearing a native picker can empty its live FileList, even in an older snapshot.
+      const {files, ...state} = snapshot("candidate");
+      comparedCandidate = {...state, file: files[0], totals: {net, drawdown, count}};
+    }
     globalThis.PILOT_METRICS?.qualify?.(ownFiles);
     renderResult();
     messages();
@@ -1182,29 +1225,85 @@
     settingsMessages();
   }
 
+  function snapshot(side) {
+    const {file, text, revision, ...ledger} = inputs[side];
+    return {ledger, files: file.files, value: text.value, pasteOpen: get(side + "-paste").open,
+      columnsOpen: get(side + "-columns").open};
+  }
+
+  function applySnapshot(side, source) {
+    const input = inputs[side];
+    input.revision++;
+    Object.assign(input, source.ledger);
+    input.text.value = source.value;
+    if (input.failure) input.failure.side = side;
+    if (input.columnsFailure) input.columnsFailure.side = side;
+    get(side + "-paste").open = source.pasteOpen;
+    get(side + "-columns").open = source.columnsOpen;
+    renderColumns(side);
+  }
+
+  function renderPrevious() {
+    const panel = get("compare-previous");
+    const table = get("previous-totals");
+    const body = table.tBodies[0];
+    body.replaceChildren();
+    panel.hidden = !previousCandidate;
+    table.hidden = !previousCandidate || !result;
+    get("previous-name").textContent = "";
+    get("previous-error").hidden = true;
+    if (!previousCandidate) return;
+    const status = previousCandidate.ledger.status;
+    get("previous-name").textContent = isDemo(status) ? terms[status] : previousCandidate.file?.name ?? terms.pairEdited;
+    get("previous-note").textContent = result ? terms.previousNote : terms.previousPending;
+    if (result) {
+      for (const key of ["net", "drawdown", "count"]) {
+        const values = [previousCandidate.totals, result.candidate].map(run =>
+          key === "count" ? run.count.toLocaleString(language) : money(run[key]));
+        row(body, terms[key], ...values).dataset.metric = key;
+      }
+    }
+    const anchor = result ? get("compare-run-files") : !get("compare-pair-ready").hidden
+      ? get("compare-pair-actions") : failure ? get("compare-error") : get("candidate-retry-cp949");
+    if (anchor.nextElementSibling !== panel) anchor.after(panel);
+  }
+
+  function restorePrevious() {
+    if (!previousCandidate) return;
+    const restored = previousCandidate;
+    const control = inputs.candidate.file;
+    // A WebView may accept the picker probe and still reject a saved selection.
+    try {
+      if (restored.file) control.files = fileList(restored.file);
+      else control.value = "";
+    } catch {
+      get("previous-error").hidden = false;
+      return;
+    }
+    if (!matchesFiles(control, restored.file ? [restored.file] : [])) {
+      get("previous-error").hidden = false;
+      return;
+    }
+    applySnapshot("candidate", restored);
+    previousCandidate = comparedCandidate;
+    pairReview = !get("compare-pair").hidden;
+    pairStatus = "pairAssigned";
+    invalidate("candidate");
+    // Keep a restored, already verified file reversible until the next edit.
+    comparedCandidate = restored;
+    if (pairReview) focusPairReview();
+    else get("compare-submit").focus();
+  }
+
   function swapInputs() {
     if (swapButton.hidden || swapButton.disabled) return;
+    previousCandidate = comparedCandidate = null;
     globalThis.COMPARE_SHARE.inputsChanged();
-    // Take both snapshots before changing either native file selection.
-    function snapshot(side) {
-      const {file, text, revision, ...ledger} = inputs[side];
-      return {ledger, files: file.files, value: text.value, pasteOpen: get(side + "-paste").open,
-        columnsOpen: get(side + "-columns").open};
-    }
     const incoming = {baseline: snapshot("candidate"), candidate: snapshot("baseline")};
     const failedSide = failure?.side;
     for (const side of sides) {
-      const input = inputs[side];
-      const source = incoming[side];
-      input.revision++;
-      Object.assign(input, source.ledger);
-      input.file.files = source.files;
-      input.text.value = source.value;
-      if (input.failure) input.failure.side = side;
-      if (input.columnsFailure) input.columnsFailure.side = side;
-      get(side + "-paste").open = source.pasteOpen;
-      get(side + "-columns").open = source.columnsOpen;
-      renderColumns(side);
+      inputs[side].file.files = incoming[side].files;
+      applySnapshot(side, incoming[side]);
     }
     if (failedSide) failure.side = failedSide === "baseline" ? "candidate" : "baseline";
     if (repair) repair.revision = inputs[repair.problem.side].revision;
@@ -1215,14 +1314,14 @@
     swapButton.focus({preventScroll: true});
   }
 
-  function setBoth(values, baselineStatus = "") {
+  function setBoth(values, baselineStatus = "", candidateStatus = "") {
     pairStatus = "";
     pairReview = false;
     repairPractice = false;
     for (const side of sides) {
       const input = inputs[side];
       input.revision++;
-      input.status = side === "baseline" ? baselineStatus : "";
+      input.status = side === "baseline" ? baselineStatus : candidateStatus;
       input.fileLabel = "";
       input.failure = null;
       input.file.value = "";
@@ -1240,6 +1339,7 @@
     const input = inputs[side];
     const file = input.file.files[0];
     if (allowKorean && (!file || input.failure?.code !== "fileEncoding")) return;
+    if (side === "candidate" && file && comparedCandidate) previousCandidate = comparedCandidate;
     if (allowKorean && !keepPairReview) input.file.focus({preventScroll: true});
     pairReview = keepPairReview;
     if (!keepPairReview) pairStatus = "";
@@ -1251,7 +1351,7 @@
     inspectColumns(side, {newText: true});
     input.failure = null;
     input.status = file ? "reading" : "";
-    invalidate();
+    invalidate(side);
     if (!file) return;
     if (file.size > globalThis.LEDGER_FILE.maxBytes) {
       input.failure = {code: "tooLarge", side};
@@ -1359,6 +1459,14 @@
     inputs.baseline.file.focus();
   });
   get("compare-share-jump").addEventListener("click", () => globalThis.COMPARE_SHARE.open());
+  get("previous-restore").addEventListener("click", restorePrevious);
+  get("previous-forget").addEventListener("click", () => {
+    previousCandidate = null;
+    renderPrevious();
+    if (result) get("result-title").focus();
+    else if (!get("compare-pair-ready").hidden) focusPairReview();
+    else inputs.candidate.file.focus();
+  });
   get("compare-replace-candidate").addEventListener("click", () => {
     if (!get("compare-pair").hidden) chooseReplacement("candidate");
     else {
@@ -1406,6 +1514,14 @@
       else inspectColumns(side, {newText: true});
     }
     messages();
+  } else if (new URLSearchParams(location.search).get("example") === "revisions") {
+    setBoth({baseline: samples.baseline, candidate: revisionSamples.demoA}, "demoBase", "demoA");
+    compare(false);
+    const first = comparedCandidate;
+    setBoth({baseline: samples.baseline, candidate: revisionSamples.demoB}, "demoBase", "demoB");
+    previousCandidate = first;
+    compare(false);
+    results.scrollIntoView({block: "start"});
   } else if (new URLSearchParams(location.search).get("example") === "ids") {
     setBoth(idSamples);
     compare();

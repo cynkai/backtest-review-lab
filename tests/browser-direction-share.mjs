@@ -207,6 +207,34 @@ async function verifyEarlierCopy(browser, device) {
     await page.locator("#share-kakao-copy").click();
     assert(await previous.isHidden());
 
+    const groups = page.locator("#share-link-groups");
+    const currency = page.locator("#share-currency");
+    await groups.check();
+    assert(await previous.isVisible(), "an earlier link lacks the newly selected group counts");
+    await groups.uncheck();
+    assert(await previous.isHidden(), "returning to the copied options restores the same link");
+    await groups.check();
+    await page.evaluate(() => { window.copyMode = "pending"; window.finishCopy = null; });
+    await page.locator("#share-kakao-copy").click();
+    await groups.uncheck();
+    await page.evaluate(() => { window.copyMode = "ready"; window.finishCopy(); });
+    await page.waitForFunction(() => !document.getElementById("share-kakao-copy").disabled);
+    assert.match(await page.evaluate(() => window.lastCopy), /\.1\.1\.0\.0\.1\.end$/);
+    assert(await previous.isVisible(), "a delayed copy still contains the group counts that were just removed");
+    await page.locator("#share-link-copy").click();
+    assert(await previous.isHidden());
+    await hide.uncheck();
+    assert(await previous.isVisible() && await reminder.isHidden(), "the previous hidden link still omits amounts");
+    await currency.selectOption("KRW");
+    await page.locator("#share-copy").click();
+    await currency.selectOption("USD");
+    assert.match(await page.evaluate(() => window.lastCopy), /#v1\.KRW\./);
+    assert(await previous.isVisible(), "the copied summary still labels the amounts in KRW");
+    await hide.check();
+    assert(await previous.isHidden() && await reminder.isVisible(), "the amount warning supersedes the currency reminder");
+    await update.click();
+    assert(await previous.isHidden() && await reminder.isHidden());
+
     // A chat browser may allow only manual copies throughout the visit.
     await page.reload();
     await page.evaluate(() => { window.copyMode = "denied"; });
@@ -216,6 +244,13 @@ async function verifyEarlierCopy(browser, device) {
     await page.locator("#share-kakao-copy").click();
     await manual.waitFor();
     await copySelection();
+    await groups.check();
+    assert(await previous.isVisible(), "a manual link copy predates the change in group counts");
+    await page.locator("#share-kakao-copy").click();
+    await manual.waitFor();
+    await copySelection();
+    await groups.uncheck();
+    assert(await previous.isVisible(), "manual copies of different previews leave the clipboard contents uncertain");
     await compareFiles(page, 20, 1);
     await page.locator("#compare-share-jump").click();
     assert(await previous.isVisible() && await reminder.isHidden(), "remember a manual hidden copy across file replacement");
@@ -285,7 +320,7 @@ export async function verifyPrivacyNavigation(browser, device, baseUrl) {
       await page.locator("#compare-share-jump").click();
       assert(await page.locator("#share-hide-amounts").isChecked(), mode + ": reload restores safe sharing");
       await page.locator("#share-hide-amounts").uncheck();
-      for (const id of ["compare-sample-tab", "header-example", "repair-example", "ids-example", "compare-en"]) {
+      for (const id of ["compare-sample-tab", "header-example", "repair-example", "ids-example", "revisions-example", "compare-en"]) {
         const link = page.locator("#" + id);
         const href = new URL(await link.getAttribute("href"), page.url());
         assert.equal(href.searchParams.get("share"), "direction", mode + ": " + id);

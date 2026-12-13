@@ -69,13 +69,18 @@
   let clipboardPending = false;
   let lastCopyMayContainAmounts = false;
   let inputGeneration = 0;
-  let copiedGeneration = null;
+  let copiedVersion = null;
   let includeGroups = false;
   let hideAmounts = new URLSearchParams(globalThis.location.search).get("share") === "direction"
     || (location.protocol === "file:" && history.state?.compareShareHidden === true);
 
   function inputsChanged() {
     inputGeneration++;
+  }
+
+  // Remember only the input revision and disclosure settings, never the copied content.
+  function copyVersion() {
+    return [inputGeneration, hideAmounts, includeGroups, hideAmounts ? "" : currency].join("/");
   }
 
   function syncClipboardControls() {
@@ -85,7 +90,7 @@
     if (!reminder) return;
     reminder.hidden = !(hideAmounts && lastCopyMayContainAmounts);
     const previous = host.querySelector("#share-previous-run");
-    previous.hidden = !reminder.hidden || copiedGeneration === null || copiedGeneration === inputGeneration;
+    previous.hidden = !reminder.hidden || copiedVersion === null || copiedVersion === copyVersion();
     host.querySelector("#share-kakao-copy").setAttribute("aria-describedby",
       previous.hidden ? "share-kakao-help" : "share-kakao-help share-previous-run");
     host.querySelector("#share-hide-amounts").setAttribute("aria-describedby",
@@ -93,13 +98,13 @@
   }
 
   async function writeResultCopy(text, includesAmounts) {
-    const source = inputGeneration;
+    const source = copyVersion();
     clipboardPending = true;
     syncClipboardControls();
     try {
       await navigator.clipboard.writeText(text);
-      // A pending write can finish after the user replaces a file.
-      copiedGeneration = source;
+      // A pending write can finish after the user changes a file or sharing option.
+      copiedVersion = source;
       lastCopyMayContainAmounts = includesAmounts;
     } finally {
       clipboardPending = false;
@@ -509,7 +514,8 @@
     for (const field of [preview, linkPreview]) field.addEventListener("copy", () => {
       if (current !== revision || field.selectionStart === field.selectionEnd) return;
       // A manual copy can prompt a reminder, but cannot confirm that it replaced an older copy.
-      copiedGeneration ??= inputGeneration;
+      const version = copyVersion();
+      copiedVersion = copiedVersion === null || copiedVersion === version ? version : "unknown";
       if (!data.hideAmounts) lastCopyMayContainAmounts = true;
       syncClipboardControls();
     });
