@@ -88,6 +88,12 @@
       summary: "Run totals", winRate: "Win rate", gross: "Gross P&L", fees: "Fees", net: "Net P&L", drawdown: "Max drawdown",
       ddNote: "Drawdown follows each run’s closing order, starting from zero.",
       contributors: "Inspect individual trades",
+      revisionTitle: "Trades by revision", previousNet: "Previous net", currentNet: "Current net",
+      revisionScope: "Current net minus previous net. Shares and reports compare the current run with the baseline.",
+      revisionWarning: "No trade IDs match between revisions. Check the ID columns before interpreting added and removed trades.",
+      revisionFilter: "Tap a group to filter or clear it. Counts include trades with zero impact.",
+      groupSize: n => "(" + n + ")", filteredImpact: "Total impact",
+      orderNote: "The same trades have identical net amounts, but their closing order differs. This changes the maximum drawdown.",
       searchId: "Search trade ID (case-sensitive)", allGroups: "All groups", previousPage: "Previous", nextPage: "Next",
       baselineNet: "Baseline net", candidateNet: "Candidate net",
       contributorRange: (start, end, total) => start + "–" + end + " of " + total + " trades with changed net P&L",
@@ -217,6 +223,12 @@
       summary: "원장별 집계", winRate: "승률", gross: "수수료 차감 전 손익", fees: "수수료", net: "순손익", drawdown: "최대 낙폭",
       ddNote: "최대 낙폭은 각 원장의 누적 순손익을 0에서 시작해 청산 순서대로 계산합니다.",
       contributors: "개별 거래 살펴보기",
+      revisionTitle: "수정본 간 거래 차이", previousNet: "이전 순손익", currentNet: "현재 순손익",
+      revisionScope: "현재 순손익에서 이전 순손익을 뺀 값입니다. 공유와 보고서에는 기준 원장 대비 결과가 담깁니다.",
+      revisionWarning: "두 수정본에 공통 거래 ID가 없습니다. 추가·제외 거래를 해석하기 전에 ID 열을 확인하세요.",
+      revisionFilter: "구분을 다시 누르면 선택이 풀립니다. 건수에는 차액이 0인 거래도 포함됩니다.",
+      groupSize: n => n + "건", filteredImpact: "손익 기여 합계",
+      orderNote: "같은 거래의 순손익은 각각 그대로지만 청산 순서가 달라 최대 낙폭이 바뀌었습니다.",
       searchId: "거래 ID 검색 (대소문자 구분)", allGroups: "모든 구분", previousPage: "이전", nextPage: "다음",
       baselineNet: "기준 순손익", candidateNet: "수정 순손익",
       contributorRange: (start, end, total) => "손익 차이가 있는 거래 " + total + "건 중 " + start + "–" + end + "번",
@@ -496,12 +508,12 @@
   }
   pairFile.addEventListener("change", loadPair);
   const details = get("compare-contributors");
-  const searchId = get("contributor-search");
-  const groupFilter = get("contributor-kind");
-  const previousPage = get("contributor-prev");
-  const nextPage = get("contributor-next");
   const pageSize = 10;
-  let page = 0;
+  const contributors = tradeList("contributor");
+  const revisionPanel = get("revision-impact");
+  const revisionTrades = tradeList("revision");
+  const revisionGroups = get("revision-groups").querySelectorAll("button");
+  let revisionReport = null;
   let language, terms, amount, result, reportUrl, failure;
   let repair = null, repairPractice = false;
   const copies = Object.fromEntries(sides.map(side => [side, {url: null, name: "", encoding: "", error: ""}]));
@@ -893,37 +905,69 @@
     return (cents > 0 ? "+" : "") + money(cents);
   }
 
-  function resetContributors() {
-    searchId.value = "";
-    groupFilter.value = "";
-    page = 0;
-    details.open = false;
+  // Each comparison owns its search, group, page and displayed rows.
+  function tradeList(prefix) {
+    const part = name => get(prefix + "-" + name);
+    const search = part("search");
+    const select = part("kind");
+    const prev = part("prev"), next = part("next");
+    const rows = part("rows");
+    const subtotal = part("subtotal");
+    let source = null, page = 0, kind = "";
+
+    function render(comparison) {
+      source = comparison;
+      const trades = source?.trades ?? [];
+      const query = search.value;
+      const matches = trades.filter(trade => (!kind || trade.kind === kind) && trade.id.includes(query));
+      const start = page * pageSize;
+      const end = Math.min(start + pageSize, matches.length);
+      prev.disabled = page === 0;
+      next.disabled = end >= matches.length;
+      part("navigation").hidden = matches.length <= pageSize;
+      part("controls").hidden = !trades.length;
+      part("table").hidden = part("note").hidden = !matches.length;
+      rows.replaceChildren();
+      const count = part("count");
+      subtotal.parentElement.hidden = !matches.length;
+      subtotal.textContent = matches.length ? signed(matches.reduce((sum, trade) => sum + trade.impact, 0)) : "";
+      if (!matches.length) {
+        count.textContent = !source ? "" : trades.length ? terms.noMatches : terms.noChanges;
+        return;
+      }
+      count.textContent = matches.length <= pageSize ? terms.contributorCount(matches.length)
+        : terms.contributorRange(...[start + 1, end, matches.length].map(n => n.toLocaleString(language)));
+      const headings = Array.from(part("table").tHead.rows[0].cells).slice(2).map(cell => cell.textContent);
+      renderTradeRows(rows, matches.slice(start, end), headings);
+    }
+
+    function filter(group) {
+      kind = group;
+      page = 0;
+      render(source);
+    }
+    function reset() {
+      search.value = "";
+      if (select) select.value = "";
+      page = 0;
+      kind = "";
+      render(null);
+    }
+    search.addEventListener("input", () => filter(kind));
+    select?.addEventListener("change", () => filter(select.value));
+    for (const [button, step, other] of [[prev, -1, next], [next, 1, prev]]) {
+      button.addEventListener("click", () => {
+        const hadFocus = document.activeElement === button;
+        page += step;
+        render(source);
+        if (button.disabled && hadFocus) other.focus({preventScroll: true});
+      });
+    }
+    return {render, filter, reset};
   }
 
-  function renderContributors() {
-    const rows = get("contributor-rows");
-    rows.replaceChildren();
-    const trades = result?.trades ?? [];
-    const kind = groupFilter.value;
-    const query = searchId.value;
-    const matches = trades.filter(trade => (!kind || trade.kind === kind) && trade.id.includes(query));
-    const start = page * pageSize;
-    const end = Math.min(start + pageSize, matches.length);
-    previousPage.disabled = page === 0;
-    nextPage.disabled = end >= matches.length;
-    get("contributor-navigation").hidden = matches.length <= pageSize;
-    get("contributor-controls").hidden = !trades.length;
-    get("contributor-table").hidden = !matches.length;
-    get("contributor-note").hidden = !matches.length;
-    const count = get("contributor-count");
-    if (!matches.length) {
-      count.textContent = !result ? "" : trades.length ? terms.noMatches : terms.noChanges;
-      return;
-    }
-    count.textContent = matches.length <= pageSize ? terms.contributorCount(matches.length)
-      : terms.contributorRange(...[start + 1, end, matches.length].map(n => n.toLocaleString(language)));
-    const headings = [terms.baselineNet, terms.candidateNet, terms.impact];
-    for (const trade of matches.slice(start, end)) {
+  function renderTradeRows(rows, trades, headings) {
+    for (const trade of trades) {
       const tr = row(rows, trade.id, terms[trade.kind], trade.baselineNet === null ? "—" : money(trade.baselineNet),
         trade.candidateNet === null ? "—" : money(trade.candidateNet), signed(trade.impact));
       tr.setAttribute("role", "row");
@@ -940,6 +984,59 @@
         }
       }
     }
+  }
+
+  function drawdownChangedByOrder(comparison) {
+    return comparison && !comparison.trades.length
+      && !comparison.attribution.added.count && !comparison.attribution.removed.count
+      && comparison.baseline.drawdown !== comparison.candidate.drawdown;
+  }
+
+  function resetRevisionImpact() {
+    revisionPanel.open = false;
+    revisionPanel.hidden = true;
+    revisionReport = null;
+    revisionTrades.reset();
+    for (const id of ["revision-from", "revision-to", "revision-delta"]) get(id).textContent = "";
+    get("revision-warning").hidden = get("revision-order").hidden = true;
+    for (const button of revisionGroups) {
+      button.setAttribute("aria-pressed", "false");
+      button.querySelector(".group-count").textContent = "";
+      button.querySelector("strong").textContent = "";
+    }
+  }
+
+  function resetContributors() {
+    contributors.reset();
+    details.open = false;
+    resetRevisionImpact();
+  }
+
+  function renderRevisionImpact() {
+    if (!previousCandidate || !result) {
+      if (!revisionPanel.hidden) resetRevisionImpact();
+      return;
+    }
+    revisionPanel.hidden = false;
+    get("revision-delta").textContent = signed(result.candidate.net - previousCandidate.totals.net);
+    if (!revisionPanel.open) return;
+
+    // Re-read only on first expansion. Keep the main result as the sole export source.
+    revisionReport ??= globalThis.LEDGER_AUDIT.compareRuns(previousCandidate.value, inputs.candidate.text.value, {
+      includeTrades: true, columns: {baseline: previousCandidate.ledger.columns, candidate: inputs.candidate.columns}
+    });
+    get("revision-from").textContent = get("previous-name").textContent;
+    get("revision-to").textContent = ledgerName("candidate");
+    get("revision-warning").hidden = !globalThis.LEDGER_REPORT.idMatchNote(revisionReport, language).length;
+    get("revision-order").hidden = !drawdownChangedByOrder(revisionReport);
+    for (const button of revisionGroups) {
+      const group = revisionReport.attribution[button.dataset.kind];
+      button.querySelector(".group-count").textContent = terms.groupSize(group.count.toLocaleString(language));
+      button.querySelector("strong").textContent = signed(group.impact);
+      button.disabled = group.count === 0 || !revisionReport.trades.length;
+    }
+    get("revision-filter-help").hidden = !revisionReport.trades.length;
+    revisionTrades.render(revisionReport);
   }
 
   function renderIdReview(keepChoices) {
@@ -1028,7 +1125,8 @@
     const attribution = get("attr-rows");
     totals.replaceChildren();
     attribution.replaceChildren();
-    renderContributors();
+    contributors.render(result);
+    get("comparison-order").hidden = !drawdownChangedByOrder(result);
     const delta = results.querySelector("[data-net-delta]");
     delta.textContent = "";
     if (reportUrl) URL.revokeObjectURL(reportUrl);
@@ -1252,9 +1350,13 @@
     table.hidden = !previousCandidate || !result;
     get("previous-name").textContent = "";
     get("previous-error").hidden = true;
-    if (!previousCandidate) return;
+    if (!previousCandidate) {
+      renderRevisionImpact();
+      return;
+    }
     const status = previousCandidate.ledger.status;
     get("previous-name").textContent = isDemo(status) ? terms[status] : previousCandidate.file?.name ?? terms.pairEdited;
+    renderRevisionImpact();
     get("previous-note").textContent = result ? terms.previousNote : terms.previousPending;
     if (result) {
       for (const key of ["net", "drawdown", "count"]) {
@@ -1396,6 +1498,7 @@
     get("compare-back").href = "ledger.html?lang=" + language;
     updateSharingLinks();
     get("contributor-table").setAttribute("aria-label", terms.contributors);
+    get("revision-table").setAttribute("aria-label", terms.revisionTitle);
     const offline = location.protocol === "file:";
     get("compare-intro").dataset.label = shareSeed ? "hiddenIntro" : "intro";
     for (const node of document.querySelectorAll("[data-label]")) {
@@ -1474,18 +1577,16 @@
       inputs.candidate.file.click();
     }
   });
-  function filterContributors() {
-    page = 0;
-    renderContributors();
-  }
-  searchId.addEventListener("input", filterContributors);
-  groupFilter.addEventListener("change", filterContributors);
-  for (const [button, step, other] of [[previousPage, -1, nextPage], [nextPage, 1, previousPage]]) {
+  revisionPanel.addEventListener("toggle", () => {
+    if (!revisionPanel.open || revisionPanel.hidden) return;
+    renderRevisionImpact();
+    revisionPanel.scrollIntoView({block: "start"});
+  });
+  for (const button of revisionGroups) {
     button.addEventListener("click", () => {
-      const hadFocus = document.activeElement === button;
-      page += step;
-      renderContributors();
-      if (button.disabled && hadFocus) other.focus({preventScroll: true});
+      const selected = button.getAttribute("aria-pressed") !== "true";
+      for (const group of revisionGroups) group.setAttribute("aria-pressed", String(selected && group === button));
+      revisionTrades.filter(selected ? button.dataset.kind : "");
     });
   }
   get("column-settings-file").addEventListener("change", loadSettings);
@@ -1521,7 +1622,8 @@
     setBoth({baseline: samples.baseline, candidate: revisionSamples.demoB}, "demoBase", "demoB");
     previousCandidate = first;
     compare(false);
-    results.scrollIntoView({block: "start"});
+    if (location.hash === "#revision-impact") revisionPanel.open = true;
+    else results.scrollIntoView({block: "start"});
   } else if (new URLSearchParams(location.search).get("example") === "ids") {
     setBoth(idSamples);
     compare();
