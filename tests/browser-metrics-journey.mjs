@@ -58,6 +58,24 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
       assert.deepEqual(await calls(), [], "a downloaded revision stays excluded with a different baseline");
     }
 
+    await page.goto(compareUrl + "&share=direction&example=fees#compare-contributors");
+    await page.locator("#contributor-subtotal").waitFor();
+    assert.equal(await page.locator("#contributor-subtotal").innerText(), "-20.00");
+    assert.deepEqual(await page.locator("#contributor-rows td:last-child").allTextContents(), ["-25.00", "+5.00"]);
+    assert.equal(new URL(await page.locator("#share-link-open").getAttribute("href")).hash, "#v2.counts.flat.2.2.end");
+    const feeFiles = await page.locator("#baseline-text, #candidate-text").evaluateAll(fields => fields.map(field => field.value));
+    assert.deepEqual(await calls(), [], "opening the fee example never counts as a completed comparison");
+    await page.locator("#trade-start-own").tap();
+    await page.waitForURL(compareUrl + "&share=direction");
+    assert.equal(await page.locator("#candidate-text").inputValue(), "");
+    for (const [index, contents] of feeFiles.entries()) {
+      await load(index ? "candidate" : "baseline", contents, "renamed-fee-sample.csv");
+      await load(index ? "baseline" : "candidate", csv);
+      await submit();
+      assert(await page.locator("#compare-results").isVisible());
+      assert.deepEqual(await calls(), [], "renamed fee examples stay excluded on either side");
+    }
+
     await page.goto(compareUrl + "&example=ids");
     await page.locator("#compare-id-review").waitFor();
     const idExamples = {

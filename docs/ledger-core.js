@@ -340,10 +340,10 @@
     const ledger = newLedger();
     const byId = new Map();
     try {
-      for (const { id, gross, fees, included } of readTrades(csvText, true, columns)) {
-        if (!included) continue;
-        record(ledger, gross, fees);
-        byId.set(id, gross - fees);
+      for (const trade of readTrades(csvText, true, columns)) {
+        if (!trade.included) continue;
+        record(ledger, trade.gross, trade.fees);
+        byId.set(trade.id, trade);
       }
     } catch (error) {
       error.side = side;
@@ -352,37 +352,67 @@
     return { totals: ledger.totals, byId };
   }
 
-  function compareRuns(baselineCsv, candidateCsv, { includeTrades = false, columns = {} } = {}) {
-    const baseline = readRun(baselineCsv, "baseline", columns.baseline);
-    const candidate = readRun(candidateCsv, "candidate", columns.candidate);
-    const attribution = {
+  function newAttribution() {
+    return {
       added: { count: 0, impact: 0 },
       removed: { count: 0, impact: 0 },
       matched: { count: 0, impact: 0 }
     };
+  }
+
+  function recordImpact(attribution, kind, impact) {
+    attribution[kind].count++;
+    attribution[kind].impact += impact;
+  }
+
+  function byImpact(a, b) {
+    const difference = Math.abs(b.impact) - Math.abs(a.impact);
+    if (difference !== 0 || a.id === b.id) return difference;
+    return a.id < b.id ? -1 : 1;
+  }
+
+  function compareRuns(baselineCsv, candidateCsv, { includeTrades = false, includeBreakdown = false, columns = {} } = {}) {
+    const baseline = readRun(baselineCsv, "baseline", columns.baseline);
+    const candidate = readRun(candidateCsv, "candidate", columns.candidate);
     const result = {
       baseline: baseline.totals,
       candidate: candidate.totals,
       netDelta: candidate.totals.net - baseline.totals.net,
-      attribution
+      attribution: newAttribution()
     };
     if (includeTrades) result.trades = [];
+    if (includeBreakdown) {
+      result.breakdown = {
+        gross: { trades: [], attribution: newAttribution() },
+        fees: { trades: [], attribution: newAttribution() }
+      };
+    }
     const ids = new Set([...baseline.byId.keys(), ...candidate.byId.keys()]);
     for (const id of ids) {
-      const baselineNet = baseline.byId.get(id) ?? null;
-      const candidateNet = candidate.byId.get(id) ?? null;
-      const kind = baselineNet === null ? "added" : candidateNet === null ? "removed" : "matched";
+      const before = baseline.byId.get(id);
+      const after = candidate.byId.get(id);
+      const baselineNet = before ? before.gross - before.fees : null;
+      const candidateNet = after ? after.gross - after.fees : null;
+      const kind = !before ? "added" : !after ? "removed" : "matched";
       const impact = (candidateNet ?? 0) - (baselineNet ?? 0);
-      attribution[kind].count++;
-      attribution[kind].impact += impact;
+      recordImpact(result.attribution, kind, impact);
       if (includeTrades && impact !== 0) result.trades.push({ id, kind, baselineNet, candidateNet, impact });
+      if (!includeBreakdown) continue;
+      for (const metric of ["gross", "fees"]) {
+        const part = result.breakdown[metric];
+        const baselineValue = before?.[metric] ?? null;
+        const candidateValue = after?.[metric] ?? null;
+        const change = (candidateValue ?? 0) - (baselineValue ?? 0);
+        // Increased fees reduce net P&L, even when the gross change offsets them exactly.
+        const contribution = metric === "fees" ? -change : change;
+        recordImpact(part.attribution, kind, contribution);
+        if (contribution !== 0) part.trades.push({ id, kind, baselineValue, candidateValue, impact: contribution });
+      }
     }
-    if (includeTrades) {
-      result.trades.sort((a, b) => {
-        const difference = Math.abs(b.impact) - Math.abs(a.impact);
-        if (difference !== 0 || a.id === b.id) return difference;
-        return a.id < b.id ? -1 : 1;
-      });
+    if (includeTrades) result.trades.sort(byImpact);
+    if (includeBreakdown) {
+      result.breakdown.gross.trades.sort(byImpact);
+      result.breakdown.fees.trades.sort(byImpact);
     }
     return result;
   }

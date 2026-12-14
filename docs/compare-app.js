@@ -87,20 +87,31 @@
       attrNote: "Added trades contribute their candidate net P&L. Removed trades reverse their baseline net P&L. Trades in both runs contribute the difference.",
       summary: "Run totals", winRate: "Win rate", gross: "Gross P&L", fees: "Fees", net: "Net P&L", drawdown: "Max drawdown",
       ddNote: "Drawdown follows each run’s closing order, starting from zero.",
-      contributors: "Inspect individual trades",
+      contributors: "Trade P&L and fees",
+      feeExample: "See how fees can offset a gain", inspectFees: "Inspect fees",
+      metricLabel: "Choose a measure to inspect trades", grossShort: "Gross change", feeImpact: "Fee impact", netShort: "Net change",
+      grossHint: "Gross P&L shows the change before fees.",
+      feeHint: "Fees saved (+) or extra fees paid (−).",
+      netHint: "Gross change + fee impact = net change.",
+      offsetGain: n => "Gross P&L and fees both rose by " + n + ". Net P&L was unchanged.",
+      offsetLoss: n => "The " + n + " saved on fees offset the fall in gross P&L.",
+      feeShift: "Individual fee changes offset each other.",
+      feeTurn: (gross, fees) => "Gross P&L changed by " + gross + ". Fees contributed " + fees + " to the net change.",
+      tradeMetric: {net: "net P&L", gross: "gross P&L", fees: "fees"},
+      tradeSides: {contributor: ["Baseline", "Candidate"], revision: ["Previous", "Current"]},
       revisionTitle: "Trades by revision", previousNet: "Previous net", currentNet: "Current net",
-      revisionScope: "Current net minus previous net. Shares and reports compare the current run with the baseline.",
+      revisionScope: "Shares and reports compare the current run with the baseline.",
       revisionWarning: "No trade IDs match between revisions. Check the ID columns before interpreting added and removed trades.",
-      revisionFilter: "Tap a group to filter or clear it. Counts include trades with zero impact.",
+      revisionFilter: "Counts include zero impact. Tap again to clear.",
       groupSize: n => "(" + n + ")", filteredImpact: "Total impact",
       orderNote: "The same trades have identical net amounts, but their closing order differs. This changes the maximum drawdown.",
-      searchId: "Search trade ID (case-sensitive)", allGroups: "All groups", previousPage: "Previous", nextPage: "Next",
+      searchId: "Trade ID (case-sensitive)", allGroups: "All groups", previousPage: "Previous", nextPage: "Next",
       baselineNet: "Baseline net", candidateNet: "Candidate net",
-      contributorRange: (start, end, total) => start + "–" + end + " of " + total + " trades with changed net P&L",
-      contributorCount: n => n + (n === 1 ? " trade" : " trades") + " with changed net P&L",
+      contributorRange: (measure, start, end, total) => start + "–" + end + " of " + total + " trades with changed " + measure,
+      contributorCount: (measure, n) => n + (n === 1 ? " trade" : " trades") + " with changed " + measure,
       contributorNote: "Largest absolute impact first. A dash (—) means the trade is absent from that run.",
-      noMatches: "No trades with a nonzero impact on net P&L match these filters.",
-      noChanges: "No individual trade changed net P&L.",
+      noMatches: "No changed trades match these filters.",
+      noChanges: measure => "No individual trade changed " + measure + ".",
       report: "Download report (.md)", reportNote: "The report contains aggregate figures only.", feedback: "Send feedback",
       reading: "Reading file…", ready: "File loaded.", line: n => "Line " + n + ".",
       tooLarge: "Use a file up to 1 MB or paste up to one million characters.",
@@ -222,20 +233,31 @@
       attrNote: "추가 거래는 수정 원장의 순손익을 더하고, 제외 거래는 기준 원장의 순손익을 뺍니다. 공통 거래는 두 원장의 차액을 반영합니다.",
       summary: "원장별 집계", winRate: "승률", gross: "수수료 차감 전 손익", fees: "수수료", net: "순손익", drawdown: "최대 낙폭",
       ddNote: "최대 낙폭은 각 원장의 누적 순손익을 0에서 시작해 청산 순서대로 계산합니다.",
-      contributors: "개별 거래 살펴보기",
+      contributors: "거래별 손익과 수수료",
+      feeExample: "수수료로 손익 증가분이 사라진 예제 보기", inspectFees: "거래별 수수료 보기",
+      metricLabel: "거래별로 살펴볼 항목", grossShort: "차감 전 변화", feeImpact: "수수료 영향", netShort: "순손익 변화",
+      grossHint: "수수료를 빼기 전의 손익 차이입니다.",
+      feeHint: "수수료를 아끼면 양수(+), 더 내면 음수(−)입니다.",
+      netHint: "차감 전 손익 변화 + 수수료 영향 = 순손익 변화",
+      offsetGain: n => "수수료 차감 전 손익과 수수료가 각각 " + n + " 늘어 순손익은 그대로입니다.",
+      offsetLoss: n => "수수료를 " + n + " 아껴 차감 전 손익 감소분을 모두 만회했습니다.",
+      feeShift: "거래별 수수료 증감이 서로 상쇄됐습니다.",
+      feeTurn: (gross, fees) => "수수료 차감 전 손익 변화는 " + gross + ", 수수료 영향은 " + fees + "입니다.",
+      tradeMetric: {net: "순손익", gross: "차감 전 손익", fees: "수수료"},
+      tradeSides: {contributor: ["기준", "수정"], revision: ["이전", "현재"]},
       revisionTitle: "수정본 간 거래 차이", previousNet: "이전 순손익", currentNet: "현재 순손익",
-      revisionScope: "현재 순손익에서 이전 순손익을 뺀 값입니다. 공유와 보고서에는 기준 원장 대비 결과가 담깁니다.",
+      revisionScope: "공유와 리포트는 기준 원장과 현재 수정본을 비교합니다.",
       revisionWarning: "두 수정본에 공통 거래 ID가 없습니다. 추가·제외 거래를 해석하기 전에 ID 열을 확인하세요.",
-      revisionFilter: "구분을 다시 누르면 선택이 풀립니다. 건수에는 차액이 0인 거래도 포함됩니다.",
+      revisionFilter: "차액 0인 거래도 집계합니다. 다시 눌러 해제하세요.",
       groupSize: n => n + "건", filteredImpact: "손익 기여 합계",
       orderNote: "같은 거래의 순손익은 각각 그대로지만 청산 순서가 달라 최대 낙폭이 바뀌었습니다.",
-      searchId: "거래 ID 검색 (대소문자 구분)", allGroups: "모든 구분", previousPage: "이전", nextPage: "다음",
+      searchId: "거래 ID (대소문자 구분)", allGroups: "모든 구분", previousPage: "이전", nextPage: "다음",
       baselineNet: "기준 순손익", candidateNet: "수정 순손익",
-      contributorRange: (start, end, total) => "손익 차이가 있는 거래 " + total + "건 중 " + start + "–" + end + "번",
-      contributorCount: n => "손익 차이가 있는 거래 " + n + "건",
+      contributorRange: (measure, start, end, total) => measure + " 차이가 있는 거래 " + total + "건 중 " + start + "–" + end + "번",
+      contributorCount: (measure, n) => measure + " 차이가 있는 거래 " + n + "건",
       contributorNote: "손익 기여의 절댓값이 큰 순서입니다. 대시(—)는 해당 원장에 거래가 없다는 뜻입니다.",
-      noMatches: "순손익 차이가 있는 거래 중 검색 조건에 맞는 거래가 없습니다.",
-      noChanges: "순손익 차이가 있는 거래가 없습니다.",
+      noMatches: "차이가 있는 거래 중 검색 조건에 맞는 거래가 없습니다.",
+      noChanges: measure => measure + " 차이가 있는 거래가 없습니다.",
       report: "리포트 다운로드 (.md)", reportNote: "리포트에는 집계 수치만 담깁니다.", feedback: "의견 보내기",
       reading: "파일 읽는 중…", ready: "파일을 불러왔습니다.", line: n => n + "행.",
       tooLarge: "파일은 1MB 이하, 붙여넣는 텍스트는 100만 자 이하로 줄여 주세요.",
@@ -282,6 +304,10 @@
     demoA: "trade_id,gross,fees\nA,21,1\nB,26,1\nC,-4,1\nD,5,1\n",
     demoB: "trade_id\tgross\tfees\nA\t-22\t1\nB\t-2\t1\n"
   };
+  const feeSamples = {
+    baseline: "trade_id,gross,fees\nA,100,10\nB,40,6\n",
+    candidate: "trade_id,gross,fees\nA,125,35\nB,35,1\n"
+  };
   const idSamples = {
     baseline: "trade_id,fill_ref,gross,fees\nRUN-A-1,F-001,101,1\nRUN-A-2,F-002,-19,1\n",
     candidate: "trade_id,fill_ref,gross,fees\nRUN-B-1,F-001,111,1\nRUN-B-2,F-002,-19,1\n"
@@ -289,7 +315,7 @@
   // Keep these decoded texts in sync with the downloadable examples; the browser
   // journey uploads the actual files so a changed download cannot silently drift.
   const officialExamples = [
-    ...Object.values(samples), ...Object.values(idSamples), ...Object.values(revisionSamples),
+    ...Object.values(samples), ...Object.values(idSamples), ...Object.values(revisionSamples), ...Object.values(feeSamples),
     "거래번호,수수료 차감 전 손익,총수수료\n개인-갂,30,2\n개인-제외,12,1\n",
     "총수수료\t거래번호\t수수료 차감 전 손익\n3\t개인-갂\t42\n1\t개인-추가\t-4\n"
   ].map(text => text.replace(/\n+$/, ""));
@@ -310,6 +336,8 @@
   const languageQuery = lang => `?lang=${lang}${shareSeed}`;
   function updateSharingLinks() {
     get("compare-start-own").href = "compare.html" + languageQuery(language);
+    get("trade-start-own").href = get("compare-start-own").href;
+    get("fees-example").href = "compare.html" + languageQuery(language) + "&example=fees#compare-contributors";
     for (const [id, example] of [["compare-sample-tab", "1"], ["header-example", "header"], ["ids-example", "ids"], ["repair-example", "repair"], ["revisions-example", "revisions"]]) {
       get(id).href = "compare.html" + languageQuery(language) + "&example=" + example;
     }
@@ -512,7 +540,6 @@
   const contributors = tradeList("contributor");
   const revisionPanel = get("revision-impact");
   const revisionTrades = tradeList("revision");
-  const revisionGroups = get("revision-groups").querySelectorAll("button");
   let revisionReport = null;
   let language, terms, amount, result, reportUrl, failure;
   let repair = null, repairPractice = false;
@@ -905,7 +932,18 @@
     return (cents > 0 ? "+" : "") + money(cents);
   }
 
-  // Each comparison owns its search, group, page and displayed rows.
+  function feeInsight(comparison) {
+    if (!comparison?.breakdown.fees.trades.length) return "";
+    const gross = comparison.candidate.gross - comparison.baseline.gross;
+    const fees = comparison.baseline.fees - comparison.candidate.fees;
+    if (!comparison.netDelta) {
+      if (!gross) return terms.feeShift;
+      return gross > 0 ? terms.offsetGain(money(gross)) : terms.offsetLoss(money(-gross));
+    }
+    return Math.sign(gross) !== Math.sign(comparison.netDelta) ? terms.feeTurn(signed(gross), signed(fees)) : "";
+  }
+
+  // Each comparison owns its measure, search, group, page and displayed rows.
   function tradeList(prefix) {
     const part = name => get(prefix + "-" + name);
     const search = part("search");
@@ -913,11 +951,44 @@
     const prev = part("prev"), next = part("next");
     const rows = part("rows");
     const subtotal = part("subtotal");
-    let source = null, page = 0, kind = "";
+    const metrics = part("metrics").querySelectorAll("button");
+    const groups = part("groups")?.querySelectorAll("button") ?? [];
+    let source = null, page = 0, kind = "", metric = "net";
+
+    function renderMeasures(view) {
+      const deltas = source && {
+        net: source.netDelta,
+        gross: source.candidate.gross - source.baseline.gross,
+        fees: source.baseline.fees - source.candidate.fees
+      };
+      for (const button of metrics) {
+        const key = button.dataset.metric;
+        button.setAttribute("aria-pressed", String(key === metric));
+        button.querySelector("strong").textContent = deltas ? signed(deltas[key]) : "";
+      }
+      part("explanation").textContent = !source ? "" : metric === "net" ? feeInsight(source) || terms.netHint
+        : metric === "fees" ? terms.feeHint : terms.grossHint;
+      const headings = part("table").tHead.rows[0].cells;
+      terms.tradeSides[prefix].forEach((side, index) => {
+        headings[index + 2].textContent = side + " " + terms.tradeMetric[metric];
+      });
+      headings[4].textContent = metric === "fees" ? terms.feeImpact : terms.impact;
+      for (const button of groups) {
+        const key = button.dataset.kind;
+        const group = view?.attribution[key];
+        button.setAttribute("aria-pressed", String(kind === key));
+        button.querySelector(".group-count").textContent = group ? terms.groupSize(group.count.toLocaleString(language)) : "";
+        button.querySelector("strong").textContent = group ? signed(group.impact) : "";
+        button.disabled = !group?.count || (!view.trades.length && !kind);
+      }
+      if (groups.length) part("filter-help").hidden = !view?.trades.length && !kind;
+    }
 
     function render(comparison) {
       source = comparison;
-      const trades = source?.trades ?? [];
+      const view = metric === "net" ? source : source?.breakdown[metric];
+      renderMeasures(view);
+      const trades = view?.trades ?? [];
       const query = search.value;
       const matches = trades.filter(trade => (!kind || trade.kind === kind) && trade.id.includes(query));
       const start = page * pageSize;
@@ -925,18 +996,19 @@
       prev.disabled = page === 0;
       next.disabled = end >= matches.length;
       part("navigation").hidden = matches.length <= pageSize;
-      part("controls").hidden = !trades.length;
+      part("controls").hidden = !trades.length && !query && !kind;
       part("table").hidden = part("note").hidden = !matches.length;
       rows.replaceChildren();
       const count = part("count");
       subtotal.parentElement.hidden = !matches.length;
       subtotal.textContent = matches.length ? signed(matches.reduce((sum, trade) => sum + trade.impact, 0)) : "";
+      const measure = terms.tradeMetric[metric];
       if (!matches.length) {
-        count.textContent = !source ? "" : trades.length ? terms.noMatches : terms.noChanges;
+        count.textContent = !source ? "" : trades.length ? terms.noMatches : terms.noChanges(measure);
         return;
       }
-      count.textContent = matches.length <= pageSize ? terms.contributorCount(matches.length)
-        : terms.contributorRange(...[start + 1, end, matches.length].map(n => n.toLocaleString(language)));
+      count.textContent = matches.length <= pageSize ? terms.contributorCount(measure, matches.length)
+        : terms.contributorRange(measure, ...[start + 1, end, matches.length].map(n => n.toLocaleString(language)));
       const headings = Array.from(part("table").tHead.rows[0].cells).slice(2).map(cell => cell.textContent);
       renderTradeRows(rows, matches.slice(start, end), headings);
     }
@@ -946,12 +1018,21 @@
       page = 0;
       render(source);
     }
+    function chooseMetric(key) {
+      metric = key;
+      filter(kind);
+    }
     function reset() {
       search.value = "";
       if (select) select.value = "";
       page = 0;
       kind = "";
+      metric = "net";
       render(null);
+    }
+    for (const button of metrics) button.addEventListener("click", () => chooseMetric(button.dataset.metric));
+    for (const button of groups) {
+      button.addEventListener("click", () => filter(kind === button.dataset.kind ? "" : button.dataset.kind));
     }
     search.addEventListener("input", () => filter(kind));
     select?.addEventListener("change", () => filter(select.value));
@@ -963,13 +1044,14 @@
         if (button.disabled && hadFocus) other.focus({preventScroll: true});
       });
     }
-    return {render, filter, reset};
+    return {render, chooseMetric, reset};
   }
 
   function renderTradeRows(rows, trades, headings) {
     for (const trade of trades) {
-      const tr = row(rows, trade.id, terms[trade.kind], trade.baselineNet === null ? "—" : money(trade.baselineNet),
-        trade.candidateNet === null ? "—" : money(trade.candidateNet), signed(trade.impact));
+      const {baselineValue = trade.baselineNet, candidateValue = trade.candidateNet} = trade;
+      const tr = row(rows, trade.id, terms[trade.kind], baselineValue === null ? "—" : money(baselineValue),
+        candidateValue === null ? "—" : money(candidateValue), signed(trade.impact));
       tr.setAttribute("role", "row");
       tr.cells[0].setAttribute("role", "rowheader");
       for (let index = 1; index < tr.cells.length; index++) {
@@ -999,11 +1081,6 @@
     revisionTrades.reset();
     for (const id of ["revision-from", "revision-to", "revision-delta"]) get(id).textContent = "";
     get("revision-warning").hidden = get("revision-order").hidden = true;
-    for (const button of revisionGroups) {
-      button.setAttribute("aria-pressed", "false");
-      button.querySelector(".group-count").textContent = "";
-      button.querySelector("strong").textContent = "";
-    }
   }
 
   function resetContributors() {
@@ -1023,19 +1100,13 @@
 
     // Re-read only on first expansion. Keep the main result as the sole export source.
     revisionReport ??= globalThis.LEDGER_AUDIT.compareRuns(previousCandidate.value, inputs.candidate.text.value, {
-      includeTrades: true, columns: {baseline: previousCandidate.ledger.columns, candidate: inputs.candidate.columns}
+      includeTrades: true, includeBreakdown: true,
+      columns: {baseline: previousCandidate.ledger.columns, candidate: inputs.candidate.columns}
     });
     get("revision-from").textContent = get("previous-name").textContent;
     get("revision-to").textContent = ledgerName("candidate");
     get("revision-warning").hidden = !globalThis.LEDGER_REPORT.idMatchNote(revisionReport, language).length;
     get("revision-order").hidden = !drawdownChangedByOrder(revisionReport);
-    for (const button of revisionGroups) {
-      const group = revisionReport.attribution[button.dataset.kind];
-      button.querySelector(".group-count").textContent = terms.groupSize(group.count.toLocaleString(language));
-      button.querySelector("strong").textContent = signed(group.impact);
-      button.disabled = group.count === 0 || !revisionReport.trades.length;
-    }
-    get("revision-filter-help").hidden = !revisionReport.trades.length;
     revisionTrades.render(revisionReport);
   }
 
@@ -1105,6 +1176,7 @@
     const demo = sides.every(side => isDemo(inputs[side].status));
     get("compare-replace-candidate").hidden = demo;
     get("compare-start-own").hidden = !demo;
+    get("trade-start-own").hidden = !demo;
     get("compare-run-files").hidden = !visible;
     for (const side of sides) {
       get("compare-result-" + side + "-name").textContent = visible ? ledgerName(side) : "";
@@ -1126,6 +1198,9 @@
     totals.replaceChildren();
     attribution.replaceChildren();
     contributors.render(result);
+    const insight = feeInsight(result);
+    get("fee-insight").hidden = !insight;
+    get("fee-insight-text").textContent = insight;
     get("comparison-order").hidden = !drawdownChangedByOrder(result);
     const delta = results.querySelector("[data-net-delta]");
     delta.textContent = "";
@@ -1198,7 +1273,8 @@
           if (input.columnsFailure) throw input.columnsFailure;
         }
         const columns = Object.fromEntries(sides.map(side => [side, inputs[side].columns ?? undefined]));
-        result = globalThis.LEDGER_AUDIT.compareRuns(inputs.baseline.text.value, inputs.candidate.text.value, {includeTrades: true, columns});
+        result = globalThis.LEDGER_AUDIT.compareRuns(inputs.baseline.text.value, inputs.candidate.text.value,
+          {includeTrades: true, includeBreakdown: true, columns});
         for (const side of sides) {
           const selected = inputs[side].columns;
           inputs[side].successfulColumns = selected ? {
@@ -1582,13 +1658,13 @@
     renderRevisionImpact();
     revisionPanel.scrollIntoView({block: "start"});
   });
-  for (const button of revisionGroups) {
-    button.addEventListener("click", () => {
-      const selected = button.getAttribute("aria-pressed") !== "true";
-      for (const group of revisionGroups) group.setAttribute("aria-pressed", String(selected && group === button));
-      revisionTrades.filter(selected ? button.dataset.kind : "");
-    });
+  function inspectFees() {
+    details.open = true;
+    contributors.chooseMetric("fees");
+    get("contributor-metrics").querySelector('[data-metric="fees"]').focus({preventScroll: true});
+    details.scrollIntoView({block: "start"});
   }
+  get("inspect-fees").addEventListener("click", inspectFees);
   get("column-settings-file").addEventListener("change", loadSettings);
   get("column-settings-download").addEventListener("click", downloadSettings);
   window.addEventListener("pagehide", () => {
@@ -1615,6 +1691,11 @@
       else inspectColumns(side, {newText: true});
     }
     messages();
+  } else if (new URLSearchParams(location.search).get("example") === "fees") {
+    setBoth(feeSamples, "demoBase", "demoA");
+    compare(false);
+    if (location.hash === "#compare-contributors") inspectFees();
+    else results.scrollIntoView({block: "start"});
   } else if (new URLSearchParams(location.search).get("example") === "revisions") {
     setBoth({baseline: samples.baseline, candidate: revisionSamples.demoA}, "demoBase", "demoA");
     compare(false);
