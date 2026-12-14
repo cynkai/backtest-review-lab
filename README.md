@@ -80,6 +80,12 @@ The pin stays in this tab. After replacing the candidate, choose **Replace curre
 
 The list keeps up to six names and summaries in this tab. It cannot reopen files. Unpinning, changing the pinned trades, losing the source run or reloading the page clears the list. Reports and shares still compare C with the baseline (+6.00). Sharing from the example hides amounts by default.
 
+**Which revision had the smallest drawdown?** [Review B, C and D together](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=board&share=direction#revision-board). Sort by change on the pinned trades and B leads (+17.00), but it matches only two of three IDs. Keep only runs with all three IDs and sort by whole-run net change. C leads with a gain of 14.00 over A. Sort by smallest drawdown and D comes first (4.00), with a net gain of 9.00.
+
+[Download the five CSVs](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.31/compare-revisions-board.zip). Compare 01 with 02 and pin the first A–D decline in 02. Use **Add multiple files** to select `03-revised.csv` and `04-balanced.csv` together. Choose **Compare another candidate** and load `05-steady.csv`. Adding files to the list stays local and records no comparison or share events.
+
+Compare saved B and C without replacing D. Select **Current** to bring back the share shortcut. The shared result compares D with 01 (+1.00).
+
 **Where did the extra profit go?** In [the fee example](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=fees&share=direction#compare-contributors), gross P&L rises by 20.00 and net P&L stays at 124.00. Trade A costs 25.00 more in fees and trade B saves 5.00. Choose **Fee impact** to see the actual fees paid on each side and their effect on net P&L. A positive impact means a saving. A negative impact means extra cost. Switch to **Gross change** or **Net change** to inspect the same IDs and group. Each list shows only trades that affect the selected measure.
 
 The same controls are available under **Trades by revision**. Filters and individual fee amounts stay in this tab. The result link still summarizes the current run against the baseline. [Download both fee example files](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.26/compare-fees-example.zip)
@@ -201,6 +207,12 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 [연습용 CSV 네 개](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.30/compare-shortlist-example.zip)를 받아 `01-baseline.csv`와 `02-first.csv`(수정본 A)를 비교하세요. 거래 A부터 D까지의 하락 구간을 고정하고 `03-revised.csv`(B)로 교체해 비교하세요. **비교 목록에 추가**를 누른 뒤 **고정 유지하고 수정 파일 교체**로 `04-balanced.csv`(C)를 여세요. 목록에서 이전 결과를 고르면 현재 결과와 나란히 볼 수 있습니다.
 
 현재 탭의 목록에는 파일명과 요약 수치만 최대 6개까지 남습니다. 목록에서 원본 파일을 다시 열 수는 없습니다. 고정을 풀거나 다른 구간을 고정하면 목록이 비워집니다. 고정한 원장을 지우거나 페이지를 새로고침해도 마찬가지입니다. 보고서와 공유 결과는 기준 원장과 현재 수정본 C를 비교합니다(+6.00). 예제에서는 금액 숨기기가 기본으로 켜져 있습니다.
+
+**최대 낙폭이 가장 작은 수정본은 무엇일까요?** [수정본 B, C, D를 한눈에 비교해 보세요.](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=board&share=direction#revision-board) 고정 구간의 손익 증가폭은 B가 가장 크지만(+17.00) 거래 ID는 3개 중 2개만 일치합니다. 세 거래가 모두 있는 수정본만 남기고 전체 순손익 변화로 정렬하면 A보다 14.00 늘어난 C가 맨 위에 옵니다. 최대 낙폭이 작은 순으로 정렬하면 D가 첫 번째입니다. D의 최대 낙폭은 4.00이고 전체 순손익은 9.00 늘었습니다.
+
+[연습용 CSV 다섯 개](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.31/compare-revisions-board.zip)를 받아 01과 02를 비교하고 02에서 거래 A부터 D까지의 첫 하락 구간을 고정하세요. **여러 파일 추가**로 `03-revised.csv`와 `04-balanced.csv`를 함께 선택한 뒤 **수정 파일 바꿔 비교**로 `05-steady.csv`를 여세요. 목록에 파일을 추가하는 작업은 이 탭에서만 처리되며 비교·공유 통계에 잡히지 않습니다.
+
+현재 파일 D를 그대로 두고 저장한 B와 C를 비교할 수 있습니다. **현재**를 다시 선택하면 공유 버튼이 나타납니다. 공유 결과는 기준 원장 01과 D의 차이(+1.00)입니다.
 
 **수익이 늘어도 순손익이 같은 이유가 궁금하다면** [수수료 예제](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=fees&share=direction#compare-contributors)를 열어 보세요. 수수료 차감 전 손익은 20.00 늘었는데 순손익은 124.00으로 같습니다. **수수료 영향**을 누르면 거래 A에서 25.00을 더 내고(−25.00) 거래 B에서 5.00을 아낀(+5.00) 내역을 확인할 수 있습니다. **차감 전 변화**와 **순손익 변화**로 전환해도 거래 ID 검색어와 구분은 유지됩니다. 선택한 항목에 차이가 있는 거래만 표시됩니다.
 

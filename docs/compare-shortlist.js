@@ -7,6 +7,8 @@
       save: "비교 목록에 추가", savedAs: n => n + "번에 추가됨", jump: n => "목록 보기 (" + n + ")",
       title: "수정본 비교 목록", back: "고정 거래로 돌아가기", label: "저장한 비교",
       current: "현재", source: "고정 구간", metric: "항목", saved: "저장", live: "현재", diff: "차이",
+      right: "비교 대상", top: "전체 목록으로", pair: "두 저장본을 비교 중입니다. 차이는 두 번째 값에서 첫 번째 값을 뺀 수치입니다. 현재 원장과 공유 결과는 그대로입니다.",
+      pairMissing: (a, b) => "고정 거래 중 첫 번째는 " + a + "건, 두 번째는 " + b + "건이 빠졌습니다. 일치한 ID가 서로 다를 수 있습니다.",
       coverage: "일치 ID", impact: "고정 구간", matched: "공통 거래", missing: "미포함 영향",
       outside: "그 외 거래", total: "전체 손익", depth: "최대 낙폭",
       guide: "손익은 고정한 원장 대비 변화입니다. 차이는 현재 값에서 저장한 값을 뺀 수치로, 최대 낙폭의 차이가 음수면 낙폭이 줄었습니다.",
@@ -25,6 +27,8 @@
       save: "Save comparison", savedAs: n => "Saved as #" + n, jump: n => "View list (" + n + ")",
       title: "Saved comparisons", back: "Back to pinned trades", label: "Saved result",
       current: "Current", source: "Pinned decline", metric: "Measure", saved: "Saved", live: "Current", diff: "Diff.",
+      right: "Compare with", top: "Back to overview", pair: "Comparing two saved results. Diff. is second minus first. The active run and share preview stay unchanged.",
+      pairMissing: (a, b) => "Absent pinned trades · " + a + " in the first, " + b + " in the second. Matched IDs may differ.",
       coverage: "IDs matched", impact: "Pinned", matched: "Matched", missing: "Absent", outside: "Other trades",
       total: "Total net", depth: "Max drawdown",
       guide: "P&L changes use the pinned run as the reference. Diff. is current minus saved. A smaller maximum drawdown means a shallower loss.",
@@ -42,8 +46,9 @@
   };
   const get = id => document.getElementById("shortlist-" + id);
   const panel = get("panel"), picker = get("picker"), add = get("save");
+  const against = get("against"), board = globalThis.COMPARE_BOARD, batch = globalThis.COMPARE_BATCH;
   const saved = [];
-  let live, selected, terms, language, format;
+  let live, selected, otherSaved, terms, language, format, demo, canShare, current;
   let sequence = 0;
   const money = value => format.format(value / 100);
   const signed = value => (value > 0 ? "+" : "") + money(value);
@@ -51,13 +56,15 @@
   const text = (id, value) => { get(id).textContent = value; };
 
   function emptyPanel() {
+    board.hide();
     panel.hidden = get("jump").hidden = true;
-    for (const id of ["rows", "picker", "current", "source", "warning", "jump"]) get(id).replaceChildren();
+    for (const id of ["rows", "picker", "against", "current", "source", "warning", "jump", "saved", "live"]) get(id).replaceChildren();
     delete get("table").dataset.width;
   }
 
   function hide() {
-    live = null;
+    live = otherSaved = null;
+    batch.hide();
     emptyPanel();
     add.disabled = true;
     text("save", "");
@@ -67,18 +74,25 @@
   function clear() {
     saved.length = 0;
     sequence = 0;
-    selected = null;
+    selected = otherSaved = null;
+    board.reset();
     hide();
   }
 
   function renderTable() {
+    const right = otherSaved ?? live;
+    text("saved", saved.length > 1 ? "#" + selected.number : terms.saved);
+    text("live", otherSaved ? "#" + otherSaved.number : terms.live);
+    text("guide", otherSaved ? terms.pair : terms.guide);
+    get("share").hidden = !canShare || !!otherSaved;
     const body = get("rows");
     body.replaceChildren();
-    const same = selected.key === live.key;
+    const same = selected.key === right.key;
     get("next").hidden = !same;
     get("table").hidden = get("guide").hidden = same;
-    get("warning").hidden = same || (!selected.absent && !live.absent);
-    text("warning", get("warning").hidden ? "" : live.coverage ? terms.partial(selected.absent, live.absent) : terms.none);
+    get("warning").hidden = same || (!selected.absent && !right.absent);
+    const missing = otherSaved ? terms.pairMissing : terms.partial;
+    text("warning", get("warning").hidden ? "" : right.coverage ? missing(selected.absent, right.absent) : terms.none);
     if (same) return;
 
     let longest = 0;
@@ -90,17 +104,17 @@
       header.textContent = terms[field];
       row.append(header);
       const counts = field === "coverage";
-      const display = counts ? n => n + "/" + (live.coverage + live.absent) : field === "depth" ? money : signed;
-      const unavailable = !live.coverage && (field === "impact" || field === "matched");
-      const diff = live[field] - selected[field];
+      const display = counts ? n => n + "/" + (right.coverage + right.absent) : field === "depth" ? money : signed;
+      const unavailable = !right.coverage && (field === "impact" || field === "matched");
+      const diff = right[field] - selected[field];
       const difference = counts ? (diff > 0 ? "+" : "") + diff : signed(diff);
       const cells = {
-        saved: display(selected[field]), live: unavailable ? "—" : display(live[field]),
+        saved: display(selected[field]), live: unavailable ? "—" : display(right[field]),
         diff: unavailable ? "—" : difference
       };
       for (const [column, value] of Object.entries(cells)) {
         const cell = row.insertCell();
-        cell.dataset.column = terms[column];
+        cell.dataset.column = get(column).textContent;
         cell.textContent = value;
         longest = Math.max(longest, value.length);
       }
@@ -109,6 +123,7 @@
   }
 
   function refresh() {
+    batch.render(language, limit - saved.length, demo);
     const existing = saved.find(item => item.key === live.key);
     add.disabled = !!existing || !live.coverage || saved.length >= limit;
     text("save", existing ? terms.savedAs(existing.number) : terms.save);
@@ -122,20 +137,34 @@
     if (!saved.length) return emptyPanel();
     text("jump", terms.jump(saved.length));
     panel.hidden = get("jump").hidden = false;
-    picker.replaceChildren(...saved.map(item => new Option("#" + item.number + " · " + name(item), item.number)));
+    const option = item => new Option("#" + item.number + " · " + name(item), item.number);
+    picker.replaceChildren(...saved.map(option));
     picker.value = String(selected.number);
-    text("current", terms.current + " · " + name(live));
+    const choices = saved.filter(item => item !== selected && item !== existing);
+    if (!choices.includes(otherSaved)) otherSaved = null;
+    against.replaceChildren(new Option(current + " · " + name(live), "live"), ...choices.map(option));
+    against.value = otherSaved ? String(otherSaved.number) : "live";
+    get("right").hidden = against.hidden = !choices.length;
+    get("current").hidden = !against.hidden;
+    get("top").hidden = saved.length < 2;
+    text("current", current + " · " + name(live));
     text("source", terms.source + " · " + document.getElementById("follow-from").textContent + " · "
       + document.getElementById("follow-source-chart").textContent);
     get("clear").hidden = saved.length < 2;
+    board.render({saved, live, selected, language, name, signed, money, choose: inspect, current});
+    if (demo) document.getElementById(saved.length > 1 ? "board-footer" : "shortlist-controls").append(get("start-own"));
     renderTable();
   }
 
-  function render(other, info, lang, amount, practice) {
+  function render(other, info, lang, amount, practice, candidate, role) {
+    demo = practice;
+    canShare = !demo && candidate;
+    if (live && live.key !== other.key) otherSaved = null;
     language = lang;
     format = amount;
     terms = labels[lang];
-    for (const key of ["title", "label", "metric", "back", "saved", "live", "diff", "guide", "next", "remove", "clear", "private", "share"]) {
+    current = candidate ? terms.current : role;
+    for (const key of ["title", "label", "metric", "back", "right", "top", "diff", "next", "remove", "clear", "private", "share"]) {
       text(key, terms[key]);
     }
     get("start-own").hidden = !practice;
@@ -149,20 +178,36 @@
     refresh();
   }
 
+  function append(entries) {
+    if (!live || entries.length > limit - saved.length) return;
+    for (const entry of entries) saved.push({...entry, number: ++sequence});
+    selected ??= saved[0];
+    refresh();
+  }
+
   function save() {
     if (!live || add.disabled) return;
-    const entry = {...live, number: ++sequence};
-    saved.push(entry);
-    selected ??= entry;
+    batch.reset();
+    append([live]);
+  }
+
+  function inspect(number) {
+    selected = saved.find(item => item.number === number);
+    otherSaved = null;
     refresh();
+    picker.focus({preventScroll: true});
+    get("detail").scrollIntoView({block: "start"});
   }
 
   function remove(all) {
     if (!selected) return;
+    batch.reset();
     const index = saved.indexOf(selected);
     if (all) saved.length = 0;
     else saved.splice(index, 1);
     selected = saved[index] ?? saved.at(-1);
+    otherSaved = null;
+    if (!saved.length) board.reset();
     refresh();
     (selected ? picker : add.disabled ? document.getElementById("follow-title") : add).focus();
   }
@@ -172,9 +217,14 @@
     get("jump").focus({preventScroll: true});
   });
   picker.addEventListener("change", () => {
-    selected = saved[picker.selectedIndex];
+    selected = saved.find(item => item.number === Number(picker.value));
     refresh();
   });
+  against.addEventListener("change", () => {
+    otherSaved = saved.find(item => item.number === Number(against.value));
+    renderTable();
+  });
+  get("top").addEventListener("click", () => get("jump").click());
   get("jump").addEventListener("click", () => {
     get("title").focus({preventScroll: true});
     panel.scrollIntoView({block: "start"});
@@ -184,5 +234,5 @@
   get("remove").addEventListener("click", () => remove(false));
   get("clear").addEventListener("click", () => remove(true));
 
-  globalThis.COMPARE_SHORTLIST = {render, save, hide, clear};
+  globalThis.COMPARE_SHORTLIST = {render, save, append, hide, clear};
 })();

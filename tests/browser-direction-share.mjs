@@ -320,7 +320,7 @@ export async function verifyPrivacyNavigation(browser, device, baseUrl) {
       await page.locator("#compare-share-jump").click();
       assert(await page.locator("#share-hide-amounts").isChecked(), mode + ": reload restores safe sharing");
       await page.locator("#share-hide-amounts").uncheck();
-      for (const id of ["compare-sample-tab", "header-example", "repair-example", "ids-example", "revisions-example", "fees-example", "drawdown-example", "periods-example", "follow-example", "shortlist-example", "compare-en"]) {
+      for (const id of ["compare-sample-tab", "header-example", "repair-example", "ids-example", "revisions-example", "fees-example", "drawdown-example", "periods-example", "follow-example", "shortlist-example", "board-example", "compare-en"]) {
         const link = page.locator("#" + id);
         const href = new URL(await link.getAttribute("href"), page.url());
         assert.equal(href.searchParams.get("share"), "direction", mode + ": " + id);

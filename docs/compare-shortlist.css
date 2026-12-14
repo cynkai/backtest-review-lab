@@ -27,7 +27,7 @@
   font-size: .92rem;
 }
 .shortlist-body > div { min-width: 0; }
-#shortlist-picker {
+#shortlist-picker, #shortlist-against {
   width: 100%;
   min-width: 0;
   height: 2.75rem;
@@ -77,7 +77,7 @@
 @media (max-width: 34rem) {
   #shortlist-table :is(th, td) { font-size: .82rem; padding: .38rem .16rem; }
   #shortlist-table thead th:first-child { width: 30%; }
-  #shortlist-picker { font-size: .92rem; }
+  #shortlist-picker, #shortlist-against { font-size: .92rem; }
   .shortlist-body { padding-top: .45rem; }
   .shortlist-actions { column-gap: .75rem; }
   #shortlist-warning { font-size: .85rem; }

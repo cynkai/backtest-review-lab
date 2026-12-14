@@ -184,10 +184,9 @@
     get("keep-note").hidden = demo || from !== "previous" || !replaceable;
     text("keep-note", get("keep-note").hidden ? "" : terms.keepNote);
     get("start-own").hidden = !demo;
-    document.getElementById("shortlist-share").hidden = demo || to !== "candidate";
     get("replace").hidden = demo || (from !== "baseline" && !replaceable);
     renderTable();
-    shortlist.render(other, info, language, amount, demo);
+    shortlist.render(other, info, language, amount, demo, to === "candidate", terms[to]);
   }
 
   function render(next, lang, format, canReplace, practice) {
@@ -254,5 +253,11 @@
     renderTable();
   });
 
-  globalThis.COMPARE_FOLLOW = {render, pin, clear, retain};
+  function summarize(text) {
+    const source = runs[pinned.source].path;
+    const period = source.periods.find(item => item.peak === pinned.peak);
+    return globalThis.LEDGER_AUDIT.summarizeRevision(source, period, text, runs.candidate.columns);
+  }
+
+  globalThis.COMPARE_FOLLOW = {render, pin, clear, retain, summarize};
 })();
