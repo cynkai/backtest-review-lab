@@ -281,7 +281,9 @@
 .contributor-pages { justify-content: space-between; margin: .65rem 0; }
 .trade-navigation .action { min-height: 2.75rem; min-width: 2.75rem; }
 .trade-navigation .action:disabled { color: var(--muted); opacity: .65; border-color: transparent; cursor: default; }
-.trade-table th:first-child { width: 32%; }
+@media (min-width: 36.01rem) {
+  .trade-table th:first-child { width: 32%; }
+}
 .trade-table td, .trade-table th { overflow-wrap: anywhere; }
 .trade-table tbody th { font: .88rem/1.5 var(--mono); color: var(--ink); white-space: pre-wrap; unicode-bidi: plaintext; }
 .trade-table :nth-child(2) { font-family: var(--sans); }

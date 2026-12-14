@@ -96,6 +96,8 @@ export async function verifyRevisionImpact(browser, device, compareUrl) {
     assert.equal(await text("#revision-delta"), "0.00");
     assert(await page.locator("#revision-order").isHidden());
     assert.match(await text("#revision-count"), /15/);
+    assert(await rows.locator("th").first().evaluate(th => th.clientWidth > th.parentElement.clientWidth * .6),
+      "trade IDs can use the space beside the mobile group label");
     assert.deepEqual(await ids(), ["OLD", ...numbered.slice(3).reverse()]);
     assert.match(await group("matched").locator(".group-count").innerText(), /14/);
     await group("matched").tap();
