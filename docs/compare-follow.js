@@ -42,9 +42,10 @@
   const get = id => document.getElementById("follow-" + id);
   const review = get("review"), target = get("target"), search = get("search");
   const chart = globalThis.COMPARE_DRAWDOWN;
+  const shortlist = globalThis.COMPARE_SHORTLIST;
   const sides = ["baseline", "previous", "candidate"];
   const pageSize = 6;
-  let runs, terms, amount, count, demo, replaceable;
+  let runs, terms, language, amount, count, demo, replaceable;
   let pinned, comparison, view = "selected", offset = 0;
   const money = cents => amount.format(cents / 100);
   const signed = cents => (cents > 0 ? "+" : "") + money(cents);
@@ -58,6 +59,7 @@
   }
 
   function hide() {
+    shortlist.hide();
     comparison = null;
     review.hidden = get("back").hidden = true;
     delete review.dataset.source;
@@ -71,7 +73,12 @@
 
   function clear() {
     pinned = null;
+    shortlist.clear();
     hide();
+  }
+
+  function retain(keys) {
+    if (pinned && !keys.includes(pinned.key)) clear();
   }
 
   function focusReview() {
@@ -81,6 +88,7 @@
 
   function pin(source, period) {
     if (!period || !runs?.[source]) return;
+    if (pinned?.key !== runs[source].key || pinned.peak !== period.peak) shortlist.clear();
     // The marker holds no file, amounts or trade IDs. Only live ledger snapshots own those.
     pinned = {key: runs[source].key, source, peak: period.peak, target: source === "candidate" ? "baseline" : "candidate"};
     resetTable();
@@ -176,12 +184,15 @@
     get("keep-note").hidden = demo || from !== "previous" || !replaceable;
     text("keep-note", get("keep-note").hidden ? "" : terms.keepNote);
     get("start-own").hidden = !demo;
+    document.getElementById("shortlist-share").hidden = demo || to !== "candidate";
     get("replace").hidden = demo || (from !== "baseline" && !replaceable);
     renderTable();
+    shortlist.render(other, info, language, amount, demo);
   }
 
-  function render(next, language, format, canReplace, practice) {
+  function render(next, lang, format, canReplace, practice) {
     runs = next;
+    language = lang;
     terms = labels[language];
     amount = format;
     count = new Intl.NumberFormat(language);
@@ -243,5 +254,5 @@
     renderTable();
   });
 
-  globalThis.COMPARE_FOLLOW = {render, pin, clear};
+  globalThis.COMPARE_FOLLOW = {render, pin, clear, retain};
 })();
