@@ -11,17 +11,18 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
   <link rel="stylesheet" href="compare.css?v=18">
-  <link rel="stylesheet" href="compare-drawdown.css?v=1">
+  <link rel="stylesheet" href="compare-drawdown.css?v=2">
   <link rel="stylesheet" href="compare-share.css?v=9">
-  <script defer src="ledger-core.js?v=9"></script>
+  <script defer src="ledger-core.js?v=10"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=2"></script>
   <script defer src="ledger-report.js?v=3"></script>
   <script defer src="result-link.js?v=2"></script>
   <script defer src="compare-share.js?v=15"></script>
   <script defer src="pilot-metrics.js?v=3"></script>
-  <script defer src="compare-drawdown.js?v=1"></script>
-  <script defer src="compare-app.js?v=27"></script>
+  <script defer src="compare-periods.js?v=1"></script>
+  <script defer src="compare-drawdown.js?v=2"></script>
+  <script defer src="compare-app.js?v=28"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -155,6 +156,7 @@
         <p><a id="revisions-example" data-label="revisionExample" href="compare.html?lang=en&amp;example=revisions" target="_blank" rel="noopener noreferrer">Try two revisions against one baseline</a></p>
         <p><a id="fees-example" data-label="feeExample" href="compare.html?lang=en&amp;example=fees#compare-contributors" target="_blank" rel="noopener noreferrer">See how fees can offset a gain</a></p>
         <p><a id="drawdown-example" data-label="drawdownExample" href="compare.html?lang=en&amp;example=drawdown#drawdown-review" target="_blank" rel="noopener noreferrer">See why closing order changes drawdown</a></p>
+        <p><a id="periods-example" data-label="periodsExample" href="compare.html?lang=en&amp;example=periods#drawdown-review" target="_blank" rel="noopener noreferrer">Review three drawdowns and their trades</a></p>
         <p id="korean-example-help" data-label="koreanExampleHelp" data-offline-label="offlineKoreanExampleHelp">Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&amp;L falls from 39.00 to 34.00 (−5.00).</p>
         <div class="compare-links" data-example-downloads>
           <a class="ledger-sample" id="korean-baseline-download" href="examples/korean-baseline.csv" download="korean-baseline.csv" type="text/csv" data-label="koreanBaseDownload">Korean baseline CSV (CP949)</a>
@@ -371,6 +373,41 @@
               <button class="action secondary" type="button" data-peer="candidate" hidden></button>
             </div>
           </div>
+        </div>
+        <div id="drawdown-activities" role="group" aria-labelledby="drawdown-title" hidden>
+          <button type="button" id="drawdown-periods" aria-controls="drawdown-explorer" aria-expanded="false"></button>
+          <button type="button" id="drawdown-decline" aria-controls="drawdown-explorer" aria-expanded="false"></button>
+          <button type="button" id="drawdown-find" aria-controls="drawdown-explorer" aria-expanded="false"></button>
+        </div>
+        <div id="drawdown-explorer" hidden>
+          <div id="drawdown-period-head" hidden>
+            <select id="drawdown-sort">
+              <option value="depth"></option>
+              <option value="span"></option>
+              <option value="latest"></option>
+            </select>
+            <p class="fine" id="drawdown-span-note"></p>
+          </div>
+          <div id="drawdown-breakdown" hidden>
+            <p id="drawdown-range"></p>
+            <dl>
+              <div><dt id="drawdown-gross-label"></dt><dd id="drawdown-gross-total"></dd></div>
+              <div><dt id="drawdown-fees-label"></dt><dd id="drawdown-fees-total"></dd></div>
+              <div><dt id="drawdown-net-label"></dt><dd id="drawdown-net-total"></dd></div>
+            </dl>
+            <button type="button" id="drawdown-worst" aria-controls="drawdown-position"></button>
+          </div>
+          <div id="drawdown-lookup" hidden>
+            <label for="drawdown-search" id="drawdown-query-label"></label>
+            <input type="search" id="drawdown-search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-controls="drawdown-trades">
+          </div>
+          <div id="drawdown-page">
+            <span class="fine" id="drawdown-match-count" role="status"></span>
+            <button type="button" id="drawdown-prev-page">←</button>
+            <button type="button" id="drawdown-next-page">→</button>
+          </div>
+          <div id="drawdown-period-list"></div>
+          <div id="drawdown-trades"></div>
         </div>
         <p class="fine" data-label="drawdownGuide">Only included trades count. Select a point or use the slider to follow closing order.</p>
         <a class="action secondary" id="drawdown-start-own" href="compare.html?lang=en" data-label="startOwn" hidden>Compare my own files</a>

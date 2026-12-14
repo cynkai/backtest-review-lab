@@ -69,8 +69,96 @@
 #drawdown-peers button { padding-inline: 0; color: var(--ink); border-bottom: 1px solid currentColor; }
 #drawdown-peers button:disabled { color: var(--muted); border: none; font-weight: 400; }
 #drawdown-start-own { margin-top: .35rem; min-height: 2.75rem; }
+#drawdown-chart, #drawdown-activities { scroll-margin-top: .5rem; }
+#drawdown-activities {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: .8rem;
+  border-block: 1px solid var(--rule);
+}
+#drawdown-activities button { flex: 1 1 auto; color: var(--ink); }
+#drawdown-activities button:disabled { color: var(--muted); opacity: .65; }
+#drawdown-activities button[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--sheet);
+  box-shadow: inset 0 -2px;
+}
+#drawdown-explorer { padding: .85rem 0 0; }
+#drawdown-explorer + p { margin-top: .75rem; }
+#drawdown-period-head { display: flex; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; }
+#drawdown-span-note { flex: 1 1 16rem; }
+#drawdown-sort {
+  font-size: 1rem;
+  height: 2.75rem;
+  border: 1px solid var(--strong-rule);
+  border-radius: 0;
+}
+#drawdown-query-label, #drawdown-range { display: block; font-size: .9rem; font-weight: 550; }
+#drawdown-search {
+  margin-top: .4rem;
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--strong-rule);
+  padding: .4rem .5rem;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 0;
+  font: 1rem var(--mono);
+}
+#drawdown-breakdown dl { display: flex; flex-wrap: wrap; gap: .35rem .65rem; margin: .65rem 0 .35rem; }
+#drawdown-breakdown dl div { flex: 1 1 auto; }
+#drawdown-breakdown dt, #drawdown-explorer small { font: 400 .82rem/1.5 var(--sans); color: var(--muted); }
+#drawdown-breakdown dd { font: 600 1rem/1.6 var(--mono); margin: 0; }
+#drawdown-net-total { color: var(--accent); }
+#drawdown-page { display: flex; align-items: center; min-height: 2.1rem; margin-top: .2rem; }
+#drawdown-match-count { margin-right: auto; font-variant-numeric: tabular-nums; }
+#drawdown-page button { width: 2.75rem; color: var(--ink); font-size: 1.1rem; }
+#drawdown-page button:disabled { opacity: .5; }
+#drawdown-period-list button, #drawdown-trades button, #drawdown-worst {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: flex-start;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+  flex-wrap: wrap;
+  gap: .15rem .6rem;
+  text-align: left;
+  padding: .65rem .5rem;
+}
+#drawdown-period-list button, #drawdown-trades button { align-items: center; }
+#drawdown-period-list button:last-child, #drawdown-trades button:last-child { border-bottom: 1px solid var(--rule); }
+#drawdown-period-list small { display: block; }
+#drawdown-explorer strong {
+  font: 600 .97rem/1.4 var(--mono);
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+}
+#drawdown-explorer bdi {
+  font: 550 .91rem/1.5 var(--mono);
+  flex: 1 1 4rem;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#drawdown-explorer #drawdown-worst {
+  background: var(--sheet);
+  border: 0;
+  color: var(--ink);
+  padding: .6rem .5rem;
+}
+#drawdown-worst::after { content: "↑"; color: var(--accent); }
+#drawdown-worst bdi { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+#drawdown-explorer button[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--sheet);
+  color: var(--accent);
+}
 @media (hover: hover) {
   #drawdown-review button[aria-pressed="false"]:hover,
+  #drawdown-activities button:enabled:hover,
+  #drawdown-explorer #drawdown-worst:hover,
   #drawdown-steps button:enabled:hover { color: var(--accent); }
 }
 @media (max-width: 46rem) {
@@ -82,5 +170,8 @@
   #drawdown-readout dl div { display: block; }
   #drawdown-readout dt, #drawdown-review button { font-size: .82rem; }
   #drawdown-runs strong { font-size: 1rem; }
+  #drawdown-activities button { padding-inline: .25rem; }
+  #drawdown-breakdown dl { justify-content: space-between; }
+  #drawdown-breakdown dl div { flex: 0 1 auto; }
   #drawdown-readout dd { font-size: .9rem; }
 }
