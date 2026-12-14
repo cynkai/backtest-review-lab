@@ -13,9 +13,10 @@
   <link rel="stylesheet" href="compare.css?v=18">
   <link rel="stylesheet" href="compare-drawdown.css?v=2">
   <link rel="stylesheet" href="compare-follow.css?v=1">
-  <link rel="stylesheet" href="compare-shortlist.css?v=1">
+  <link rel="stylesheet" href="compare-shortlist.css?v=2">
+  <link rel="stylesheet" href="compare-board.css?v=1">
   <link rel="stylesheet" href="compare-share.css?v=9">
-  <script defer src="ledger-core.js?v=11"></script>
+  <script defer src="ledger-core.js?v=12"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=2"></script>
   <script defer src="ledger-report.js?v=3"></script>
@@ -24,9 +25,11 @@
   <script defer src="pilot-metrics.js?v=3"></script>
   <script defer src="compare-periods.js?v=1"></script>
   <script defer src="compare-drawdown.js?v=3"></script>
-  <script defer src="compare-shortlist.js?v=1"></script>
-  <script defer src="compare-follow.js?v=2"></script>
-  <script defer src="compare-app.js?v=30"></script>
+  <script defer src="compare-board.js?v=1"></script>
+  <script defer src="compare-batch.js?v=1"></script>
+  <script defer src="compare-shortlist.js?v=2"></script>
+  <script defer src="compare-follow.js?v=3"></script>
+  <script defer src="compare-app.js?v=31"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -163,6 +166,7 @@
         <p><a id="periods-example" data-label="periodsExample" href="compare.html?lang=en&amp;example=periods#drawdown-review" target="_blank" rel="noopener noreferrer">Review three drawdowns and their trades</a></p>
         <p><a id="follow-example" data-label="followExample" href="compare.html?lang=en&amp;example=follow#follow-review" target="_blank" rel="noopener noreferrer">Follow the same trades into the next revision</a></p>
         <p><a id="shortlist-example" data-label="shortlistExample" href="compare.html?lang=en&amp;example=shortlist#shortlist-panel" target="_blank" rel="noopener noreferrer">Compare saved revisions for the same decline</a></p>
+        <p><a id="board-example" data-label="boardExample" href="compare.html?lang=en&amp;example=board#revision-board" target="_blank" rel="noopener noreferrer">Sort revisions by net change or drawdown</a></p>
         <p id="korean-example-help" data-label="koreanExampleHelp" data-offline-label="offlineKoreanExampleHelp">Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&amp;L falls from 39.00 to 34.00 (−5.00).</p>
         <div class="compare-links" data-example-downloads>
           <a class="ledger-sample" id="korean-baseline-download" href="examples/korean-baseline.csv" download="korean-baseline.csv" type="text/csv" data-label="koreanBaseDownload">Korean baseline CSV (CP949)</a>
@@ -227,6 +231,16 @@
               <button type="button" class="action secondary" id="shortlist-jump" aria-controls="shortlist-panel" hidden></button>
             </div>
             <p id="shortlist-status" class="fine" role="status"></p>
+            <div id="batch-controls" hidden>
+              <div class="shortlist-actions">
+                <button type="button" class="action secondary" id="batch-add" aria-describedby="batch-help"></button>
+                <input type="file" id="batch-file" multiple hidden>
+                <label><input type="checkbox" id="batch-korean"> CP949</label>
+                <button type="button" class="action secondary" id="batch-cancel" hidden></button>
+              </div>
+              <p id="batch-help" class="fine"></p>
+              <div role="status"><p id="batch-status"></p><ul id="batch-errors"></ul></div>
+            </div>
             <div class="follow-actions">
               <button type="button" class="action secondary" id="follow-replace" aria-describedby="follow-keep-note"></button>
               <p class="fine" id="follow-keep-note" hidden></p>
@@ -257,12 +271,32 @@
             <h4 id="shortlist-title" tabindex="-1"></h4>
             <button type="button" class="action secondary" id="shortlist-back" aria-controls="follow-review"></button>
           </div>
-          <div class="shortlist-body">
+          <div id="revision-board" hidden>
+            <div class="board-controls">
+              <select id="board-sort" aria-controls="board-rows">
+                <option value="order"></option><option value="total"></option>
+                <option value="depth"></option><option value="impact"></option>
+              </select>
+              <label><input type="checkbox" id="board-full" aria-controls="board-rows"><span id="board-filter"></span></label>
+              <span class="fine" id="board-count" role="status"></span>
+            </div>
+            <p class="fine" id="board-context"></p>
+            <table id="board-table" aria-labelledby="shortlist-title" aria-describedby="board-context">
+              <thead><tr><th scope="col" id="board-name"></th><th scope="col" id="board-coverage"></th><th scope="col" id="board-impact"></th><th scope="col" id="board-total"></th><th scope="col" id="board-depth"></th></tr></thead>
+              <tbody id="board-rows"></tbody>
+            </table>
+            <p id="board-empty" class="fine" hidden></p>
+            <div id="board-footer" class="shortlist-actions"><p id="board-tip" class="fine"></p></div>
+          </div>
+          <div class="shortlist-body" id="shortlist-detail">
             <div>
               <label for="shortlist-picker" id="shortlist-label" class="fine"></label>
               <select id="shortlist-picker" aria-controls="shortlist-rows"></select>
+              <label for="shortlist-against" id="shortlist-right" class="fine" hidden></label>
+              <select id="shortlist-against" aria-controls="shortlist-rows" hidden></select>
               <p id="shortlist-current"></p>
               <p class="fine" id="shortlist-source"></p>
+              <button type="button" id="shortlist-top" class="action secondary" aria-controls="revision-board" hidden></button>
             </div>
             <div>
               <p id="shortlist-next"></p>
@@ -276,7 +310,7 @@
           </div>
           <div class="shortlist-footer">
             <p class="fine" id="shortlist-private"></p>
-            <div class="shortlist-actions">
+            <div class="shortlist-actions" id="shortlist-controls">
               <button type="button" class="action secondary" id="shortlist-remove"></button>
               <button type="button" class="action secondary" id="shortlist-clear"></button>
               <button type="button" class="action secondary" id="shortlist-share" aria-controls="compare-share" hidden></button>

@@ -111,6 +111,17 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     assert.deepEqual(await calls(), [], "saved practice results never count as own files");
     await page.locator("#shortlist-start-own").tap();
     await page.waitForURL(compareUrl + "&share=direction");
+    await page.goto(compareUrl + "&example=board&share=direction#revision-board");
+    await page.locator("#revision-board").waitFor();
+    assert.equal(await page.locator("#board-rows tr").count(), 3);
+    assert.equal(await page.locator("[data-net-delta]").innerText(), "+1.00");
+    await page.locator("#shortlist-against").selectOption("2");
+    assert.deepEqual(await page.locator('#shortlist-rows [data-metric="total"] td').allTextContents(), ["-3.00", "+14.00", "+17.00"]);
+    followFiles.push(await page.locator("#candidate-text").inputValue());
+    assert.equal(new Set(followFiles).size, 5);
+    assert.deepEqual(await calls(), [], "reviewing saved runs stays out of completion counts");
+    await page.locator("#shortlist-start-own").tap();
+    await page.waitForURL(compareUrl + "&share=direction");
     assert(await page.locator("#follow-review").isHidden());
     assert.equal(await page.locator("#baseline-text").inputValue(), "");
     assert.equal(await page.locator("#candidate-text").inputValue(), "");
@@ -119,7 +130,7 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
       await load(index ? "baseline" : "candidate", csv);
       await submit();
       assert(await page.locator("#compare-results").isVisible());
-      assert.deepEqual(await calls(), [], "renamed baseline and all three revisions remain practice files");
+      assert.deepEqual(await calls(), [], "renamed baseline and all four revisions remain practice files");
     }
 
     await page.goto(compareUrl + "&share=direction&example=fees#compare-contributors");

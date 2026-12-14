@@ -450,6 +450,45 @@
     };
   }
 
+  function revisionColumns(csvText, template) {
+    const expected = new Set(template?.headers);
+    const matches = columns => columns.headers.length === expected.size && columns.headers.every(name => expected.has(name));
+    let columns;
+    if (template?.headerLine) {
+      // A preamble is safe to skip only if the selected line has the same named columns.
+      try {
+        const atLine = inspectColumns(csvText, { headerLine: template.headerLine });
+        if (matches(atLine)) columns = atLine;
+      } catch (error) {
+        if (!["headerLine", "header", "delimiter", "syntax"].includes(error.code)) throw error;
+      }
+    }
+    columns ??= inspectColumns(csvText);
+    if (template && matches(columns)) {
+      return { ...columns, mapping: template.mapping, amountFormat: template.amountFormat };
+    }
+    // A batch has no interactive mapping step. Never silently switch an existing
+    // custom field to a different column, even if the latter has a canonical name.
+    for (const field of Object.keys(columnAliases)) {
+      const previous = template?.mapping[field];
+      if (matchingColumns(columns.headers, field).length > 1
+          || (previous && columns.headers.includes(previous) && columns.mapping[field] !== previous)) {
+        fail("mapping", "Check the column choices for this revision.");
+      }
+    }
+    return columns;
+  }
+
+  function summarizeRevision(source, period, csvText, template) {
+    const run = readRun(csvText, "candidate", revisionColumns(csvText, template), true);
+    const change = compareDecline(source, period, run.path);
+    return {
+      coverage: change.matchedCount, absent: change.missingCount, impact: change.impact,
+      matched: change.matchedImpact, missing: change.missingImpact, outside: change.outsideImpact,
+      total: change.totalImpact, depth: run.totals.drawdown
+    };
+  }
+
   function compareRuns(baselineCsv, candidateCsv, {
     includeTrades = false, includeBreakdown = false, includePaths = false, columns = {}
   } = {}) {
@@ -499,5 +538,5 @@
     return result;
   }
 
-  globalThis.LEDGER_AUDIT = { review, compareRuns, compareDecline, inspectColumns, headerLineOptions, headerOffset, cellValue, replaceCell };
+  globalThis.LEDGER_AUDIT = { review, compareRuns, compareDecline, summarizeRevision, inspectColumns, headerLineOptions, headerOffset, cellValue, replaceCell };
 })();

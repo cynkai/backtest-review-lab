@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import "../docs/ledger-core.js";
 
-const { compareRuns, compareDecline, review } = globalThis.LEDGER_AUDIT;
+const { compareRuns, compareDecline, summarizeRevision, inspectColumns, review } = globalThis.LEDGER_AUDIT;
 const header = "trade_id,gross,fees\n";
 const withKept = "trade_id,gross,fees,kept\n";
 const details = { includeTrades: true };
@@ -168,6 +168,34 @@ assert.deepEqual(compareDecline(source, source.periods[0], target), {
 for (const foreign of [undefined, target.periods[0], { ...source.periods[0] }]) {
   assert.throws(() => compareDecline(source, foreign, target), { code: "period" });
 }
+
+const summarize = (csv, template) => summarizeRevision(source, source.periods[0], csv, template);
+const revised = header + "A,31,1\nD,-2,1\nX,-19,1\nC,6,1\nE,21,1\nF,-15,1\nG,18,1";
+assert.deepEqual(summarize(revised), {
+  coverage: 2, absent: 1, impact: 1700, matched: 500, missing: 1200, outside: -2000, total: -300, depth: 2300
+});
+assert.deepEqual(summarize(header + "private-id,2,0"), {
+  coverage: 0, absent: 3, impact: 1500, matched: 0, missing: 1500, outside: -4900, total: -3400, depth: 0
+});
+const customHeader = "trade_id,fill_ref,gross,fees,kept";
+const custom = inspectColumns("Report\n" + customHeader, {
+  headerLine: 2, amountFormat: "grouped", mapping: { trade_id: "fill_ref", gross: "gross", fees: "fees", kept: "kept" }
+});
+const reorderedCsv = "fees;gross;trade_id;kept;fill_ref\n1;1,001.25;private-1;1;D\n1;-0.25;private-2;1;C\n1;98;private-3;0;B\n1;-9;private-4;1;X";
+for (const csv of [reorderedCsv, "New title\n" + reorderedCsv]) {
+  assert.deepEqual(summarize(csv, custom), {
+    coverage: 2, absent: 1, impact: 101400, matched: 100200, missing: 1200, outside: -6100, total: 95300, depth: 1125
+  });
+}
+assert.deepEqual(summarize("거래번호\t수수료 차감 전 손익\t총수수료\t포함\nD\t-2\t1\t1\nB\t10\t1\t0", custom),
+  summarize(header + "D,-2,1"));
+assert.throws(() => summarize(customHeader + ",memo\nx,D,1,0,1,ok", custom), { code: "mapping" });
+assert.throws(() => summarize("trade_id,gross,fees,commission\nD,1,0,0"), { code: "mapping" });
+assert.throws(() => summarize("id,pnl,fees\nD,1,0", custom), { code: "mapping" });
+assert.throws(() => summarize(header + 'D,"1,234",0', custom), { code: "groupedAmount" });
+assert.throws(() => summarize(withKept + "D,1,0,1\nD,1,0,0"), { code: "duplicateId", line: 3 });
+assert.throws(() => summarize(withKept + "D,1,0,2"), { code: "kept" });
+assert.throws(() => summarizeRevision(source, target.periods[0], revised), { code: "period" });
 
 const filtered = compareRuns(
   withKept + "p,3,0,1\nA,-2,1,1\nzero,1,1,1\n__proto__,1,0,1\nskip,-55,0,0\nb,-2,1,1\nout,3,0,1",
