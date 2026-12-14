@@ -68,17 +68,23 @@ const trace = { includePaths: true };
 const { paths, ...untraced } = compareRuns(base, changed, trace);
 assert.deepEqual(untraced, summary);
 assert.deepEqual(paths.baseline, {
-  ids: [null, "a", "b", "c", "d"], equity: [0, 1000, 3000, 2500, 2900], peak: 2, trough: 3, recovery: null
+  ids: [null, "a", "b", "c", "d"], equity: [0, 1000, 3000, 2500, 2900], fees: [0, 100, 100, 100, 100],
+  peak: 2, trough: 3, recovery: null,
+  periods: [{ peak: 2, trough: 3, recovery: null, depth: 500, span: 2, worst: 3 }]
 });
 assert.deepEqual(paths.candidate, {
-  ids: [null, "a", "c", "d", "e"], equity: [0, 700, 200, 600, 1400], peak: 1, trough: 2, recovery: 4
+  ids: [null, "a", "c", "d", "e"], equity: [0, 700, 200, 600, 1400], fees: [0, 300, 100, 100, 100],
+  peak: 1, trough: 2, recovery: 4,
+  periods: [{ peak: 1, trough: 2, recovery: 4, depth: 500, span: 3, worst: 2 }]
 });
 const mappedTrace = compareRuns(mapped, header + "F,0,0\nG,1,1", { ...trace, columns: { baseline: mappedColumns } });
 assert.deepEqual(mappedTrace.paths.baseline, {
-  ids: [null, "A", "C"], equity: [0, 100013, 100013], peak: null, trough: null, recovery: null
+  ids: [null, "A", "C"], equity: [0, 100013, 100013], fees: [0, 12, 0],
+  peak: null, trough: null, recovery: null, periods: []
 });
 assert.deepEqual(mappedTrace.paths.candidate, {
-  ids: [null, "F", "G"], equity: [0, 0, 0], peak: null, trough: null, recovery: null
+  ids: [null, "F", "G"], equity: [0, 0, 0], fees: [0, 0, 100],
+  peak: null, trough: null, recovery: null, periods: []
 });
 
 // The first tied trough belongs to the latest high before it, even if both levels recur.
@@ -87,12 +93,36 @@ const deeper = header + "A,2,0\nB,-1,0\nC,1,0\nD,-1,0\nE,-4,0\nF,4,0\nG,1,0\nH,2
 const episodes = compareRuns(tied, deeper, trace).paths;
 assert.deepEqual(episodes.baseline, {
   ids: [null, "A", "B", "C", "D", "E", "F", "G"], equity: [0, 500, 500, 300, 300, 500, 300, 500],
-  peak: 2, trough: 3, recovery: 5
+  fees: [0, 0, 100, 0, 0, 0, 0, 0], peak: 2, trough: 3, recovery: 5,
+  periods: [
+    { peak: 2, trough: 3, recovery: 5, depth: 200, span: 3, worst: 3 },
+    { peak: 5, trough: 6, recovery: 7, depth: 200, span: 2, worst: 6 }
+  ]
 });
 assert.deepEqual(episodes.candidate, {
   ids: [null, "A", "B", "C", "D", "E", "F", "G", "H"], equity: [0, 200, 100, 200, 100, -300, 100, 200, 400],
-  peak: 3, trough: 5, recovery: 7
+  fees: Array(9).fill(0), peak: 3, trough: 5, recovery: 7,
+  periods: [
+    { peak: 1, trough: 2, recovery: 3, depth: 100, span: 2, worst: 2 },
+    { peak: 3, trough: 5, recovery: 7, depth: 500, span: 4, worst: 5 }
+  ]
 });
+
+// A rebound followed by a larger one-trade loss can tie the trough, or lead to a new one.
+const rebounds = withKept + [
+  "high,0.10,0,1", "deep,-0.04,0.06,1", "back,0.10,0,1", "flat,1,1,1",
+  "a,0.01,0.03,1", "b,-0.02,0,1", "c,0.03,0,1", "ignored,-99,1,0", "d,-0.03,0,1", "e,0.05,0,1",
+  "f,0.01,0.03,1", "g,-0.02,0,1", "h,0.03,0,1", "i,-0.03,0,1", "j,-0.01,0,1", "k,0.03,0,1"
+].join("\n");
+const reboundPath = compareRuns(header, rebounds, trace).paths.candidate;
+assert.deepEqual(reboundPath.equity, [0, 10, 0, 10, 10, 8, 6, 9, 6, 11, 9, 7, 10, 7, 6, 9]);
+assert.deepEqual(reboundPath.fees, [0, 0, 6, 0, 100, 3, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0]);
+assert.deepEqual(reboundPath.periods, [
+  { peak: 1, trough: 2, recovery: 3, depth: 10, span: 2, worst: 2 },
+  { peak: 4, trough: 6, recovery: 9, depth: 4, span: 5, worst: 5 },
+  { peak: 9, trough: 14, recovery: null, depth: 5, span: 6, worst: 13 }
+]);
+assert.deepEqual([reboundPath.peak, reboundPath.trough, reboundPath.recovery], [1, 2, 3]);
 
 const reordered = compareRuns(header + "a,-2,0\nb,5,0\nc,-3,0", header + "a,-2,0\nc,-3,0\nb,5,0", { ...details, ...trace });
 assert.equal(reordered.baseline.drawdown, 300);
@@ -101,17 +131,22 @@ assert.equal(reordered.netDelta, 0);
 assert.deepEqual(reordered.attribution.matched, { count: 3, impact: 0 });
 assert.deepEqual(reordered.trades, []);
 assert.deepEqual(reordered.paths.baseline, {
-  ids: [null, "a", "b", "c"], equity: [0, -200, 300, 0], peak: 2, trough: 3, recovery: null
+  ids: [null, "a", "b", "c"], equity: [0, -200, 300, 0], fees: [0, 0, 0, 0], peak: 2, trough: 3, recovery: null,
+  periods: [
+    { peak: 0, trough: 1, recovery: 2, depth: 200, span: 2, worst: 1 },
+    { peak: 2, trough: 3, recovery: null, depth: 300, span: 1, worst: 3 }
+  ]
 });
 assert.deepEqual(reordered.paths.candidate, {
-  ids: [null, "a", "c", "b"], equity: [0, -200, -500, 0], peak: 0, trough: 2, recovery: 3
+  ids: [null, "a", "c", "b"], equity: [0, -200, -500, 0], fees: [0, 0, 0, 0], peak: 0, trough: 2, recovery: 3,
+  periods: [{ peak: 0, trough: 2, recovery: 3, depth: 500, span: 3, worst: 2 }]
 });
 
 const empty = compareRuns(header, withKept + "a,1,0,0\nb,2,1,0", { ...details, ...trace });
 assert.deepEqual(empty.baseline, zero);
 assert.deepEqual(empty.candidate, zero);
 assert.deepEqual(empty.trades, []);
-const origin = { ids: [null], equity: [0], peak: null, trough: null, recovery: null };
+const origin = { ids: [null], equity: [0], fees: [0], peak: null, trough: null, recovery: null, periods: [] };
 assert.deepEqual(empty.paths, { baseline: origin, candidate: origin });
 const removal = compareRuns(header + "a,-0.15,0.05\nb,0,0", header, details);
 assert.deepEqual(removal.attribution.removed, { count: 2, impact: 20 });
@@ -162,12 +197,23 @@ assert.equal(atLimit.paths.baseline.trough, 10_000);
 assert.equal(atLimit.paths.baseline.recovery, null);
 assert.equal(atLimit.paths.baseline.equity.at(-1), -2_000_000_000_000_000);
 assert.equal(atLimit.paths.baseline.ids.at(-1), "9999");
+assert.equal(atLimit.paths.baseline.fees.at(-1), 100_000_000_000);
+assert.deepEqual(atLimit.paths.baseline.periods, [
+  { peak: 0, trough: 10_000, recovery: null, depth: 2_000_000_000_000_000, span: 10_000, worst: 1 }
+]);
 assert.equal(atLimit.netDelta, 2_000_000_000_000_000);
 assert.equal(atLimit.trades.length, 10_000);
 assert.equal(atLimit.trades.reduce((sum, trade) => sum + trade.impact, 0), atLimit.netDelta);
 assert.equal(atLimit.breakdown.gross.attribution.removed.impact, 1_000_000_000_000_000);
 assert.equal(atLimit.breakdown.fees.attribution.removed.impact, 1_000_000_000_000_000);
 rejects(limitCsv + "last,0,0", "tooMany", 10_002);
+
+const alternating = header + Array.from({ length: 10_000 }, (_, i) => i + (i % 2 ? ",1,0" : ",0,1")).join("\n");
+const alternatingPath = compareRuns(alternating, header, trace).paths.baseline;
+assert.equal(alternatingPath.periods.length, 5_000);
+assert.equal(alternatingPath.trough, 1);
+assert.deepEqual(alternatingPath.periods.at(-1),
+  { peak: 9_998, trough: 9_999, recovery: 10_000, depth: 100, span: 2, worst: 9_999 });
 
 for (const [left, right] of [[base, changed], [changed, base], [base, base], [header, base], [base, header]]) {
   const { attribution, baseline, candidate, netDelta, trades, breakdown: { gross, fees } } =
@@ -185,4 +231,4 @@ for (const [left, right] of [[base, changed], [changed, base], [base, base], [he
   assert.equal(fees.trades.reduce((sum, trade) => sum + trade.impact, 0), baseline.fees - candidate.fees);
 }
 
-console.log("Run comparison passed for attribution, gross and fee impacts, ranked trades, independent drawdowns, validation and bounds.");
+console.log("Run comparison passed for attribution, gross and fee impacts, ranked trades, drawdown periods, validation and bounds.");

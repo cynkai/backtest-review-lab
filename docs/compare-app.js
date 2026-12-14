@@ -88,9 +88,10 @@
       summary: "Run totals", winRate: "Win rate", gross: "Gross P&L", fees: "Fees", net: "Net P&L", drawdown: "Max drawdown",
       ddNote: "Drawdown follows each run’s closing order, starting from zero.",
       drawdownExample: "See why closing order changes drawdown", traceDrawdown: "Trace max drawdown",
+      periodsExample: "Explore three drawdowns and the trades behind them",
       cumulative: "Cumulative net P&L", currentDepth: "Drawdown", tradeNet: "Trade net",
       ddPeak: "Peak", ddTrough: "Low", sameId: "Same trade ID",
-      drawdownGuide: "Choose a point or move the slider. Each step is one included trade in closing order. The first deepest low is shown.",
+      drawdownGuide: "Each tab shows that run’s maximum drawdown. Tap the chart or move the slider to highlight the selected trade’s period. Each step is one included trade in file order.",
       contributors: "Trade P&L and fees",
       feeExample: "See how fees can offset a gain", inspectFees: "Inspect fees",
       metricLabel: "Choose a measure to inspect trades", grossShort: "Gross change", feeImpact: "Fee impact", netShort: "Net change",
@@ -238,9 +239,10 @@
       summary: "원장별 집계", winRate: "승률", gross: "수수료 차감 전 손익", fees: "수수료", net: "순손익", drawdown: "최대 낙폭",
       ddNote: "최대 낙폭은 각 원장의 누적 순손익을 0에서 시작해 청산 순서대로 계산합니다.",
       drawdownExample: "청산 순서에 따라 최대 낙폭이 달라지는 예제 보기", traceDrawdown: "최대 낙폭 구간 보기",
+      periodsExample: "낙폭 구간 세 곳과 구간별 거래 내역 살펴보기",
       cumulative: "누적 순손익", currentDepth: "현재 낙폭", tradeNet: "거래 순손익",
       ddPeak: "고점", ddTrough: "저점", sameId: "같은 거래 ID",
-      drawdownGuide: "차트를 누르거나 슬라이더를 움직여 포함된 거래를 청산 순서대로 살펴보세요. 최대 낙폭이 여러 번이면 첫 저점을 표시합니다.",
+      drawdownGuide: "각 탭에는 원장별 최대 낙폭이 표시됩니다. 차트를 누르거나 슬라이더를 움직이면 선택한 거래의 낙폭 구간이 강조됩니다. 포함된 거래만 파일 순서대로 한 건씩 셉니다.",
       contributors: "거래별 손익과 수수료",
       feeExample: "수수료로 손익 증가분이 사라진 예제 보기", inspectFees: "거래별 수수료 보기",
       metricLabel: "거래별로 살펴볼 항목", grossShort: "차감 전 변화", feeImpact: "수수료 영향", netShort: "순손익 변화",
@@ -320,6 +322,10 @@
     baseline: "trade_id,gross,fees\nA,21,1\nB,-5,1\nC,10,1\nD,-6,1\nE,9,1\nF,-4,1\nG,13,1\nH,-1,1\nI,5,1\nJ,4,1\n",
     candidate: "trade_id,gross,fees\nA,21,1\nC,10,1\nB,-5,1\nD,-6,1\nF,-4,1\nE,9,1\nI,5,1\nG,13,1\nH,-1,1\nJ,4,1\n"
   };
+  const periodSamples = {
+    baseline: "trade_id,gross,fees\nA,31,1\nB,-11,1\nE,21,1\nD,-6,1\nC,5,1\nF,-3,1\nK,7,1\nG,2,1\nH,-2,1\nI,2,1\nJ,2,1\nM,6,1\nL,-6,1\nN,0,1\n",
+    candidate: "trade_id,gross,fees\nA,31,1\nB,-11,1\nC,5,1\nD,-6,1\nE,21,1\nF,-3,1\nG,2,1\nH,-2,1\nI,2,1\nJ,2,1\nK,7,1\nL,-6,1\nM,6,1\nN,0,1\n"
+  };
   const idSamples = {
     baseline: "trade_id,fill_ref,gross,fees\nRUN-A-1,F-001,101,1\nRUN-A-2,F-002,-19,1\n",
     candidate: "trade_id,fill_ref,gross,fees\nRUN-B-1,F-001,111,1\nRUN-B-2,F-002,-19,1\n"
@@ -328,7 +334,7 @@
   // journey uploads the actual files so a changed download cannot silently drift.
   const officialExamples = [
     ...Object.values(samples), ...Object.values(idSamples), ...Object.values(revisionSamples), ...Object.values(feeSamples),
-    ...Object.values(drawdownSamples),
+    ...Object.values(drawdownSamples), ...Object.values(periodSamples),
     "거래번호,수수료 차감 전 손익,총수수료\n개인-갂,30,2\n개인-제외,12,1\n",
     "총수수료\t거래번호\t수수료 차감 전 손익\n3\t개인-갂\t42\n1\t개인-추가\t-4\n"
   ].map(text => text.replace(/\n+$/, ""));
@@ -352,6 +358,7 @@
     get("trade-start-own").href = get("compare-start-own").href;
     get("drawdown-start-own").href = get("compare-start-own").href;
     get("drawdown-example").href = "compare.html" + languageQuery(language) + "&example=drawdown#drawdown-review";
+    get("periods-example").href = "compare.html" + languageQuery(language) + "&example=periods#drawdown-review";
     get("fees-example").href = "compare.html" + languageQuery(language) + "&example=fees#compare-contributors";
     for (const [id, example] of [["compare-sample-tab", "1"], ["header-example", "header"], ["ids-example", "ids"], ["repair-example", "repair"], ["revisions-example", "revisions"]]) {
       get(id).href = "compare.html" + languageQuery(language) + "&example=" + example;
@@ -1719,6 +1726,7 @@
   }
   window.addEventListener("popstate", () => setLanguage(fromUrl()));
   setLanguage(fromUrl());
+  const example = new URLSearchParams(location.search).get("example");
   const enteredSides = sides.filter(side => inputs[side].file.files.length || inputs[side].text.textLength);
   if (enteredSides.length) {
     for (const side of enteredSides) {
@@ -1726,17 +1734,17 @@
       else inspectColumns(side, {newText: true});
     }
     messages();
-  } else if (new URLSearchParams(location.search).get("example") === "drawdown") {
-    setBoth(drawdownSamples, "demoBase", "demoA");
+  } else if (example === "drawdown" || example === "periods") {
+    setBoth(example === "periods" ? periodSamples : drawdownSamples, "demoBase", "demoA");
     compare(false);
-    if (location.hash === "#drawdown-review") globalThis.COMPARE_DRAWDOWN.open();
+    if (location.hash === "#drawdown-review") globalThis.COMPARE_DRAWDOWN.open(example === "periods" ? "decline" : undefined);
     else results.scrollIntoView({block: "start"});
-  } else if (new URLSearchParams(location.search).get("example") === "fees") {
+  } else if (example === "fees") {
     setBoth(feeSamples, "demoBase", "demoA");
     compare(false);
     if (location.hash === "#compare-contributors") inspectFees();
     else results.scrollIntoView({block: "start"});
-  } else if (new URLSearchParams(location.search).get("example") === "revisions") {
+  } else if (example === "revisions") {
     setBoth({baseline: samples.baseline, candidate: revisionSamples.demoA}, "demoBase", "demoA");
     compare(false);
     const first = comparedCandidate;
@@ -1745,19 +1753,19 @@
     compare(false);
     if (location.hash === "#revision-impact") revisionPanel.open = true;
     else results.scrollIntoView({block: "start"});
-  } else if (new URLSearchParams(location.search).get("example") === "ids") {
+  } else if (example === "ids") {
     setBoth(idSamples);
     compare();
     get("match-practice").hidden = false;
-  } else if (new URLSearchParams(location.search).get("example") === "repair") {
+  } else if (example === "repair") {
     setBoth({...samples, baseline: samples.baseline.replace("A,11,", "A,?,")});
     repairPractice = true;
     compare();
-  } else if (new URLSearchParams(location.search).get("example") === "header") {
+  } else if (example === "header") {
     const preamble = language === "ko" ? "백테스트 거래 내역\n2026-01-01 ~ 2026-01-31\n\n" : "Backtest export\n2026-01-01 – 2026-01-31\n\n";
     setBoth({...samples, baseline: preamble + samples.baseline}, "headerPractice");
     get("baseline-header-line").focus();
-  } else if (new URLSearchParams(location.search).get("example") === "1") {
+  } else if (example === "1") {
     setBoth(samples);
     compare(false);
     if (result && location.hash === "#compare-contributors") {

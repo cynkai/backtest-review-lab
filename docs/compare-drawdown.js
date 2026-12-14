@@ -9,9 +9,11 @@
       equal: (from, to) => "Net P&L is unchanged. Max drawdown went from " + from + " to " + to + ".",
       summary: (from, to) => "Baseline " + from + " → Candidate " + to,
       empty: "No included trades.", flat: "Cumulative net P&L never fell below its peak.", absent: "absent",
+      high: "At a running high. Select a period to review a decline.",
+      period: amount => "Period depth " + amount + ".",
       decline: n => n + (n === 1 ? " trade" : " trades") + " from peak to low.",
       recovered: n => "Recovered " + n + (n === 1 ? " trade" : " trades") + " later.",
-      open: gap => "Ended " + gap + " below the peak."
+      open: gap => "Unrecovered. " + gap + " below the peak at the end."
     },
     ko: {
       start: "시작", end: "마지막", recovery: "회복", before: "첫 거래 전",
@@ -20,9 +22,11 @@
       equal: (from, to) => "순손익은 같고 최대 낙폭은 " + from + "에서 " + to + "로 바뀌었습니다.",
       summary: (from, to) => "기준 " + from + " → 수정 " + to,
       empty: "포함된 거래가 없습니다.", flat: "누적 순손익이 고점 아래로 내려간 적이 없습니다.", absent: "없음",
-      decline: n => "고점에서 저점까지 " + n + "건.",
-      recovered: n => "저점 이후 " + n + "건 만에 회복했습니다.",
-      open: gap => "마지막까지 고점을 회복하지 못해 " + gap + " 부족합니다."
+      high: "현재 고점입니다. 낙폭 구간을 선택해 하락 내역을 확인하세요.",
+      period: amount => "구간 낙폭 " + amount + " ·",
+      decline: n => "저점까지 " + n + "건 ·",
+      recovered: n => "저점에서 회복까지 " + n + "건",
+      open: gap => "미회복 (마지막에 " + gap + " 부족)"
     }
   };
   const get = id => document.getElementById("drawdown-" + id);
@@ -33,7 +37,8 @@
   const peers = [...get("peers").querySelectorAll("button")];
   const jumps = ["peak", "trough", "recovery"];
   const dark = matchMedia("(prefers-color-scheme: dark)");
-  let runs, terms, amount, count, side = "candidate", bounds;
+  let runs, terms, amount, count, side = "candidate", bounds, period;
+  const explorer = globalThis.COMPARE_PERIODS;
   const money = cents => amount.format(cents / 100);
   const last = path => path.equity.length - 1;
 
@@ -68,7 +73,8 @@
     const color = name => style.getPropertyValue("--" + name).trim();
     ctx.font = "11px " + color("mono");
     const {path} = runs[side];
-    const {equity, peak, trough, recovery} = path;
+    const {equity} = path;
+    const {peak = null, trough = null, recovery = null} = period ?? {};
     const {low, high, step} = scale();
     const tick = new Intl.NumberFormat(document.documentElement.lang, {
       notation: Math.max(-low, high) >= 1000000 ? "compact" : "standard",
@@ -162,7 +168,26 @@
     }
   }
 
-  function move(index) {
+  function showPeriod(path, current) {
+    const end = last(path);
+    const {peak, trough, recovery} = current ?? {};
+    get("points").hidden = !current;
+    get("recovery").firstElementChild.textContent = recovery === null ? terms.end : terms.recovery;
+    for (const key of jumps) {
+      const i = current?.[key] ?? end;
+      get(key).querySelector("bdi").textContent = !current ? "" : i ? "#" + count.format(i) + " · " + path.ids[i] : terms.start;
+    }
+    if (current) {
+      const outcome = recovery === null ? terms.open(money(path.equity[peak] - path.equity[end]))
+        : terms.recovered(recovery - trough);
+      const steps = recovery === null ? "" : terms.decline(trough - peak) + " ";
+      get("status").textContent = terms.period(money(current.depth)) + " " + steps + outcome;
+    } else {
+      get("status").textContent = !end ? terms.empty : path.periods.length ? terms.high : terms.flat;
+    }
+  }
+
+  function move(index, refresh = false) {
     if (!runs) return;
     const path = runs[side].path;
     const i = Math.max(0, Math.min(last(path), index));
@@ -171,45 +196,47 @@
     get("next").disabled = i === last(path);
     const net = path.equity[i];
     const change = i ? net - path.equity[i - 1] : 0;
-    let high = 0;
-    for (let j = 1; j <= i; j++) high = Math.max(high, path.equity[j]);
+    // A recovery can also be the next peak. Keep the selected period at that boundary.
+    const contains = item => item.peak <= i && i <= (item.recovery ?? last(path));
+    const current = period && contains(period) ? period : path.periods.find(contains);
+    if (refresh || current !== period) showPeriod(path, current);
+    period = current;
+    const depth = period ? Math.max(0, path.equity[period.peak] - net) : 0;
     const step = i ? terms.step(count.format(i), count.format(last(path))) : terms.before;
     get("number").textContent = step;
     get("id").textContent = path.ids[i] ?? "";
     get("trade").textContent = i ? (change > 0 ? "+" : "") + money(change) : "—";
     get("equity").textContent = money(net);
-    get("depth").textContent = money(high - net);
+    get("depth").textContent = money(depth);
     showPeers(path.ids[i]);
     slider.setAttribute("aria-valuetext", [step, path.ids[i]].filter(Boolean).join(" · "));
     for (const name of jumps) {
-      get(name).setAttribute("aria-pressed", String(path.trough !== null && (path[name] ?? last(path)) === i));
+      get(name).setAttribute("aria-pressed", String(!!period && (period[name] ?? last(path)) === i));
     }
+    explorer.update(period, i);
     draw();
+  }
+
+  function jump(index) {
+    move(index);
+    slider.focus({preventScroll: true});
+    const chart = get("chart");
+    if (chart.getBoundingClientRect().top < 0 || get("readout").getBoundingClientRect().bottom > innerHeight) {
+      chart.scrollIntoView({block: "start"});
+    }
   }
 
   function select(run, position) {
     side = run;
     const {path, name} = runs[side];
-    const {peak, trough, recovery} = path;
     const end = last(path);
     get("name").textContent = name;
     for (const button of runButtons) button.setAttribute("aria-pressed", String(button.dataset.run === side));
-    get("points").hidden = trough === null;
-    get("recovery").firstElementChild.textContent = recovery === null ? terms.end : terms.recovery;
-    for (const key of jumps) {
-      const i = path[key] ?? end;
-      get(key).querySelector("bdi").textContent = trough === null ? "" : i ? "#" + count.format(i) + " · " + path.ids[i] : terms.start;
-    }
-    if (trough === null) {
-      get("status").textContent = end ? terms.flat : terms.empty;
-    } else {
-      const outcome = recovery === null ? terms.open(money(path.equity[peak] - path.equity[end]))
-        : terms.recovered(recovery - trough);
-      get("status").textContent = terms.decline(trough - peak) + " " + outcome;
-    }
+    if (!path.periods.includes(period)) period = null;
+    explorer.configure(path, document.documentElement.lang, money, count, jump);
     slider.disabled = !end;
     slider.max = String(end);
-    move(position ?? trough ?? end);
+    move(position ?? path.trough ?? end, true);
   }
 
   function render(next, language, format) {
@@ -232,6 +259,8 @@
     bounds = null;
     plot.width = 0;
     if (!runs) {
+      period = null;
+      explorer.clear();
       showPeers(null);
       slider.max = slider.value = "0";
       slider.removeAttribute("aria-valuetext");
@@ -246,8 +275,9 @@
     else select("candidate");
   }
 
-  function open() {
+  function open(view) {
     panel.open = true;
+    if (view === "decline") explorer.show(view);
     panel.querySelector("summary").focus({preventScroll: true});
     panel.scrollIntoView({block: "start"});
   }
@@ -263,8 +293,7 @@
     }
   });
   for (const name of jumps) get(name).addEventListener("click", () => {
-    const path = runs[side].path;
-    move(path[name] ?? last(path));
+    if (period) move(period[name] ?? last(runs[side].path));
   });
   get("back").addEventListener("click", () => move(Number(slider.value) - 1));
   get("next").addEventListener("click", () => move(Number(slider.value) + 1));

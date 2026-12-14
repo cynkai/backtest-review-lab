@@ -339,29 +339,50 @@
   function readRun(csvText, side, columns, includePath) {
     const ledger = newLedger();
     const byId = new Map();
-    const path = includePath ? { ids: [null], equity: [0], peak: null, trough: null, recovery: null } : null;
+    const path = includePath ? {
+      ids: [null], equity: [0], fees: [0], periods: [], peak: null, trough: null, recovery: null
+    } : null;
+    let period = null, deepest = null, worst = 0;
     try {
       for (const trade of readTrades(csvText, true, columns)) {
         if (!trade.included) continue;
-        const previousDrawdown = ledger.totals.drawdown;
         record(ledger, trade.gross, trade.fees);
         byId.set(trade.id, trade);
-        if (path) {
-          path.ids.push(trade.id);
-          path.equity.push(ledger.totals.net);
-          // A tie leaves the first occurrence of the deepest drawdown selected.
-          if (ledger.totals.drawdown > previousDrawdown) path.trough = ledger.totals.count;
+        if (!path) continue;
+        const { count, net } = ledger.totals;
+        path.ids.push(trade.id);
+        path.equity.push(net);
+        path.fees.push(trade.fees);
+        const depth = ledger.peak - net;
+        if (period) period.span++;
+        if (depth === 0) {
+          if (period) period.recovery = count;
+          period = null;
+          continue;
         }
+        if (!period) {
+          worst = count;
+          period = { peak: count - 1, trough: count, recovery: null, depth, span: 1, worst };
+          path.periods.push(period);
+        } else {
+          // A loss during a rebound only counts if the period reaches a new low.
+          if (trade.gross - trade.fees < path.equity[worst] - path.equity[worst - 1]) worst = count;
+          if (depth > period.depth) {
+            period.trough = count;
+            period.depth = depth;
+            period.worst = worst;
+          }
+        }
+        if (!deepest || period.depth > deepest.depth) deepest = period;
       }
     } catch (error) {
       error.side = side;
       throw error;
     }
-    if (path && path.trough !== null) {
-      const level = path.equity[path.trough] + ledger.totals.drawdown;
-      path.peak = path.equity.lastIndexOf(level, path.trough);
-      const recovery = path.equity.findIndex((net, index) => index > path.trough && net >= level);
-      if (recovery !== -1) path.recovery = recovery;
+    if (deepest) {
+      path.peak = deepest.peak;
+      path.trough = deepest.trough;
+      path.recovery = deepest.recovery;
     }
     return { totals: ledger.totals, byId, path };
   }
