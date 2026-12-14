@@ -74,6 +74,12 @@ Open **Periods** and compare the deepest drop with the longest stretch below a p
 
 The pin stays in this tab. After replacing the candidate, choose **Replace current and keep pin** in the pinned section to try more files against the same previous revision. Undo then brings back the pinned file. The regular replacement button keeps the most recent candidate instead. A baseline pin survives candidate replacements. Forgetting or displacing the source, swapping sides or clearing the form removes the pin. [Download all three practice CSVs](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.29/compare-follow-example.zip)
 
+**Which revision held up across the whole run?** [Compare two revisions side by side](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=shortlist&share=direction#shortlist-panel). Of the three trades pinned in revision A, two appear in B and all three in C. The pinned set gains 17.00 in B and 8.00 in C. Across the whole run, B loses 3.00 relative to A while C gains 14.00. Max drawdown falls from 23.00 in B to 10.00 in C.
+
+[Download the four CSVs](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.30/compare-shortlist-example.zip). Compare `01-baseline.csv` with `02-first.csv` (A), pin the decline from trade A to D, then replace the candidate with `03-revised.csv` (B). Choose **Save comparison**, then **Replace current and keep pin** and load `04-balanced.csv` (C). Select a saved result to compare it with the current one.
+
+The list keeps up to six names and summaries in this tab. It cannot reopen files. Unpinning, changing the pinned trades, losing the source run or reloading the page clears the list. Reports and shares still compare C with the baseline (+6.00). Sharing from the example hides amounts by default.
+
 **Where did the extra profit go?** In [the fee example](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=fees&share=direction#compare-contributors), gross P&L rises by 20.00 and net P&L stays at 124.00. Trade A costs 25.00 more in fees and trade B saves 5.00. Choose **Fee impact** to see the actual fees paid on each side and their effect on net P&L. A positive impact means a saving. A negative impact means extra cost. Switch to **Gross change** or **Net change** to inspect the same IDs and group. Each list shows only trades that affect the selected measure.
 
 The same controls are available under **Trades by revision**. Filters and individual fee amounts stay in this tab. The result link still summarizes the current run against the baseline. [Download both fee example files](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.26/compare-fees-example.zip)
@@ -189,6 +195,12 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 **그 외 변화**를 보면 새 거래 X에서 20.00을 잃었습니다. 고정한 거래의 기여분은 17.00 늘었지만 전체 순손익은 36.00에서 33.00으로 줄고 최대 낙폭은 16.00에서 23.00으로 커졌습니다. 공유 결과는 기준 원장(44.00)과 현재 수정본(33.00)을 비교합니다.
 
 고정한 구간은 현재 탭에만 남습니다. 처음 수정 파일을 바꾼 뒤 **고정 유지하고 수정 파일 교체**를 누르면 여러 파일을 같은 이전 수정본과 비교할 수 있습니다. 이때 되돌리면 고정한 파일이 열립니다. 일반 교체 버튼은 가장 최근 수정본을 보관합니다. 기준 원장에 고정한 구간은 수정 파일을 여러 번 교체해도 유지됩니다. 고정한 원장을 지우거나 덮어쓰면 고정이 풀립니다. 두 원장을 맞바꾸거나 입력을 초기화해도 풀립니다. [연습용 CSV 세 개 받기](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.29/compare-follow-example.zip)
+
+**전체 손익까지 보면 어느 수정본이 나을까요?** [수정본 두 개를 나란히 비교해 보세요.](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=shortlist&share=direction#shortlist-panel) 수정본 A에서 고정한 거래 3건 중 B에는 2건, C에는 3건이 남았습니다. 고정한 거래에서 늘어난 순손익은 B가 17.00, C가 8.00입니다. 전체 순손익은 A에 비해 B에서 3.00 줄고 C에서 14.00 늘었습니다. 최대 낙폭은 B의 23.00에서 C의 10.00으로 줄었습니다.
+
+[연습용 CSV 네 개](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.30/compare-shortlist-example.zip)를 받아 `01-baseline.csv`와 `02-first.csv`(수정본 A)를 비교하세요. 거래 A부터 D까지의 하락 구간을 고정하고 `03-revised.csv`(B)로 교체해 비교하세요. **비교 목록에 추가**를 누른 뒤 **고정 유지하고 수정 파일 교체**로 `04-balanced.csv`(C)를 여세요. 목록에서 이전 결과를 고르면 현재 결과와 나란히 볼 수 있습니다.
+
+현재 탭의 목록에는 파일명과 요약 수치만 최대 6개까지 남습니다. 목록에서 원본 파일을 다시 열 수는 없습니다. 고정을 풀거나 다른 구간을 고정하면 목록이 비워집니다. 고정한 원장을 지우거나 페이지를 새로고침해도 마찬가지입니다. 보고서와 공유 결과는 기준 원장과 현재 수정본 C를 비교합니다(+6.00). 예제에서는 금액 숨기기가 기본으로 켜져 있습니다.
 
 **수익이 늘어도 순손익이 같은 이유가 궁금하다면** [수수료 예제](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=fees&share=direction#compare-contributors)를 열어 보세요. 수수료 차감 전 손익은 20.00 늘었는데 순손익은 124.00으로 같습니다. **수수료 영향**을 누르면 거래 A에서 25.00을 더 내고(−25.00) 거래 B에서 5.00을 아낀(+5.00) 내역을 확인할 수 있습니다. **차감 전 변화**와 **순손익 변화**로 전환해도 거래 ID 검색어와 구분은 유지됩니다. 선택한 항목에 차이가 있는 거래만 표시됩니다.
 

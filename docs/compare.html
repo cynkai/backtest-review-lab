@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="compare.css?v=18">
   <link rel="stylesheet" href="compare-drawdown.css?v=2">
   <link rel="stylesheet" href="compare-follow.css?v=1">
+  <link rel="stylesheet" href="compare-shortlist.css?v=1">
   <link rel="stylesheet" href="compare-share.css?v=9">
   <script defer src="ledger-core.js?v=11"></script>
   <script defer src="column-settings.js?v=3"></script>
@@ -23,8 +24,9 @@
   <script defer src="pilot-metrics.js?v=3"></script>
   <script defer src="compare-periods.js?v=1"></script>
   <script defer src="compare-drawdown.js?v=3"></script>
-  <script defer src="compare-follow.js?v=1"></script>
-  <script defer src="compare-app.js?v=29"></script>
+  <script defer src="compare-shortlist.js?v=1"></script>
+  <script defer src="compare-follow.js?v=2"></script>
+  <script defer src="compare-app.js?v=30"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -160,6 +162,7 @@
         <p><a id="drawdown-example" data-label="drawdownExample" href="compare.html?lang=en&amp;example=drawdown#drawdown-review" target="_blank" rel="noopener noreferrer">See why closing order changes drawdown</a></p>
         <p><a id="periods-example" data-label="periodsExample" href="compare.html?lang=en&amp;example=periods#drawdown-review" target="_blank" rel="noopener noreferrer">Review three drawdowns and their trades</a></p>
         <p><a id="follow-example" data-label="followExample" href="compare.html?lang=en&amp;example=follow#follow-review" target="_blank" rel="noopener noreferrer">Follow the same trades into the next revision</a></p>
+        <p><a id="shortlist-example" data-label="shortlistExample" href="compare.html?lang=en&amp;example=shortlist#shortlist-panel" target="_blank" rel="noopener noreferrer">Compare saved revisions for the same decline</a></p>
         <p id="korean-example-help" data-label="koreanExampleHelp" data-offline-label="offlineKoreanExampleHelp">Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&amp;L falls from 39.00 to 34.00 (−5.00).</p>
         <div class="compare-links" data-example-downloads>
           <a class="ledger-sample" id="korean-baseline-download" href="examples/korean-baseline.csv" download="korean-baseline.csv" type="text/csv" data-label="koreanBaseDownload">Korean baseline CSV (CP949)</a>
@@ -219,6 +222,11 @@
               <div><dt id="follow-depth"></dt><dd id="follow-depths"></dd></div>
             </dl>
             <p class="fine" id="follow-scope"></p>
+            <div class="shortlist-actions">
+              <button type="button" class="action secondary" id="shortlist-save" aria-controls="shortlist-panel" aria-describedby="shortlist-status"></button>
+              <button type="button" class="action secondary" id="shortlist-jump" aria-controls="shortlist-panel" hidden></button>
+            </div>
+            <p id="shortlist-status" class="fine" role="status"></p>
             <div class="follow-actions">
               <button type="button" class="action secondary" id="follow-replace" aria-describedby="follow-keep-note"></button>
               <p class="fine" id="follow-keep-note" hidden></p>
@@ -244,6 +252,38 @@
             <p id="follow-help" class="fine"></p>
           </div>
         </div>
+        <section id="shortlist-panel" aria-labelledby="shortlist-title" hidden>
+          <div class="follow-head">
+            <h4 id="shortlist-title" tabindex="-1"></h4>
+            <button type="button" class="action secondary" id="shortlist-back" aria-controls="follow-review"></button>
+          </div>
+          <div class="shortlist-body">
+            <div>
+              <label for="shortlist-picker" id="shortlist-label" class="fine"></label>
+              <select id="shortlist-picker" aria-controls="shortlist-rows"></select>
+              <p id="shortlist-current"></p>
+              <p class="fine" id="shortlist-source"></p>
+            </div>
+            <div>
+              <p id="shortlist-next"></p>
+              <table id="shortlist-table" aria-labelledby="shortlist-title" aria-describedby="shortlist-guide">
+                <thead><tr><th scope="col" id="shortlist-metric"></th><th scope="col" id="shortlist-saved"></th><th scope="col" id="shortlist-live"></th><th scope="col" id="shortlist-diff"></th></tr></thead>
+                <tbody id="shortlist-rows"></tbody>
+              </table>
+              <p id="shortlist-warning"></p>
+              <p class="fine" id="shortlist-guide"></p>
+            </div>
+          </div>
+          <div class="shortlist-footer">
+            <p class="fine" id="shortlist-private"></p>
+            <div class="shortlist-actions">
+              <button type="button" class="action secondary" id="shortlist-remove"></button>
+              <button type="button" class="action secondary" id="shortlist-clear"></button>
+              <button type="button" class="action secondary" id="shortlist-share" aria-controls="compare-share" hidden></button>
+              <a class="action secondary" id="shortlist-start-own" href="compare.html?lang=en" data-label="startOwn" hidden>Compare my own files</a>
+            </div>
+          </div>
+        </section>
       </section>
       <div id="fee-insight" hidden>
         <p id="fee-insight-text"></p>

@@ -70,7 +70,7 @@
       replaceCandidate: "Replace candidate file",
       previousCandidate: "Previous candidate", previousRun: "Previous", currentRun: "Current",
       revisionExample: "Try two revisions against one baseline", startOwn: "Compare my own files",
-      demoBase: "Sample baseline", demoA: "Sample A", demoB: "Sample B",
+      demoBase: "Sample baseline", demoA: "Sample A", demoB: "Sample B", demoC: "Sample C",
       restorePrevious: "Use previous candidate", forgetPrevious: "Forget previous",
       previousNote: "This tab keeps one previous candidate. Sharing includes only the current comparison.",
       previousPending: "Kept in this tab only. If you switch back, check the filenames and compare again.",
@@ -90,6 +90,7 @@
       drawdownExample: "See why closing order changes drawdown", traceDrawdown: "Trace max drawdown",
       periodsExample: "Explore three drawdowns and the trades behind them",
       followExample: "Follow the same trades into the next revision",
+      shortlistExample: "Compare saved revisions for the same decline",
       cumulative: "Cumulative net P&L", currentDepth: "Drawdown", tradeNet: "Trade net",
       ddPeak: "Peak", ddTrough: "Low", sameId: "Same trade ID",
       drawdownGuide: "Each tab shows that run’s maximum drawdown. Tap the chart or move the slider to highlight the selected trade’s period. Each step is one included trade in file order.",
@@ -222,7 +223,7 @@
       replaceCandidate: "수정 파일만 교체",
       previousCandidate: "이전 수정본", previousRun: "이전 수정본", currentRun: "현재 수정본",
       revisionExample: "기준 하나로 수정본 두 개 비교해 보기", startOwn: "내 파일로 비교하기",
-      demoBase: "연습용 기준", demoA: "연습용 A", demoB: "연습용 B",
+      demoBase: "연습용 기준", demoA: "연습용 A", demoB: "연습용 B", demoC: "연습용 C",
       restorePrevious: "이전 수정본으로 교체", forgetPrevious: "이전 기록 지우기",
       previousNote: "이전 수정본 하나만 이 탭에 보관합니다. 공유할 때는 현재 비교 결과만 담깁니다.",
       previousPending: "이전 수정본은 이 탭에만 남습니다. 교체 후 파일명을 확인하고 다시 비교하세요.",
@@ -242,6 +243,7 @@
       drawdownExample: "청산 순서에 따라 최대 낙폭이 달라지는 예제 보기", traceDrawdown: "최대 낙폭 구간 보기",
       periodsExample: "낙폭 구간 세 곳과 구간별 거래 내역 살펴보기",
       followExample: "수정본을 바꾸고 같은 구간의 거래 비교하기",
+      shortlistExample: "같은 구간에서 여러 수정본의 결과 비교하기",
       cumulative: "누적 순손익", currentDepth: "현재 낙폭", tradeNet: "거래 순손익",
       ddPeak: "고점", ddTrough: "저점", sameId: "같은 거래 ID",
       drawdownGuide: "각 탭에는 원장별 최대 낙폭이 표시됩니다. 차트를 누르거나 슬라이더를 움직이면 선택한 거래의 낙폭 구간이 강조됩니다. 포함된 거래만 파일 순서대로 한 건씩 셉니다.",
@@ -331,7 +333,8 @@
   const followSamples = {
     baseline: "trade_id,gross,fees\nA,31,1\nB,-11,1\nC,5,1\nD,-6,1\nE,21,1\nF,-7,1\nG,18,1\n",
     demoA: "trade_id,gross,fees\nA,31,1\nB,-11,1\nC,5,1\nD,-6,1\nE,21,1\nF,-15,1\nG,18,1\n",
-    demoB: "trade_id,gross,fees\nA,31,1\nD,-2,1\nX,-19,1\nC,6,1\nE,21,1\nF,-15,1\nG,18,1\n"
+    demoB: "trade_id,gross,fees\nA,31,1\nD,-2,1\nX,-19,1\nC,6,1\nE,21,1\nF,-15,1\nG,18,1\n",
+    demoC: "trade_id,gross,fees\nA,31,1\nB,-6,1\nC,5,1\nD,-3,1\nE,21,1\nF,-9,1\nG,18,1\n"
   };
   const idSamples = {
     baseline: "trade_id,fill_ref,gross,fees\nRUN-A-1,F-001,101,1\nRUN-A-2,F-002,-19,1\n",
@@ -365,6 +368,8 @@
     get("trade-start-own").href = get("compare-start-own").href;
     get("drawdown-start-own").href = get("compare-start-own").href;
     get("follow-start-own").href = get("compare-start-own").href;
+    get("shortlist-start-own").href = get("compare-start-own").href;
+    get("shortlist-example").href = "compare.html" + languageQuery(language) + "&example=shortlist#shortlist-panel";
     get("follow-example").href = "compare.html" + languageQuery(language) + "&example=follow#follow-review";
     get("drawdown-example").href = "compare.html" + languageQuery(language) + "&example=drawdown#drawdown-review";
     get("periods-example").href = "compare.html" + languageQuery(language) + "&example=periods#drawdown-review";
@@ -1203,7 +1208,7 @@
   }
 
   function isDemo(status) {
-    return ["demoBase", "demoA", "demoB"].includes(status);
+    return ["demoBase", "demoA", "demoB", "demoC"].includes(status);
   }
 
   function canReviewCandidate() {
@@ -1233,11 +1238,20 @@
   }
 
   function renderDrawdown() {
+    // A failed read can hide the results while the pinned source is still available.
+    if (!result) globalThis.COMPARE_FOLLOW.retain([runKeys.baseline, runKeys.candidate, previousCandidate?.key]);
     const runs = result && {
       baseline: {key: runKeys.baseline, path: result.paths.baseline, name: ledgerName("baseline"), depth: result.baseline.drawdown},
       candidate: {key: runKeys.candidate, path: result.paths.candidate, name: ledgerName("candidate"), depth: result.candidate.drawdown},
       previous: previousCandidate && {key: previousCandidate.key, path: previousCandidate.path, name: previousName(), depth: previousCandidate.totals.drawdown}
     };
+    if (runs) {
+      for (const [side, run] of Object.entries(runs)) {
+        if (!run) continue;
+        const status = side === "previous" ? previousCandidate.ledger.status : inputs[side].status;
+        if (isDemo(status)) run.names = {en: copy.en[status], ko: copy.ko[status]};
+      }
+    }
     globalThis.COMPARE_DRAWDOWN.render(runs, language, amount);
     globalThis.COMPARE_FOLLOW.render(runs, language, amount, !!comparedCandidate, sides.every(side => isDemo(inputs[side].status)));
   }
@@ -1297,9 +1311,9 @@
     settingsUrl = null;
   }
 
-  function invalidate(changedSide) {
+  function invalidate(changedSide, candidateKey = {}) {
     comparedCandidate = null;
-    runKeys.candidate = {};
+    runKeys.candidate = candidateKey;
     if (changedSide !== "candidate") {
       previousCandidate = null;
       runKeys.baseline = {};
@@ -1530,10 +1544,9 @@
     previousCandidate = comparedCandidate;
     pairReview = !get("compare-pair").hidden;
     pairStatus = "pairAssigned";
-    invalidate("candidate");
+    invalidate("candidate", restored.key);
     // Keep a restored, already verified file reversible until the next edit.
     comparedCandidate = restored;
-    runKeys.candidate = restored.key;
     if (pairReview) focusPairReview();
     else get("compare-submit").focus();
   }
@@ -1558,24 +1571,27 @@
     swapButton.focus({preventScroll: true});
   }
 
+  function setText(side, value, status) {
+    const input = inputs[side];
+    input.revision++;
+    input.status = status;
+    input.fileLabel = "";
+    input.failure = null;
+    input.file.value = "";
+    input.text.value = value;
+    input.beforeRepairs = null;
+    get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
+    input.successfulColumns = null;
+    get(side + "-columns").open = false;
+    inspectColumns(side, {newText: true});
+  }
+
   function setBoth(values, baselineStatus = "", candidateStatus = "") {
     pairStatus = "";
     pairReview = false;
     repairPractice = false;
-    for (const side of sides) {
-      const input = inputs[side];
-      input.revision++;
-      input.status = side === "baseline" ? baselineStatus : candidateStatus;
-      input.fileLabel = "";
-      input.failure = null;
-      input.file.value = "";
-      input.text.value = values[side];
-      input.beforeRepairs = null;
-      get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
-      input.successfulColumns = null;
-      get(side + "-columns").open = false;
-      inspectColumns(side, {newText: true});
-    }
+    setText("baseline", values.baseline, baselineStatus);
+    setText("candidate", values.candidate, candidateStatus);
     invalidate();
   }
 
@@ -1773,8 +1789,8 @@
     compare(false);
     if (location.hash === "#compare-contributors") inspectFees();
     else results.scrollIntoView({block: "start"});
-  } else if (example === "revisions" || example === "follow") {
-    const revisions = example === "follow" ? followSamples : revisionSamples;
+  } else if (["revisions", "follow", "shortlist"].includes(example)) {
+    const revisions = example === "revisions" ? revisionSamples : followSamples;
     const baseline = revisions.baseline ?? samples.baseline;
     setBoth({baseline, candidate: revisions.demoA}, "demoBase", "demoA");
     compare(false);
@@ -1782,8 +1798,16 @@
     setBoth({baseline, candidate: revisions.demoB}, "demoBase", "demoB");
     previousCandidate = first;
     compare(false);
-    if (example === "follow") globalThis.COMPARE_FOLLOW.pin("previous", first.path.periods[0]);
-    else if (location.hash === "#revision-impact") revisionPanel.open = true;
+    if (example !== "revisions") {
+      globalThis.COMPARE_FOLLOW.pin("previous", first.path.periods[0]);
+      if (example === "shortlist") {
+        globalThis.COMPARE_SHORTLIST.save();
+        setText("candidate", revisions.demoC, "demoC");
+        invalidate("candidate");
+        compare(false);
+        get("shortlist-jump").click();
+      }
+    } else if (location.hash === "#revision-impact") revisionPanel.open = true;
     else results.scrollIntoView({block: "start"});
   } else if (example === "ids") {
     setBoth(idSamples);
