@@ -24,6 +24,7 @@ import { verifyResultLinkJourney } from "./browser-result-link.mjs";
 import { verifyPhoneFileFlow } from "./browser-mobile.mjs";
 import { verifyPairFiles } from "./browser-pair-files.mjs";
 import { verifyPreviousCandidate } from "./browser-previous-candidate.mjs";
+import { verifyRevisionImpact } from "./browser-revision-impact.mjs";
 
 const { chromium, devices, webkit } = createRequire(import.meta.url)("playwright");
 const docs = resolve(fileURLToPath(new URL("../docs/", import.meta.url)));
@@ -421,6 +422,7 @@ try {
   await verifyDirectionShare(browser, devices["Pixel 7"], phoneUrl);
   await verifyPairFiles(browser, devices["Pixel 7"], phoneUrl);
   await verifyPreviousCandidate(browser, devices["Pixel 7"], phoneUrl);
+  await verifyRevisionImpact(browser, devices["Pixel 7"], phoneUrl);
   await verifySwap(browser, devices["Pixel 7"], phoneUrl);
   await verifyIdMatch(browser, devices["Pixel 7"], phoneUrl);
   await verifyFileCompletionHook(browser, devices["Pixel 7"], phoneUrl);
@@ -448,6 +450,7 @@ try {
       await verifyDirectionShare(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyPairFiles(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyPreviousCandidate(webkitBrowser, devices["iPhone 13"], phoneUrl);
+      await verifyRevisionImpact(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifySwap(webkitBrowser, devices["iPhone 13"], new URL("../docs/compare.html?lang=en", import.meta.url).href);
       await verifyIdMatch(webkitBrowser, devices["iPhone 13"], new URL("../docs/compare.html?lang=ko", import.meta.url).href);
       await verifyFileCompletionHook(webkitBrowser, devices["iPhone 13"], phoneUrl);

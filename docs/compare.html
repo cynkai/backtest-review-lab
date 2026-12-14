@@ -10,7 +10,7 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=15">
+  <link rel="stylesheet" href="compare.css?v=16">
   <link rel="stylesheet" href="compare-share.css?v=9">
   <script defer src="ledger-core.js?v=7"></script>
   <script defer src="column-settings.js?v=3"></script>
@@ -19,7 +19,7 @@
   <script defer src="result-link.js?v=2"></script>
   <script defer src="compare-share.js?v=15"></script>
   <script defer src="pilot-metrics.js?v=3"></script>
-  <script defer src="compare-app.js?v=24"></script>
+  <script defer src="compare-app.js?v=25"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -210,6 +210,49 @@
           <p class="ledger-error" id="previous-error" role="alert" data-label="previousUnavailable" hidden>The browser couldn’t restore the file. Use the candidate file picker to reopen it.</p>
         </div>
       </section>
+      <details id="revision-impact" class="evidence" hidden>
+        <summary><span data-label="revisionTitle">Trades by revision</span><strong id="revision-delta"></strong></summary>
+        <p id="revision-pair">
+          <span><span class="fine" data-label="previousRun">Previous</span> <bdi id="revision-from"></bdi></span>
+          <span><span class="fine" data-label="currentRun">Current</span> <bdi id="revision-to"></bdi></span>
+        </p>
+        <p class="fine" data-label="revisionScope">Current net minus previous net. Shares and reports compare the current run with the baseline.</p>
+        <p id="revision-warning" data-label="revisionWarning" hidden>No trade IDs match between revisions. Check the ID columns before interpreting added and removed trades.</p>
+        <p id="revision-order" data-label="orderNote" hidden>The same trades closed in a different order. Each trade earned the same net amount, but the maximum drawdown changed.</p>
+        <div id="revision-groups" role="group" aria-labelledby="revision-filter-help">
+          <button type="button" data-kind="added" aria-pressed="false" aria-controls="revision-table"><span data-label="added">Added</span> <span class="group-count"></span><strong></strong></button>
+          <button type="button" data-kind="removed" aria-pressed="false" aria-controls="revision-table"><span data-label="removed">Removed</span> <span class="group-count"></span><strong></strong></button>
+          <button type="button" data-kind="matched" aria-pressed="false" aria-controls="revision-table"><span data-label="matched">In both</span> <span class="group-count"></span><strong></strong></button>
+        </div>
+        <p class="fine" id="revision-filter-help" data-label="revisionFilter">Tap a group to filter or clear it. Counts include trades with zero impact.</p>
+        <div id="revision-controls" class="trade-controls">
+          <div>
+            <label for="revision-search" data-label="searchId">Search trade ID (case-sensitive)</label>
+            <input id="revision-search" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-controls="revision-table">
+          </div>
+        </div>
+        <div class="contributor-pages">
+          <div role="status" aria-atomic="true">
+            <span id="revision-count" class="fine"></span>
+            <span class="trade-subtotal" hidden><span data-label="filteredImpact">Total impact</span> <strong id="revision-subtotal"></strong></span>
+          </div>
+          <div id="revision-navigation" class="trade-navigation" hidden>
+            <button class="action secondary" type="button" id="revision-prev" aria-controls="revision-table" data-label="previousPage" disabled>Previous</button>
+            <button class="action secondary" type="button" id="revision-next" aria-controls="revision-table" data-label="nextPage" disabled>Next</button>
+          </div>
+        </div>
+        <table class="trade-table" id="revision-table" role="table" aria-describedby="revision-note" aria-label="Trades between revisions">
+          <thead role="rowgroup"><tr role="row">
+            <th scope="col" role="columnheader" data-label="idColumn">Trade ID</th>
+            <th scope="col" role="columnheader" data-label="group">Group</th>
+            <th scope="col" role="columnheader" data-label="previousNet">Previous net</th>
+            <th scope="col" role="columnheader" data-label="currentNet">Current net</th>
+            <th scope="col" role="columnheader" data-label="impact">Impact</th>
+          </tr></thead>
+          <tbody id="revision-rows" class="trade-rows" role="rowgroup"></tbody>
+        </table>
+        <p id="revision-note" class="fine trade-note" data-label="contributorNote">Largest absolute impact first. A dash (—) means the trade is absent from that run.</p>
+      </details>
       <section id="compare-id-review" aria-labelledby="match-title" hidden>
         <h3 id="match-title"></h3>
         <p id="match-explain"></p>
@@ -258,11 +301,12 @@
             <tbody id="totals-rows"></tbody>
           </table>
           <p class="fine" data-label="ddNote">Drawdown follows each run’s closing order, starting from zero.</p>
+          <p id="comparison-order" data-label="orderNote" hidden>The same trades closed in a different order. Each trade earned the same net amount, but the maximum drawdown changed.</p>
         </section>
       </div>
       <details id="compare-contributors" class="evidence">
         <summary data-label="contributors">Inspect individual trades</summary>
-        <div id="contributor-controls">
+        <div id="contributor-controls" class="trade-controls">
           <div>
             <label for="contributor-search" data-label="searchId">Search trade ID (case-sensitive)</label>
             <input id="contributor-search" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-controls="contributor-table">
@@ -278,13 +322,16 @@
           </div>
         </div>
         <div class="contributor-pages">
-          <p id="contributor-count" class="fine" role="status" aria-atomic="true"></p>
-          <div id="contributor-navigation" hidden>
+          <div role="status" aria-atomic="true">
+            <span id="contributor-count" class="fine"></span>
+            <span class="trade-subtotal" hidden><span data-label="filteredImpact">Total impact</span> <strong id="contributor-subtotal"></strong></span>
+          </div>
+          <div id="contributor-navigation" class="trade-navigation" hidden>
             <button class="action secondary" type="button" id="contributor-prev" aria-controls="contributor-table" data-label="previousPage" disabled>Previous</button>
             <button class="action secondary" type="button" id="contributor-next" aria-controls="contributor-table" data-label="nextPage" disabled>Next</button>
           </div>
         </div>
-        <table id="contributor-table" role="table" aria-describedby="contributor-note" aria-label="Individual trades">
+        <table id="contributor-table" class="trade-table" role="table" aria-describedby="contributor-note" aria-label="Individual trades">
           <thead role="rowgroup"><tr role="row">
             <th scope="col" role="columnheader" data-label="idColumn">Trade ID</th>
             <th scope="col" role="columnheader" data-label="group">Group</th>
@@ -292,9 +339,9 @@
             <th scope="col" role="columnheader" data-label="candidateNet">Candidate net</th>
             <th scope="col" role="columnheader" data-label="impact">Impact</th>
           </tr></thead>
-          <tbody id="contributor-rows" role="rowgroup"></tbody>
+          <tbody id="contributor-rows" class="trade-rows" role="rowgroup"></tbody>
         </table>
-        <p id="contributor-note" class="fine" data-label="contributorNote">Largest absolute impact first. A dash (—) means the trade is absent from that run.</p>
+        <p id="contributor-note" class="fine trade-note" data-label="contributorNote">Largest absolute impact first. A dash (—) means the trade is absent from that run.</p>
       </details>
       <section id="compare-share" hidden></section>
       <div class="compare-report-line">

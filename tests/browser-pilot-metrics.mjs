@@ -225,11 +225,18 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     assert.equal(await forwarder.locator("#share-link-open, #share-kakao-copy, #share-kakao-native").count(), 0);
     await forwarder.locator("#compare-pair-submit").click();
     assert.equal(await forwarder.locator("[data-net-delta]").innerText(), "-5.00");
+    await forwarder.locator("#revision-impact > summary").click();
+    await forwarder.locator('#revision-groups [data-kind="matched"]').click();
+    await forwarder.locator("#revision-search").fill("PRIVATE_TRADE");
+    assert.equal(await forwarder.locator("#revision-delta").innerText(), "-25.00");
+    assert.equal(await forwarder.locator("#revision-subtotal").innerText(), "-28.00");
     const relayLink = await exportedKakao(true);
     assert.equal(relayLink.hash, "#v2.counts.down.1.2.end", "only the revised comparison reaches the next reader");
     assert.deepEqual(await forwarder.locator("#previous-totals [data-metric=net] td").allTextContents(), ["29.00", "4.00"]);
     for (const expected of [firstRelay, relayLink]) {
       await forwarder.locator("#previous-restore").click();
+      assert.equal(await forwarder.locator("#revision-search").inputValue(), "");
+      assert.equal(await forwarder.locator("#revision-rows tr").count(), 0);
       assert.equal(await forwarder.locator("#share-kakao-copy").count(), 0);
       assert.equal(await forwarder.locator("#compare-report").getAttribute("href"), null);
       await forwarder.locator("#compare-pair-submit").click();

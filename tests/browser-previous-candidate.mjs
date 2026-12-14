@@ -22,6 +22,8 @@ export async function verifyPreviousCandidate(browser, device, compareUrl) {
     const previous = page.locator("#compare-previous");
     const restore = page.locator("#previous-restore");
     const submit = page.locator("#compare-pair-submit");
+    const inspect = page.locator("#revision-impact > summary");
+    const impact = page.locator("#revision-subtotal");
     const totals = metric => page.locator("#previous-totals [data-metric=" + metric + "] td").allTextContents();
     async function assertForgotten(reason) {
       assert(await previous.isHidden(), reason);
@@ -60,9 +62,16 @@ export async function verifyPreviousCandidate(browser, device, compareUrl) {
     assert.deepEqual(await totals("net"), ["15.00", "7.00"]);
     assert.deepEqual(await totals("drawdown"), ["4.00", "0.00"]);
     assert.deepEqual(await totals("count"), ["2", "1"]);
+    await inspect.tap();
+    await impact.waitFor();
+    assert.equal(await impact.innerText(), "-8.00");
+    assert.deepEqual(await page.locator("#revision-rows tr:first-child td").allTextContents().then(cells => cells.slice(1)),
+      ["19.00", "7.00", "-12.00"], "the earlier revision retains its alternate gross column");
+    await page.locator("#revision-search").fill("A");
     assert.match(await restore.innerText(), /[가-힣]/);
     await page.locator("#compare-en").tap();
     assert.match(await restore.innerText(), /[a-z]/i);
+    assert.equal(await impact.innerText(), "-12.00");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator("#candidate-file").evaluate(input => Object.defineProperty(input, "files", {
       configurable: true, get: Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "files").get,
@@ -70,6 +79,7 @@ export async function verifyPreviousCandidate(browser, device, compareUrl) {
     }));
     await restore.tap();
     assert(await page.locator("#previous-error").isVisible());
+    assert.equal(await impact.innerText(), "-12.00", "rejected restore keeps the filtered view");
     assert.equal(await page.locator("#candidate-text").inputValue(), second.buffer.toString());
     assert.equal(await page.locator("[data-net-delta]").innerText(), "-3.00");
     await page.locator("#candidate-file").evaluate(input => delete input.files);
@@ -127,6 +137,9 @@ export async function verifyPreviousCandidate(browser, device, compareUrl) {
     await replace(second);
     await submit.tap();
     assert.deepEqual(await totals("net"), ["18.00", "7.00"]);
+    await inspect.tap();
+    await impact.waitFor();
+    assert.equal(await impact.innerText(), "-11.00", "use the corrected draft in the previous revision");
     await restore.tap();
     assert.equal(await page.locator("#candidate-file").evaluate(el => el.files.length), 0);
     assert.equal(await page.locator("#candidate-text").inputValue(), broken.replace("?", "19"));
@@ -141,6 +154,15 @@ export async function verifyPreviousCandidate(browser, device, compareUrl) {
     assert(await page.locator("#compare-results").isHidden());
     await page.locator("#compare-clear").tap();
     await assertForgotten("clearing a repaired run removes the previous file");
+    await choosePairFiles(page, [base, second]);
+    await submit.tap();
+    await replace(file("unrelated.csv", "trade_id,gross,fees\nZ,8,1\n"));
+    await submit.tap();
+    await inspect.tap();
+    await page.locator("#revision-warning").waitFor();
+    assert.equal(await impact.innerText(), "0.00");
+    assert.equal(await page.locator("#revision-rows tr").count(), 2, "equal totals with unrelated IDs");
+    assert(await page.locator("#revision-order").isHidden());
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     console.log("PASS previous candidate: same filename, column mapping, round trip, failed and delayed reads, scoped clearing");

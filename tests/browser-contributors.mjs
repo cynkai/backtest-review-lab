@@ -27,6 +27,7 @@ export async function verifyContributors(page, url) {
   const prev = page.locator("#contributor-prev");
   const next = page.locator("#contributor-next");
   const count = page.locator("#contributor-count");
+  const subtotal = page.locator("#contributor-subtotal");
   const table = page.locator("#contributor-rows");
   const ids = () => table.locator('th[scope="row"]').allTextContents();
   const inspect = page.locator("#compare-contributors > summary");
@@ -58,6 +59,7 @@ export async function verifyContributors(page, url) {
     await next.click();
     assert.deepEqual(await ids(), [numbered[0], added, removed, matched, otherCase]);
     assert.match(await count.innerText(), /21–25/);
+    assert.equal(await subtotal.innerText(), "+231.06", "all three pages contribute to the subtotal");
     assert.equal(await next.isDisabled(), true);
     await prev.click();
     assert.deepEqual(await ids(), largestFirst.slice(10, 20));
@@ -73,6 +75,7 @@ export async function verifyContributors(page, url) {
     assert.equal(await kind.inputValue(), "matched");
     assert.deepEqual(await ids(), largestFirst.slice(10, 20));
     assert.match(await count.innerText(), /11–20/);
+    assert.equal(await subtotal.innerText(), "+231.00");
 
     const address = page.url();
     const reportUrl = await report.getAttribute("href");
@@ -82,6 +85,7 @@ export async function verifyContributors(page, url) {
     await kind.selectOption("");
     await search.fill(literal);
     assert.deepEqual(await ids(), [added, removed, matched]);
+    assert.equal(await subtotal.innerText(), "-0.54");
     assert.equal(await table.locator("b").count(), 0);
     for (const [group, id, amounts] of [
       ["added", added, ["—", "0.81", "+0.81"]],
