@@ -28,6 +28,7 @@ import { verifyRevisionImpact } from "./browser-revision-impact.mjs";
 import { verifyFeeImpact } from "./browser-fee-impact.mjs";
 import { verifyDrawdown } from "./browser-drawdown.mjs";
 import { verifyPeriods } from "./browser-periods.mjs";
+import { verifyFollow } from "./browser-follow.mjs";
 
 const { chromium, devices, webkit } = createRequire(import.meta.url)("playwright");
 const docs = resolve(fileURLToPath(new URL("../docs/", import.meta.url)));
@@ -429,6 +430,7 @@ try {
   await verifyFeeImpact(browser, devices["Pixel 7"], phoneUrl);
   await verifyDrawdown(browser, devices["Pixel 7"], phoneUrl);
   await verifyPeriods(browser, devices["Pixel 7"], phoneUrl);
+  await verifyFollow(browser, devices["Pixel 7"], phoneUrl);
   await verifySwap(browser, devices["Pixel 7"], phoneUrl);
   await verifyIdMatch(browser, devices["Pixel 7"], phoneUrl);
   await verifyFileCompletionHook(browser, devices["Pixel 7"], phoneUrl);
@@ -460,6 +462,7 @@ try {
       await verifyFeeImpact(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyDrawdown(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyPeriods(webkitBrowser, devices["iPhone 13"], phoneUrl);
+      await verifyFollow(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifySwap(webkitBrowser, devices["iPhone 13"], new URL("../docs/compare.html?lang=en", import.meta.url).href);
       await verifyIdMatch(webkitBrowser, devices["iPhone 13"], new URL("../docs/compare.html?lang=ko", import.meta.url).href);
       await verifyFileCompletionHook(webkitBrowser, devices["iPhone 13"], phoneUrl);

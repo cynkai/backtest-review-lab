@@ -87,6 +87,30 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
       }
     }
 
+    await page.goto(compareUrl + "&example=follow&share=direction#follow-review");
+    await page.locator("#follow-review").waitFor();
+    assert.equal(await page.locator("#follow-impact").innerText(), "+17.00");
+    assert.equal(await page.locator("[data-net-delta]").innerText(), "-11.00");
+    assert.equal(new URL(await page.locator("#share-link-open").getAttribute("href")).hash, "#v2.counts.down.7.7.end");
+    const followFiles = await page.locator("#baseline-text, #candidate-text").evaluateAll(fields => fields.map(field => field.value));
+    await page.locator("#previous-restore").tap();
+    await page.locator("#compare-pair-submit").tap();
+    followFiles.push(await page.locator("#candidate-text").inputValue());
+    assert.equal(new Set(followFiles).size, 3);
+    assert.deepEqual(await calls(), [], "following a practice decline across revisions stays out of completion counts");
+    await page.locator("#follow-start-own").tap();
+    await page.waitForURL(compareUrl + "&share=direction");
+    assert(await page.locator("#follow-review").isHidden());
+    assert.equal(await page.locator("#baseline-text").inputValue(), "");
+    assert.equal(await page.locator("#candidate-text").inputValue(), "");
+    for (const [index, contents] of followFiles.entries()) {
+      await load(index ? "candidate" : "baseline", contents, "renamed-follow.csv");
+      await load(index ? "baseline" : "candidate", csv);
+      await submit();
+      assert(await page.locator("#compare-results").isVisible());
+      assert.deepEqual(await calls(), [], "renamed baseline and both revisions remain practice files");
+    }
+
     await page.goto(compareUrl + "&share=direction&example=fees#compare-contributors");
     await page.locator("#contributor-subtotal").waitFor();
     assert.equal(await page.locator("#contributor-subtotal").innerText(), "-20.00");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import "../docs/ledger-core.js";
 
-const { compareRuns, review } = globalThis.LEDGER_AUDIT;
+const { compareRuns, compareDecline, review } = globalThis.LEDGER_AUDIT;
 const header = "trade_id,gross,fees\n";
 const withKept = "trade_id,gross,fees,kept\n";
 const details = { includeTrades: true };
@@ -148,6 +148,44 @@ assert.deepEqual(empty.candidate, zero);
 assert.deepEqual(empty.trades, []);
 const origin = { ids: [null], equity: [0], fees: [0], peak: null, trough: null, recovery: null, periods: [] };
 assert.deepEqual(empty.paths, { baseline: origin, candidate: origin });
+
+// Follow an earlier decline even though the deepest loss occurs later.
+const follow = compareRuns(
+  header + "A,31,1\nB,-11,1\nC,5,1\nD,-6,1\nE,21,1\nF,-15,1\nG,18,1",
+  header + "A,31,1\nD,-2,1\nX,-19,1\nC,6,1\nE,21,1\nF,-15,1\nG,18,1", trace);
+const { baseline: source, candidate: target } = follow.paths;
+assert.deepEqual([follow.baseline.drawdown, follow.candidate.drawdown, follow.netDelta], [1600, 2300, -300]);
+assert.deepEqual(compareDecline(source, source.periods[0], target), {
+  rows: [
+    { id: "B", beforeIndex: 2, afterIndex: null, before: -1200, after: null, impact: 1200 },
+    { id: "C", beforeIndex: 3, afterIndex: 4, before: 400, after: 500, impact: 100 },
+    { id: "D", beforeIndex: 4, afterIndex: 2, before: -700, after: -300, impact: 400 }
+  ],
+  outside: [{ id: "X", beforeIndex: null, afterIndex: 3, before: null, after: -2000, impact: -2000 }],
+  matchedCount: 2, missingCount: 1, matchedImpact: 500, missingImpact: 1200,
+  selectedBefore: -1500, selectedAfter: 200, impact: 1700, outsideImpact: -2000, totalImpact: -300
+});
+for (const foreign of [undefined, target.periods[0], { ...source.periods[0] }]) {
+  assert.throws(() => compareDecline(source, foreign, target), { code: "period" });
+}
+
+const filtered = compareRuns(
+  withKept + "p,3,0,1\nA,-2,1,1\nzero,1,1,1\n__proto__,1,0,1\nskip,-55,0,0\nb,-2,1,1\nout,3,0,1",
+  withKept + "out,2,0,1\na,-1,0,1\nb,-2,0,1\nzero,3,3,1\nA,10,0,0\n__proto__,1,0,1\nskip,1,0,1", trace).paths;
+const selection = compareDecline(filtered.baseline, filtered.baseline.periods[0], filtered.candidate);
+assert.deepEqual(selection.rows.map(t => [t.id, t.beforeIndex, t.afterIndex, t.before, t.after, t.impact]), [
+  ["A", 2, null, -300, null, 300], ["zero", 3, 4, 0, 0, 0],
+  ["__proto__", 4, 5, 100, 100, 0], ["b", 5, 3, -300, -200, 100]
+]);
+assert.deepEqual(selection.outside.map(t => [t.id, t.impact]), [["p", -300], ["a", -100], ["out", -100], ["skip", 100]]);
+assert.deepEqual([selection.matchedCount, selection.missingCount, selection.impact, selection.outsideImpact], [3, 1, 400, -400]);
+const absent = compareDecline(filtered.baseline, filtered.baseline.periods[0], origin);
+assert.deepEqual([absent.matchedCount, absent.missingCount, absent.selectedAfter, absent.missingImpact], [0, 4, 0, 500]);
+assert.ok(absent.rows.every(row => row.after === null && row.afterIndex === null));
+const sameTrades = compareDecline(reordered.paths.candidate, reordered.paths.candidate.periods[0], reordered.paths.baseline);
+assert.deepEqual(sameTrades.rows.map(t => [t.id, t.afterIndex, t.impact]), [["a", 1, 0], ["c", 3, 0]]);
+assert.deepEqual(sameTrades.outside, []);
+
 const removal = compareRuns(header + "a,-0.15,0.05\nb,0,0", header, details);
 assert.deepEqual(removal.attribution.removed, { count: 2, impact: 20 });
 assert.equal(removal.trades.length, 1);
@@ -206,6 +244,12 @@ assert.equal(atLimit.trades.length, 10_000);
 assert.equal(atLimit.trades.reduce((sum, trade) => sum + trade.impact, 0), atLimit.netDelta);
 assert.equal(atLimit.breakdown.gross.attribution.removed.impact, 1_000_000_000_000_000);
 assert.equal(atLimit.breakdown.fees.attribution.removed.impact, 1_000_000_000_000_000);
+const gains = compareRuns(header, limitCsv.replaceAll("-1000000000,1000000000", "1000000000,0"), trace).paths.candidate;
+const extreme = compareDecline(atLimit.paths.baseline, atLimit.paths.baseline.periods[0], gains);
+assert.equal(extreme.rows.length, 10_000);
+assert.equal(extreme.matchedImpact, 3_000_000_000_000_000);
+assert.equal(extreme.totalImpact, extreme.matchedImpact);
+assert.equal(extreme.outside.length, 0);
 rejects(limitCsv + "last,0,0", "tooMany", 10_002);
 
 const alternating = header + Array.from({ length: 10_000 }, (_, i) => i + (i % 2 ? ",1,0" : ",0,1")).join("\n");

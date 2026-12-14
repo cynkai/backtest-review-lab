@@ -406,6 +406,50 @@
     return a.id < b.id ? -1 : 1;
   }
 
+  function compareDecline(source, period, target) {
+    if (!source?.periods?.includes(period)) fail("period", "Select a drawdown period from the source run.");
+    const positions = new Map();
+    for (let i = 1; i < target.ids.length; i++) positions.set(target.ids[i], i);
+    const rows = [], outside = [];
+    let matchedCount = 0, matchedImpact = 0, missingImpact = 0;
+    let selectedBefore = 0, selectedAfter = 0, outsideImpact = 0;
+
+    function recordChange(id, beforeIndex, afterIndex) {
+      const before = beforeIndex === null ? null : source.equity[beforeIndex] - source.equity[beforeIndex - 1];
+      const after = afterIndex === null ? null : target.equity[afterIndex] - target.equity[afterIndex - 1];
+      const impact = (after ?? 0) - (before ?? 0);
+      const row = { id, beforeIndex, afterIndex, before, after, impact };
+      // Only source closes after the high through the low define the selection.
+      if (beforeIndex !== null && beforeIndex > period.peak && beforeIndex <= period.trough) {
+        rows.push(row);
+        selectedBefore += before;
+        if (afterIndex === null) {
+          missingImpact += impact;
+        } else {
+          selectedAfter += after;
+          matchedCount++;
+          matchedImpact += impact;
+        }
+      } else if (impact !== 0) {
+        outside.push(row);
+        outsideImpact += impact;
+      }
+    }
+
+    for (let i = 1; i < source.ids.length; i++) {
+      const id = source.ids[i];
+      recordChange(id, i, positions.get(id) ?? null);
+      positions.delete(id);
+    }
+    for (const [id, index] of positions) recordChange(id, null, index);
+    outside.sort(byImpact);
+    const impact = selectedAfter - selectedBefore;
+    return {
+      rows, outside, matchedCount, missingCount: rows.length - matchedCount, matchedImpact, missingImpact,
+      selectedBefore, selectedAfter, impact, outsideImpact, totalImpact: impact + outsideImpact
+    };
+  }
+
   function compareRuns(baselineCsv, candidateCsv, {
     includeTrades = false, includeBreakdown = false, includePaths = false, columns = {}
   } = {}) {
@@ -455,5 +499,5 @@
     return result;
   }
 
-  globalThis.LEDGER_AUDIT = { review, compareRuns, inspectColumns, headerLineOptions, headerOffset, cellValue, replaceCell };
+  globalThis.LEDGER_AUDIT = { review, compareRuns, compareDecline, inspectColumns, headerLineOptions, headerOffset, cellValue, replaceCell };
 })();
