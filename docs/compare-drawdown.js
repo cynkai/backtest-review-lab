@@ -311,5 +311,10 @@
   });
   new ResizeObserver(draw).observe(plot);
   dark.addEventListener("change", draw);
-  globalThis.COMPARE_DRAWDOWN = {render, open};
+  function inspect(run, index, breakdown = false) {
+    select(run, index);
+    open(breakdown ? "decline" : undefined);
+  }
+
+  globalThis.COMPARE_DRAWDOWN = {render, open, inspect, selection: () => ({side, period})};
 })();
