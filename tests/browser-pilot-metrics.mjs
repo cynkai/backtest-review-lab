@@ -236,11 +236,16 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     await forwarder.locator('#revision-groups [data-kind="added"]').click();
     assert.equal(await forwarder.locator("#revision-subtotal").innerText(), "-1.00");
     await forwarder.locator("#revision-search").fill("PRIVATE_NEW");
+    await forwarder.locator("#drawdown-review summary").click();
+    await forwarder.locator('#drawdown-runs [data-run="previous"]').click();
+    assert.equal(await forwarder.locator("#drawdown-equity").innerText(), "29.00");
+    assert.equal(await forwarder.locator("#drawdown-id").innerText(), "PRIVATE_TRADE");
     const relayLink = await exportedKakao(true);
     assert.equal(relayLink.hash, "#v2.counts.down.1.2.end", "only the revised comparison reaches the next reader");
     assert.deepEqual(await forwarder.locator("#previous-totals [data-metric=net] td").allTextContents(), ["29.00", "4.00"]);
     for (const expected of [firstRelay, relayLink]) {
       await forwarder.locator("#previous-restore").click();
+      assert.equal(await forwarder.locator("#drawdown-id").textContent(), "");
       assert.equal(await forwarder.locator("#revision-search").inputValue(), "");
       assert.equal(await forwarder.locator("#revision-rows tr").count(), 0);
       assert.equal(await forwarder.locator("#share-kakao-copy").count(), 0);

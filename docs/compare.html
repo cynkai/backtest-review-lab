@@ -10,16 +10,18 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=17">
+  <link rel="stylesheet" href="compare.css?v=18">
+  <link rel="stylesheet" href="compare-drawdown.css?v=1">
   <link rel="stylesheet" href="compare-share.css?v=9">
-  <script defer src="ledger-core.js?v=8"></script>
+  <script defer src="ledger-core.js?v=9"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=2"></script>
   <script defer src="ledger-report.js?v=3"></script>
   <script defer src="result-link.js?v=2"></script>
   <script defer src="compare-share.js?v=15"></script>
   <script defer src="pilot-metrics.js?v=3"></script>
-  <script defer src="compare-app.js?v=26"></script>
+  <script defer src="compare-drawdown.js?v=1"></script>
+  <script defer src="compare-app.js?v=27"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -152,6 +154,7 @@
         <p><a id="ids-example" data-label="idExample" href="compare.html?lang=en&amp;example=ids" target="_blank" rel="noopener">Practice matching trade IDs across exports</a></p>
         <p><a id="revisions-example" data-label="revisionExample" href="compare.html?lang=en&amp;example=revisions" target="_blank" rel="noopener noreferrer">Try two revisions against one baseline</a></p>
         <p><a id="fees-example" data-label="feeExample" href="compare.html?lang=en&amp;example=fees#compare-contributors" target="_blank" rel="noopener noreferrer">See how fees can offset a gain</a></p>
+        <p><a id="drawdown-example" data-label="drawdownExample" href="compare.html?lang=en&amp;example=drawdown#drawdown-review" target="_blank" rel="noopener noreferrer">See why closing order changes drawdown</a></p>
         <p id="korean-example-help" data-label="koreanExampleHelp" data-offline-label="offlineKoreanExampleHelp">Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&amp;L falls from 39.00 to 34.00 (−5.00).</p>
         <div class="compare-links" data-example-downloads>
           <a class="ledger-sample" id="korean-baseline-download" href="examples/korean-baseline.csv" download="korean-baseline.csv" type="text/csv" data-label="koreanBaseDownload">Korean baseline CSV (CP949)</a>
@@ -187,6 +190,10 @@
       <div id="fee-insight" hidden>
         <p id="fee-insight-text"></p>
         <button type="button" class="action secondary" id="inspect-fees" data-label="inspectFees" aria-controls="compare-contributors">Inspect fees</button>
+      </div>
+      <div id="drawdown-insight" hidden>
+        <p id="drawdown-insight-text"></p>
+        <button type="button" class="action secondary" id="inspect-drawdown" data-label="traceDrawdown" aria-controls="drawdown-review">Trace the drawdown</button>
       </div>
       <div id="compare-run-files" hidden>
         <p id="compare-same-files" data-label="sameFiles" hidden>Both files have the same contents. Check whether you picked the same export twice.</p>
@@ -319,6 +326,55 @@
           <p id="comparison-order" data-label="orderNote" hidden>The same trades closed in a different order. Each trade earned the same net amount, but the maximum drawdown changed.</p>
         </section>
       </div>
+      <details id="drawdown-review" class="evidence">
+        <summary>
+          <span id="drawdown-title" data-label="traceDrawdown">Trace the drawdown</span>
+          <span class="fine" id="drawdown-comparison"></span>
+        </summary>
+        <div id="drawdown-runs" role="group" aria-labelledby="drawdown-title">
+          <button type="button" data-run="baseline" aria-pressed="false"><span data-label="baseline">Baseline</span><strong></strong></button>
+          <button type="button" data-run="previous" aria-pressed="false" hidden><span data-label="previousRun">Previous</span><strong></strong></button>
+          <button type="button" data-run="candidate" aria-pressed="true"><span data-label="candidate">Candidate</span><strong></strong></button>
+        </div>
+        <div class="drawdown-body">
+          <div>
+            <div class="drawdown-caption fine">
+              <span data-label="cumulative">Cumulative net P&amp;L</span>
+              <bdi id="drawdown-name"></bdi>
+            </div>
+            <canvas id="drawdown-chart" aria-hidden="true"></canvas>
+            <div id="drawdown-steps">
+              <button type="button" id="drawdown-back" aria-controls="drawdown-position">←</button>
+              <input type="range" id="drawdown-position" min="0" max="0" step="1" value="0" autocomplete="off">
+              <button type="button" id="drawdown-next" aria-controls="drawdown-position">→</button>
+            </div>
+          </div>
+          <div class="drawdown-detail">
+            <div id="drawdown-points" role="group" aria-labelledby="drawdown-title">
+              <button type="button" id="drawdown-peak"><span data-label="ddPeak">Peak</span><bdi></bdi></button>
+              <button type="button" id="drawdown-trough"><span data-label="ddTrough">Low</span><bdi></bdi></button>
+              <button type="button" id="drawdown-recovery"><span></span><bdi></bdi></button>
+            </div>
+            <div id="drawdown-readout" role="status" aria-atomic="true">
+              <p><span class="fine" id="drawdown-number"></span> <bdi id="drawdown-id"></bdi></p>
+              <dl>
+                <div><dt data-label="tradeNet">Trade net</dt><dd id="drawdown-trade"></dd></div>
+                <div><dt data-label="cumulative">Cumulative net P&amp;L</dt><dd id="drawdown-equity"></dd></div>
+                <div><dt data-label="currentDepth">Drawdown</dt><dd id="drawdown-depth"></dd></div>
+              </dl>
+            </div>
+            <p id="drawdown-status"></p>
+            <div id="drawdown-peers" role="group" aria-labelledby="drawdown-same">
+              <span id="drawdown-same" class="fine" data-label="sameId">Same trade ID</span>
+              <button class="action secondary" type="button" data-peer="baseline" hidden></button>
+              <button class="action secondary" type="button" data-peer="previous" hidden></button>
+              <button class="action secondary" type="button" data-peer="candidate" hidden></button>
+            </div>
+          </div>
+        </div>
+        <p class="fine" data-label="drawdownGuide">Only included trades count. Select a point or use the slider to follow closing order.</p>
+        <a class="action secondary" id="drawdown-start-own" href="compare.html?lang=en" data-label="startOwn" hidden>Compare my own files</a>
+      </details>
       <details id="compare-contributors" class="evidence">
         <summary data-label="contributors">Trade P&amp;L and fees</summary>
         <div id="contributor-metrics" class="trade-metrics" role="group" aria-labelledby="contributor-metric-label">

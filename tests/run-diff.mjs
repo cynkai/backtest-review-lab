@@ -64,17 +64,55 @@ assert.deepEqual(savings.breakdown.fees.trades, [
 assert.equal(savings.netDelta, 11);
 assert.deepEqual(savings.breakdown.fees.attribution.matched, { count: 2, impact: 12 });
 
-const reordered = compareRuns(header + "a,-2,0\nb,5,0\nc,-3,0", header + "a,-2,0\nc,-3,0\nb,5,0", details);
+const trace = { includePaths: true };
+const { paths, ...untraced } = compareRuns(base, changed, trace);
+assert.deepEqual(untraced, summary);
+assert.deepEqual(paths.baseline, {
+  ids: [null, "a", "b", "c", "d"], equity: [0, 1000, 3000, 2500, 2900], peak: 2, trough: 3, recovery: null
+});
+assert.deepEqual(paths.candidate, {
+  ids: [null, "a", "c", "d", "e"], equity: [0, 700, 200, 600, 1400], peak: 1, trough: 2, recovery: 4
+});
+const mappedTrace = compareRuns(mapped, header + "F,0,0\nG,1,1", { ...trace, columns: { baseline: mappedColumns } });
+assert.deepEqual(mappedTrace.paths.baseline, {
+  ids: [null, "A", "C"], equity: [0, 100013, 100013], peak: null, trough: null, recovery: null
+});
+assert.deepEqual(mappedTrace.paths.candidate, {
+  ids: [null, "F", "G"], equity: [0, 0, 0], peak: null, trough: null, recovery: null
+});
+
+// The first tied trough belongs to the latest high before it, even if both levels recur.
+const tied = header + "A,5,0\nB,1,1\nC,-2,0\nD,0,0\nE,2,0\nF,-2,0\nG,2,0";
+const deeper = header + "A,2,0\nB,-1,0\nC,1,0\nD,-1,0\nE,-4,0\nF,4,0\nG,1,0\nH,2,0";
+const episodes = compareRuns(tied, deeper, trace).paths;
+assert.deepEqual(episodes.baseline, {
+  ids: [null, "A", "B", "C", "D", "E", "F", "G"], equity: [0, 500, 500, 300, 300, 500, 300, 500],
+  peak: 2, trough: 3, recovery: 5
+});
+assert.deepEqual(episodes.candidate, {
+  ids: [null, "A", "B", "C", "D", "E", "F", "G", "H"], equity: [0, 200, 100, 200, 100, -300, 100, 200, 400],
+  peak: 3, trough: 5, recovery: 7
+});
+
+const reordered = compareRuns(header + "a,-2,0\nb,5,0\nc,-3,0", header + "a,-2,0\nc,-3,0\nb,5,0", { ...details, ...trace });
 assert.equal(reordered.baseline.drawdown, 300);
 assert.equal(reordered.candidate.drawdown, 500);
 assert.equal(reordered.netDelta, 0);
 assert.deepEqual(reordered.attribution.matched, { count: 3, impact: 0 });
 assert.deepEqual(reordered.trades, []);
+assert.deepEqual(reordered.paths.baseline, {
+  ids: [null, "a", "b", "c"], equity: [0, -200, 300, 0], peak: 2, trough: 3, recovery: null
+});
+assert.deepEqual(reordered.paths.candidate, {
+  ids: [null, "a", "c", "b"], equity: [0, -200, -500, 0], peak: 0, trough: 2, recovery: 3
+});
 
-const empty = compareRuns(header, withKept + "a,1,0,0\nb,2,1,0", details);
+const empty = compareRuns(header, withKept + "a,1,0,0\nb,2,1,0", { ...details, ...trace });
 assert.deepEqual(empty.baseline, zero);
 assert.deepEqual(empty.candidate, zero);
 assert.deepEqual(empty.trades, []);
+const origin = { ids: [null], equity: [0], peak: null, trough: null, recovery: null };
+assert.deepEqual(empty.paths, { baseline: origin, candidate: origin });
 const removal = compareRuns(header + "a,-0.15,0.05\nb,0,0", header, details);
 assert.deepEqual(removal.attribution.removed, { count: 2, impact: 20 });
 assert.equal(removal.trades.length, 1);
@@ -89,12 +127,17 @@ const opaqueIds = compareRuns("\uFEFF" + header, header + '1,1,0\n01,1,0\n"two,\
 assert.deepEqual(opaqueIds.trades.map(t => t.id), ["01", "1", "Z", "__proto__", "a", 'two,\r\n"lines"']);
 const marker = "keep-this-ID-private";
 assert.ok(!JSON.stringify(compareRuns(header, header + marker + ",1,0")).includes(marker));
+assert.equal("paths" in offset, false);
+assert.equal("paths" in parts, false);
+assert.equal("paths" in opaqueIds, false);
 assert.equal(review(withKept + "a,2,1,1\na,1,0,0").trades, 2);
 
 function rejects(input, code, line, side = "candidate") {
   const args = side === "baseline" ? [input, header] : [header, input];
-  assert.throws(() => compareRuns(...args), error => error instanceof Error &&
-    error.side === side && error.code === code && error.line === line && !error.message.includes(marker));
+  for (const options of [{}, trace]) {
+    assert.throws(() => compareRuns(...args, options), error => error instanceof Error &&
+      error.side === side && error.code === code && error.line === line && !error.message.includes(marker));
+  }
 }
 rejects(null, "empty", undefined, "baseline");
 rejects("\uFEFF\r\n", "empty");
@@ -112,8 +155,13 @@ rejects(withKept + 'a,1,0,1\n"x\ny",2,1,0\na,1,0,0', "duplicateId", 5, "baseline
 rejects(header + "a".repeat(1_000_001), "tooLarge");
 
 const limitCsv = header + Array.from({ length: 10_000 }, (_, row) => row + ",-1000000000,1000000000\n").join("");
-const atLimit = compareRuns(limitCsv, header, { ...details, ...breakdown });
+const atLimit = compareRuns(limitCsv, header, { ...details, ...breakdown, ...trace });
 assert.equal(atLimit.baseline.drawdown, 2_000_000_000_000_000);
+assert.equal(atLimit.paths.baseline.peak, 0);
+assert.equal(atLimit.paths.baseline.trough, 10_000);
+assert.equal(atLimit.paths.baseline.recovery, null);
+assert.equal(atLimit.paths.baseline.equity.at(-1), -2_000_000_000_000_000);
+assert.equal(atLimit.paths.baseline.ids.at(-1), "9999");
 assert.equal(atLimit.netDelta, 2_000_000_000_000_000);
 assert.equal(atLimit.trades.length, 10_000);
 assert.equal(atLimit.trades.reduce((sum, trade) => sum + trade.impact, 0), atLimit.netDelta);

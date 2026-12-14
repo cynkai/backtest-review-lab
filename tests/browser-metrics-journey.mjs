@@ -58,6 +58,26 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
       assert.deepEqual(await calls(), [], "a downloaded revision stays excluded with a different baseline");
     }
 
+    await page.goto(compareUrl + "&share=direction&example=drawdown#drawdown-review");
+    await page.locator("#drawdown-position").waitFor();
+    assert.equal(await page.locator("#drawdown-id").innerText(), "F");
+    assert.equal(await page.locator("#drawdown-depth").innerText(), "18.00");
+    await page.locator("#drawdown-recovery").tap();
+    assert.equal(await page.locator("#drawdown-id").innerText(), "G");
+    assert.equal(new URL(await page.locator("#share-link-open").getAttribute("href")).hash, "#v2.counts.flat.10.10.end");
+    const drawdownFiles = await page.locator("#baseline-text, #candidate-text").evaluateAll(fields => fields.map(field => field.value));
+    assert.deepEqual(await calls(), [], "inspecting the drawdown example never counts as a completed comparison");
+    await page.locator("#drawdown-start-own").tap();
+    await page.waitForURL(compareUrl + "&share=direction");
+    assert.equal(await page.locator("#candidate-text").inputValue(), "");
+    for (const [index, contents] of drawdownFiles.entries()) {
+      await load(index ? "candidate" : "baseline", contents, "renamed-drawdown.csv");
+      await load(index ? "baseline" : "candidate", csv);
+      await submit();
+      assert(await page.locator("#compare-results").isVisible());
+      assert.deepEqual(await calls(), [], "renamed drawdown examples stay excluded on either side");
+    }
+
     await page.goto(compareUrl + "&share=direction&example=fees#compare-contributors");
     await page.locator("#contributor-subtotal").waitFor();
     assert.equal(await page.locator("#contributor-subtotal").innerText(), "-20.00");

@@ -336,20 +336,34 @@
     return result;
   }
 
-  function readRun(csvText, side, columns) {
+  function readRun(csvText, side, columns, includePath) {
     const ledger = newLedger();
     const byId = new Map();
+    const path = includePath ? { ids: [null], equity: [0], peak: null, trough: null, recovery: null } : null;
     try {
       for (const trade of readTrades(csvText, true, columns)) {
         if (!trade.included) continue;
+        const previousDrawdown = ledger.totals.drawdown;
         record(ledger, trade.gross, trade.fees);
         byId.set(trade.id, trade);
+        if (path) {
+          path.ids.push(trade.id);
+          path.equity.push(ledger.totals.net);
+          // A tie leaves the first occurrence of the deepest drawdown selected.
+          if (ledger.totals.drawdown > previousDrawdown) path.trough = ledger.totals.count;
+        }
       }
     } catch (error) {
       error.side = side;
       throw error;
     }
-    return { totals: ledger.totals, byId };
+    if (path && path.trough !== null) {
+      const level = path.equity[path.trough] + ledger.totals.drawdown;
+      path.peak = path.equity.lastIndexOf(level, path.trough);
+      const recovery = path.equity.findIndex((net, index) => index > path.trough && net >= level);
+      if (recovery !== -1) path.recovery = recovery;
+    }
+    return { totals: ledger.totals, byId, path };
   }
 
   function newAttribution() {
@@ -371,15 +385,18 @@
     return a.id < b.id ? -1 : 1;
   }
 
-  function compareRuns(baselineCsv, candidateCsv, { includeTrades = false, includeBreakdown = false, columns = {} } = {}) {
-    const baseline = readRun(baselineCsv, "baseline", columns.baseline);
-    const candidate = readRun(candidateCsv, "candidate", columns.candidate);
+  function compareRuns(baselineCsv, candidateCsv, {
+    includeTrades = false, includeBreakdown = false, includePaths = false, columns = {}
+  } = {}) {
+    const baseline = readRun(baselineCsv, "baseline", columns.baseline, includePaths);
+    const candidate = readRun(candidateCsv, "candidate", columns.candidate, includePaths);
     const result = {
       baseline: baseline.totals,
       candidate: candidate.totals,
       netDelta: candidate.totals.net - baseline.totals.net,
       attribution: newAttribution()
     };
+    if (includePaths) result.paths = { baseline: baseline.path, candidate: candidate.path };
     if (includeTrades) result.trades = [];
     if (includeBreakdown) {
       result.breakdown = {

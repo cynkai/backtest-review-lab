@@ -87,6 +87,10 @@
       attrNote: "Added trades contribute their candidate net P&L. Removed trades reverse their baseline net P&L. Trades in both runs contribute the difference.",
       summary: "Run totals", winRate: "Win rate", gross: "Gross P&L", fees: "Fees", net: "Net P&L", drawdown: "Max drawdown",
       ddNote: "Drawdown follows each run’s closing order, starting from zero.",
+      drawdownExample: "See why closing order changes drawdown", traceDrawdown: "Trace max drawdown",
+      cumulative: "Cumulative net P&L", currentDepth: "Drawdown", tradeNet: "Trade net",
+      ddPeak: "Peak", ddTrough: "Low", sameId: "Same trade ID",
+      drawdownGuide: "Choose a point or move the slider. Each step is one included trade in closing order. The first deepest low is shown.",
       contributors: "Trade P&L and fees",
       feeExample: "See how fees can offset a gain", inspectFees: "Inspect fees",
       metricLabel: "Choose a measure to inspect trades", grossShort: "Gross change", feeImpact: "Fee impact", netShort: "Net change",
@@ -233,6 +237,10 @@
       attrNote: "추가 거래는 수정 원장의 순손익을 더하고, 제외 거래는 기준 원장의 순손익을 뺍니다. 공통 거래는 두 원장의 차액을 반영합니다.",
       summary: "원장별 집계", winRate: "승률", gross: "수수료 차감 전 손익", fees: "수수료", net: "순손익", drawdown: "최대 낙폭",
       ddNote: "최대 낙폭은 각 원장의 누적 순손익을 0에서 시작해 청산 순서대로 계산합니다.",
+      drawdownExample: "청산 순서에 따라 최대 낙폭이 달라지는 예제 보기", traceDrawdown: "최대 낙폭 구간 보기",
+      cumulative: "누적 순손익", currentDepth: "현재 낙폭", tradeNet: "거래 순손익",
+      ddPeak: "고점", ddTrough: "저점", sameId: "같은 거래 ID",
+      drawdownGuide: "차트를 누르거나 슬라이더를 움직여 포함된 거래를 청산 순서대로 살펴보세요. 최대 낙폭이 여러 번이면 첫 저점을 표시합니다.",
       contributors: "거래별 손익과 수수료",
       feeExample: "수수료로 손익 증가분이 사라진 예제 보기", inspectFees: "거래별 수수료 보기",
       metricLabel: "거래별로 살펴볼 항목", grossShort: "차감 전 변화", feeImpact: "수수료 영향", netShort: "순손익 변화",
@@ -308,6 +316,10 @@
     baseline: "trade_id,gross,fees\nA,100,10\nB,40,6\n",
     candidate: "trade_id,gross,fees\nA,125,35\nB,35,1\n"
   };
+  const drawdownSamples = {
+    baseline: "trade_id,gross,fees\nA,21,1\nB,-5,1\nC,10,1\nD,-6,1\nE,9,1\nF,-4,1\nG,13,1\nH,-1,1\nI,5,1\nJ,4,1\n",
+    candidate: "trade_id,gross,fees\nA,21,1\nC,10,1\nB,-5,1\nD,-6,1\nF,-4,1\nE,9,1\nI,5,1\nG,13,1\nH,-1,1\nJ,4,1\n"
+  };
   const idSamples = {
     baseline: "trade_id,fill_ref,gross,fees\nRUN-A-1,F-001,101,1\nRUN-A-2,F-002,-19,1\n",
     candidate: "trade_id,fill_ref,gross,fees\nRUN-B-1,F-001,111,1\nRUN-B-2,F-002,-19,1\n"
@@ -316,6 +328,7 @@
   // journey uploads the actual files so a changed download cannot silently drift.
   const officialExamples = [
     ...Object.values(samples), ...Object.values(idSamples), ...Object.values(revisionSamples), ...Object.values(feeSamples),
+    ...Object.values(drawdownSamples),
     "거래번호,수수료 차감 전 손익,총수수료\n개인-갂,30,2\n개인-제외,12,1\n",
     "총수수료\t거래번호\t수수료 차감 전 손익\n3\t개인-갂\t42\n1\t개인-추가\t-4\n"
   ].map(text => text.replace(/\n+$/, ""));
@@ -337,6 +350,8 @@
   function updateSharingLinks() {
     get("compare-start-own").href = "compare.html" + languageQuery(language);
     get("trade-start-own").href = get("compare-start-own").href;
+    get("drawdown-start-own").href = get("compare-start-own").href;
+    get("drawdown-example").href = "compare.html" + languageQuery(language) + "&example=drawdown#drawdown-review";
     get("fees-example").href = "compare.html" + languageQuery(language) + "&example=fees#compare-contributors";
     for (const [id, example] of [["compare-sample-tab", "1"], ["header-example", "header"], ["ids-example", "ids"], ["repair-example", "repair"], ["revisions-example", "revisions"]]) {
       get(id).href = "compare.html" + languageQuery(language) + "&example=" + example;
@@ -1177,6 +1192,7 @@
     get("compare-replace-candidate").hidden = demo;
     get("compare-start-own").hidden = !demo;
     get("trade-start-own").hidden = !demo;
+    get("drawdown-start-own").hidden = !demo;
     get("compare-run-files").hidden = !visible;
     for (const side of sides) {
       get("compare-result-" + side + "-name").textContent = visible ? ledgerName(side) : "";
@@ -1187,12 +1203,31 @@
     else get("result-title").removeAttribute("aria-describedby");
   }
 
+  function previousName() {
+    const status = previousCandidate.ledger.status;
+    return isDemo(status) ? terms[status] : previousCandidate.file?.name ?? terms.pairEdited;
+  }
+
+  function renderDrawdown() {
+    const runs = result && {
+      baseline: {path: result.paths.baseline, name: ledgerName("baseline"), depth: result.baseline.drawdown},
+      candidate: {path: result.paths.candidate, name: ledgerName("candidate"), depth: result.candidate.drawdown},
+      previous: previousCandidate && {path: previousCandidate.path, name: previousName(), depth: previousCandidate.totals.drawdown}
+    };
+    globalThis.COMPARE_DRAWDOWN.render(runs, language, amount);
+  }
+
   function renderResult(keepIdChoices = false) {
     renderRunFiles();
     renderIdReview(keepIdChoices);
     results.hidden = !result;
     get("column-settings-download").hidden = !result;
-    globalThis.COMPARE_SHARE.render(result, language, preserveHiddenSharing);
+    renderDrawdown();
+    // The share and report views only need aggregate values.
+    const summary = result && {
+      baseline: result.baseline, candidate: result.candidate, netDelta: result.netDelta, attribution: result.attribution
+    };
+    globalThis.COMPARE_SHARE.render(summary, language, preserveHiddenSharing);
     const totals = get("totals-rows");
     const attribution = get("attr-rows");
     totals.replaceChildren();
@@ -1224,7 +1259,7 @@
       });
       row(totals, terms[key], ...values).dataset.metric = key;
     }
-    const markdown = globalThis.LEDGER_REPORT.compareMarkdown(result, language);
+    const markdown = globalThis.LEDGER_REPORT.compareMarkdown(summary, language);
     reportUrl = URL.createObjectURL(new Blob([markdown], {type: "text/markdown;charset=utf-8"}));
     report.href = reportUrl;
   }
@@ -1274,7 +1309,7 @@
         }
         const columns = Object.fromEntries(sides.map(side => [side, inputs[side].columns ?? undefined]));
         result = globalThis.LEDGER_AUDIT.compareRuns(inputs.baseline.text.value, inputs.candidate.text.value,
-          {includeTrades: true, includeBreakdown: true, columns});
+          {includeTrades: true, includeBreakdown: true, includePaths: true, columns});
         for (const side of sides) {
           const selected = inputs[side].columns;
           inputs[side].successfulColumns = selected ? {
@@ -1291,7 +1326,7 @@
       const {net, drawdown, count} = result.candidate;
       // Clearing a native picker can empty its live FileList, even in an older snapshot.
       const {files, ...state} = snapshot("candidate");
-      comparedCandidate = {...state, file: files[0], totals: {net, drawdown, count}};
+      comparedCandidate = {...state, file: files[0], totals: {net, drawdown, count}, path: result.paths.candidate};
     }
     globalThis.PILOT_METRICS?.qualify?.(ownFiles);
     renderResult();
@@ -1430,8 +1465,7 @@
       renderRevisionImpact();
       return;
     }
-    const status = previousCandidate.ledger.status;
-    get("previous-name").textContent = isDemo(status) ? terms[status] : previousCandidate.file?.name ?? terms.pairEdited;
+    get("previous-name").textContent = previousName();
     renderRevisionImpact();
     get("previous-note").textContent = result ? terms.previousNote : terms.previousPending;
     if (result) {
@@ -1642,6 +1676,7 @@
   get("previous-forget").addEventListener("click", () => {
     previousCandidate = null;
     renderPrevious();
+    renderDrawdown();
     if (result) get("result-title").focus();
     else if (!get("compare-pair-ready").hidden) focusPairReview();
     else inputs.candidate.file.focus();
@@ -1691,6 +1726,11 @@
       else inspectColumns(side, {newText: true});
     }
     messages();
+  } else if (new URLSearchParams(location.search).get("example") === "drawdown") {
+    setBoth(drawdownSamples, "demoBase", "demoA");
+    compare(false);
+    if (location.hash === "#drawdown-review") globalThis.COMPARE_DRAWDOWN.open();
+    else results.scrollIntoView({block: "start"});
   } else if (new URLSearchParams(location.search).get("example") === "fees") {
     setBoth(feeSamples, "demoBase", "demoA");
     compare(false);
