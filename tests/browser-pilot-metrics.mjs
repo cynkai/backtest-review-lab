@@ -230,6 +230,12 @@ export async function verifyPilotMetrics(browser, device, localOrigin) {
     await forwarder.locator("#revision-search").fill("PRIVATE_TRADE");
     assert.equal(await forwarder.locator("#revision-delta").innerText(), "-25.00");
     assert.equal(await forwarder.locator("#revision-subtotal").innerText(), "-28.00");
+    await forwarder.locator('#revision-metrics [data-metric="fees"]').click();
+    assert.equal(await forwarder.locator("#revision-rows tr").count(), 0, "the matched trade has equal fees");
+    await forwarder.locator("#revision-search").fill("");
+    await forwarder.locator('#revision-groups [data-kind="added"]').click();
+    assert.equal(await forwarder.locator("#revision-subtotal").innerText(), "-1.00");
+    await forwarder.locator("#revision-search").fill("PRIVATE_NEW");
     const relayLink = await exportedKakao(true);
     assert.equal(relayLink.hash, "#v2.counts.down.1.2.end", "only the revised comparison reaches the next reader");
     assert.deepEqual(await forwarder.locator("#previous-totals [data-metric=net] td").allTextContents(), ["29.00", "4.00"]);

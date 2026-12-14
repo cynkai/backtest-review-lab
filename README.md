@@ -58,7 +58,11 @@ In JSON, monetary fields are in hundredths of the account currency. Counts and w
 
 The sample revision earns 14 after fees. The baseline earns 29. A new trade adds 8, a missing winner costs 20, and a trade present in both earns 3 less. Together these account for the entire change of −15. [Explore the worked example](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1) · [Baseline CSV](docs/sample-baseline.csv) · [Candidate CSV](docs/sample-candidate.csv)
 
-To trace the sample’s largest change, open **Inspect individual trades** and search for `B`. It earned 20.00 in the baseline and is absent from the revision, contributing −20.00 to the total change. You can search by part of a case-sensitive ID, filter by trade group, or page through all trades with a nonzero impact, ten at a time. Searches and individual rows stay in the local comparison. [Inspect the sample trades](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1#compare-contributors)
+To trace the sample’s largest change, open **Trade P&L and fees** and search for `B`. It earned 20.00 in the baseline and is absent from the revision, contributing −20.00 to the total change. You can search by part of a case-sensitive ID, filter by trade group, or page through all trades with a nonzero impact, ten at a time. Searches and individual rows stay in the local comparison. [Inspect the sample trades](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=1#compare-contributors)
+
+**Where did the extra profit go?** In [the fee example](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=fees&share=direction#compare-contributors), gross P&L rises by 20.00 and net P&L stays at 124.00. Trade A costs 25.00 more in fees and trade B saves 5.00. Choose **Fee impact** to see the actual fees paid on each side and their effect on net P&L. A positive impact means a saving. A negative impact means extra cost. Switch to **Gross change** or **Net change** to inspect the same IDs and group. Each list shows only trades that affect the selected measure.
+
+The same controls are available under **Trades by revision**. Filters and individual fee amounts stay in this tab. The result link still summarizes the current run against the baseline. [Download both fee example files](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.26/compare-fees-example.zip)
 
 **When no trade IDs match.** If both runs contain included trades and all are listed as added or removed, open **Review ID columns** in the result. Select the column in each file that identifies the same trade across runs, then compare again. In the example, both files have two trades and the revised run earns 10.00 more. Selecting `fill_ref` in both files changes the attribution from two additions and two removals to two matched trades. The 10.00 difference stays the same. [Try the ID-matching example](https://cynkai.github.io/backtest-review-lab/compare.html?lang=en&example=ids)
 
@@ -156,7 +160,11 @@ If a case sparked a disagreement, or a real review gave you an idea for another 
 
 [예제로 수정본 A와 B 바꿔 보기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=revisions&share=direction) · [연습용 거래 파일 3개 받기](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.25/compare-revisions-example.zip)
 
-예제의 **개별 거래 살펴보기**에서 거래 ID `B`를 검색해 보세요. 기준 원장에서 20.00을 벌었던 거래가 수정 원장에서 빠져 전체 차이에 −20.00을 기여했습니다. 손익 차이가 있는 거래는 10건씩 끝까지 넘겨 볼 수 있습니다. ID 일부로 검색하거나 추가·제외·공통 거래만 골라 보세요. 검색어와 개별 행은 내 비교 화면에만 표시됩니다. [예제 거래 살펴보기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=1#compare-contributors)
+예제의 **거래별 손익과 수수료**에서 거래 ID `B`를 검색해 보세요. 기준 원장에서 20.00을 벌었던 거래가 수정 원장에서 빠져 전체 차이에 −20.00을 기여했습니다. 손익 차이가 있는 거래는 10건씩 끝까지 넘겨 볼 수 있습니다. ID 일부로 검색하거나 추가·제외·공통 거래만 골라 보세요. 검색어와 개별 행은 내 비교 화면에만 표시됩니다. [예제 거래 살펴보기](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=1#compare-contributors)
+
+**수익이 늘어도 순손익이 같은 이유가 궁금하다면** [수수료 예제](https://cynkai.github.io/backtest-review-lab/compare.html?lang=ko&example=fees&share=direction#compare-contributors)를 열어 보세요. 수수료 차감 전 손익은 20.00 늘었는데 순손익은 124.00으로 같습니다. **수수료 영향**을 누르면 거래 A에서 25.00을 더 내고(−25.00) 거래 B에서 5.00을 아낀(+5.00) 내역을 확인할 수 있습니다. **차감 전 변화**와 **순손익 변화**로 전환해도 거래 ID 검색어와 구분은 유지됩니다. 선택한 항목에 차이가 있는 거래만 표시됩니다.
+
+**수정본 간 거래 차이**에서도 같은 방법으로 확인하세요. 검색어와 거래별 수수료는 현재 탭에만 남습니다. 공유 링크는 기준 원장과 현재 수정본의 비교 결과를 담습니다. [수수료 연습 파일 두 개 받기](https://github.com/cynkai/backtest-review-lab/releases/download/v0.1.0-beta.26/compare-fees-example.zip)
 
 한글 엑셀에서 저장한 CSV를 열 때 인코딩 안내가 나오면 해당 파일 아래의 **CP949로 다시 열기**를 누르세요. 파일을 다시 선택할 필요가 없습니다. UTF-8 파일과 BOM이 있는 UTF-16 파일(엑셀의 유니코드 텍스트 등)은 바로 열립니다. 엑셀 통합 문서(.xlsx, .xls)는 워크시트를 CSV로 저장한 뒤 선택하세요. CLI에서도 `--allow-cp949`로 같은 방식으로 읽습니다. 두 인코딩으로 모두 읽히는 파일은 UTF-8이 우선입니다. 거래 ID가 다르게 보이면 원본 시트를 ‘CSV UTF-8’로 다시 저장하세요.
 

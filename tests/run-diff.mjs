@@ -29,6 +29,41 @@ assert.deepEqual(compareRuns(base, changed, details), {
   ]
 });
 
+const breakdown = { includeBreakdown: true };
+const offset = compareRuns(header + "A,11,1", header + "A,21,11", { ...details, ...breakdown });
+assert.equal(offset.netDelta, 0);
+assert.deepEqual(offset.trades, []);
+assert.deepEqual(offset.breakdown.gross.trades, [
+  { id: "A", kind: "matched", baselineValue: 1100, candidateValue: 2100, impact: 1000 }
+]);
+assert.deepEqual(offset.breakdown.fees.trades, [
+  { id: "A", kind: "matched", baselineValue: 100, candidateValue: 1100, impact: -1000 }
+]);
+
+const parts = compareRuns(base, changed, breakdown);
+assert.equal("trades" in parts, false);
+assert.deepEqual(parts.breakdown.gross.trades, [
+  { id: "b", kind: "removed", baselineValue: 2100, candidateValue: null, impact: -2100 },
+  { id: "e", kind: "added", baselineValue: null, candidateValue: 900, impact: 900 },
+  { id: "a", kind: "matched", baselineValue: 1100, candidateValue: 1000, impact: -100 }
+]);
+assert.deepEqual(parts.breakdown.fees.trades, [
+  { id: "a", kind: "matched", baselineValue: 100, candidateValue: 300, impact: -200 },
+  { id: "b", kind: "removed", baselineValue: 100, candidateValue: null, impact: 100 },
+  { id: "e", kind: "added", baselineValue: null, candidateValue: 100, impact: -100 }
+]);
+const mapped = "ref;raw;cost;use\nA;1,000.25;0.12;1\nB;120;12;0\nC;0;0;1";
+const mappedColumns = { delimiter: ";", amountFormat: "grouped", mapping: { trade_id: "ref", gross: "raw", fees: "cost", kept: "use" } };
+const savings = compareRuns(mapped, header + "A,1000.25,0\nC,-0.01,0", { ...breakdown, columns: { baseline: mappedColumns } });
+assert.deepEqual(savings.breakdown.gross.trades, [
+  { id: "C", kind: "matched", baselineValue: 0, candidateValue: -1, impact: -1 }
+]);
+assert.deepEqual(savings.breakdown.fees.trades, [
+  { id: "A", kind: "matched", baselineValue: 12, candidateValue: 0, impact: 12 }
+]);
+assert.equal(savings.netDelta, 11);
+assert.deepEqual(savings.breakdown.fees.attribution.matched, { count: 2, impact: 12 });
+
 const reordered = compareRuns(header + "a,-2,0\nb,5,0\nc,-3,0", header + "a,-2,0\nc,-3,0\nb,5,0", details);
 assert.equal(reordered.baseline.drawdown, 300);
 assert.equal(reordered.candidate.drawdown, 500);
@@ -77,19 +112,29 @@ rejects(withKept + 'a,1,0,1\n"x\ny",2,1,0\na,1,0,0', "duplicateId", 5, "baseline
 rejects(header + "a".repeat(1_000_001), "tooLarge");
 
 const limitCsv = header + Array.from({ length: 10_000 }, (_, row) => row + ",-1000000000,1000000000\n").join("");
-const atLimit = compareRuns(limitCsv, header, details);
+const atLimit = compareRuns(limitCsv, header, { ...details, ...breakdown });
 assert.equal(atLimit.baseline.drawdown, 2_000_000_000_000_000);
 assert.equal(atLimit.netDelta, 2_000_000_000_000_000);
 assert.equal(atLimit.trades.length, 10_000);
 assert.equal(atLimit.trades.reduce((sum, trade) => sum + trade.impact, 0), atLimit.netDelta);
+assert.equal(atLimit.breakdown.gross.attribution.removed.impact, 1_000_000_000_000_000);
+assert.equal(atLimit.breakdown.fees.attribution.removed.impact, 1_000_000_000_000_000);
 rejects(limitCsv + "last,0,0", "tooMany", 10_002);
 
 for (const [left, right] of [[base, changed], [changed, base], [base, base], [header, base], [base, header]]) {
-  const { attribution, baseline, candidate, netDelta, trades } = compareRuns(left, right, details);
+  const { attribution, baseline, candidate, netDelta, trades, breakdown: { gross, fees } } =
+    compareRuns(left, right, { ...details, ...breakdown });
   assert.equal(attribution.added.impact + attribution.removed.impact + attribution.matched.impact, candidate.net - baseline.net);
   assert.equal(trades.reduce((sum, trade) => sum + trade.impact, 0), netDelta);
   assert.equal(attribution.added.count + attribution.matched.count, candidate.count);
   assert.equal(attribution.removed.count + attribution.matched.count, baseline.count);
+  for (const kind of ["added", "removed", "matched"]) {
+    assert.equal(gross.attribution[kind].count, attribution[kind].count);
+    assert.equal(fees.attribution[kind].count, attribution[kind].count);
+    assert.equal(gross.attribution[kind].impact + fees.attribution[kind].impact, attribution[kind].impact);
+  }
+  assert.equal(gross.trades.reduce((sum, trade) => sum + trade.impact, 0), candidate.gross - baseline.gross);
+  assert.equal(fees.trades.reduce((sum, trade) => sum + trade.impact, 0), baseline.fees - candidate.fees);
 }
 
-console.log("Run comparison passed for attribution, ranked trades, independent drawdowns, validation and bounds.");
+console.log("Run comparison passed for attribution, gross and fee impacts, ranked trades, independent drawdowns, validation and bounds.");

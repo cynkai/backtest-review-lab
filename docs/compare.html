@@ -10,16 +10,16 @@
   <title>Compare backtest runs · Backtest Review Lab</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ledger.css">
-  <link rel="stylesheet" href="compare.css?v=16">
+  <link rel="stylesheet" href="compare.css?v=17">
   <link rel="stylesheet" href="compare-share.css?v=9">
-  <script defer src="ledger-core.js?v=7"></script>
+  <script defer src="ledger-core.js?v=8"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=2"></script>
   <script defer src="ledger-report.js?v=3"></script>
   <script defer src="result-link.js?v=2"></script>
   <script defer src="compare-share.js?v=15"></script>
   <script defer src="pilot-metrics.js?v=3"></script>
-  <script defer src="compare-app.js?v=25"></script>
+  <script defer src="compare-app.js?v=26"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -151,6 +151,7 @@
         <p><a id="repair-example" data-label="repairExample" href="compare.html?lang=en&amp;example=repair" target="_blank" rel="noopener">Practice correcting a value</a></p>
         <p><a id="ids-example" data-label="idExample" href="compare.html?lang=en&amp;example=ids" target="_blank" rel="noopener">Practice matching trade IDs across exports</a></p>
         <p><a id="revisions-example" data-label="revisionExample" href="compare.html?lang=en&amp;example=revisions" target="_blank" rel="noopener noreferrer">Try two revisions against one baseline</a></p>
+        <p><a id="fees-example" data-label="feeExample" href="compare.html?lang=en&amp;example=fees#compare-contributors" target="_blank" rel="noopener noreferrer">See how fees can offset a gain</a></p>
         <p id="korean-example-help" data-label="koreanExampleHelp" data-offline-label="offlineKoreanExampleHelp">Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&amp;L falls from 39.00 to 34.00 (−5.00).</p>
         <div class="compare-links" data-example-downloads>
           <a class="ledger-sample" id="korean-baseline-download" href="examples/korean-baseline.csv" download="korean-baseline.csv" type="text/csv" data-label="koreanBaseDownload">Korean baseline CSV (CP949)</a>
@@ -183,6 +184,10 @@
         <strong class="delta" data-net-delta></strong>
         <button type="button" class="action secondary" id="compare-share-jump">Share this result</button>
       </header>
+      <div id="fee-insight" hidden>
+        <p id="fee-insight-text"></p>
+        <button type="button" class="action secondary" id="inspect-fees" data-label="inspectFees" aria-controls="compare-contributors">Inspect fees</button>
+      </div>
       <div id="compare-run-files" hidden>
         <p id="compare-same-files" data-label="sameFiles" hidden>Both files have the same contents. Check whether you picked the same export twice.</p>
         <dl>
@@ -211,23 +216,33 @@
         </div>
       </section>
       <details id="revision-impact" class="evidence" hidden>
-        <summary><span data-label="revisionTitle">Trades by revision</span><strong id="revision-delta"></strong></summary>
+        <summary>
+          <span data-label="revisionTitle">Trades by revision</span>
+          <span class="revision-amount"><span class="fine" data-label="netShort">Net change</span> <strong id="revision-delta"></strong></span>
+        </summary>
         <p id="revision-pair">
           <span><span class="fine" data-label="previousRun">Previous</span> <bdi id="revision-from"></bdi></span>
           <span><span class="fine" data-label="currentRun">Current</span> <bdi id="revision-to"></bdi></span>
         </p>
-        <p class="fine" data-label="revisionScope">Current net minus previous net. Shares and reports compare the current run with the baseline.</p>
+        <p class="fine" data-label="revisionScope">Shares and reports compare the current run with the baseline.</p>
         <p id="revision-warning" data-label="revisionWarning" hidden>No trade IDs match between revisions. Check the ID columns before interpreting added and removed trades.</p>
         <p id="revision-order" data-label="orderNote" hidden>The same trades closed in a different order. Each trade earned the same net amount, but the maximum drawdown changed.</p>
+        <div id="revision-metrics" class="trade-metrics" role="group" aria-labelledby="revision-metric-label">
+          <span class="metric-label" id="revision-metric-label" data-label="metricLabel">Choose a measure to inspect trades</span>
+          <button type="button" data-metric="gross" aria-pressed="false" aria-controls="revision-table"><span data-label="grossShort">Gross change</span><strong></strong></button>
+          <button type="button" data-metric="fees" aria-pressed="false" aria-controls="revision-table"><span data-label="feeImpact">Fee impact</span><strong></strong></button>
+          <button type="button" data-metric="net" aria-pressed="true" aria-controls="revision-table"><span data-label="netShort">Net change</span><strong></strong></button>
+        </div>
+        <p id="revision-explanation" class="fine trade-explanation"></p>
         <div id="revision-groups" role="group" aria-labelledby="revision-filter-help">
           <button type="button" data-kind="added" aria-pressed="false" aria-controls="revision-table"><span data-label="added">Added</span> <span class="group-count"></span><strong></strong></button>
           <button type="button" data-kind="removed" aria-pressed="false" aria-controls="revision-table"><span data-label="removed">Removed</span> <span class="group-count"></span><strong></strong></button>
           <button type="button" data-kind="matched" aria-pressed="false" aria-controls="revision-table"><span data-label="matched">In both</span> <span class="group-count"></span><strong></strong></button>
         </div>
-        <p class="fine" id="revision-filter-help" data-label="revisionFilter">Tap a group to filter or clear it. Counts include trades with zero impact.</p>
+        <p class="fine" id="revision-filter-help" data-label="revisionFilter">Counts include zero impact. Tap again to clear.</p>
         <div id="revision-controls" class="trade-controls">
           <div>
-            <label for="revision-search" data-label="searchId">Search trade ID (case-sensitive)</label>
+            <label for="revision-search" data-label="searchId">Trade ID (case-sensitive)</label>
             <input id="revision-search" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-controls="revision-table">
           </div>
         </div>
@@ -305,10 +320,17 @@
         </section>
       </div>
       <details id="compare-contributors" class="evidence">
-        <summary data-label="contributors">Inspect individual trades</summary>
+        <summary data-label="contributors">Trade P&amp;L and fees</summary>
+        <div id="contributor-metrics" class="trade-metrics" role="group" aria-labelledby="contributor-metric-label">
+          <span class="metric-label" id="contributor-metric-label" data-label="metricLabel">Choose a measure to inspect trades</span>
+          <button type="button" data-metric="gross" aria-pressed="false" aria-controls="contributor-table"><span data-label="grossShort">Gross change</span><strong></strong></button>
+          <button type="button" data-metric="fees" aria-pressed="false" aria-controls="contributor-table"><span data-label="feeImpact">Fee impact</span><strong></strong></button>
+          <button type="button" data-metric="net" aria-pressed="true" aria-controls="contributor-table"><span data-label="netShort">Net change</span><strong></strong></button>
+        </div>
+        <p id="contributor-explanation" class="fine trade-explanation"></p>
         <div id="contributor-controls" class="trade-controls">
           <div>
-            <label for="contributor-search" data-label="searchId">Search trade ID (case-sensitive)</label>
+            <label for="contributor-search" data-label="searchId">Trade ID (case-sensitive)</label>
             <input id="contributor-search" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-controls="contributor-table">
           </div>
           <div>
@@ -342,6 +364,7 @@
           <tbody id="contributor-rows" class="trade-rows" role="rowgroup"></tbody>
         </table>
         <p id="contributor-note" class="fine trade-note" data-label="contributorNote">Largest absolute impact first. A dash (—) means the trade is absent from that run.</p>
+        <a class="action secondary" id="trade-start-own" href="compare.html?lang=en" data-label="startOwn" hidden>Compare my own files</a>
       </details>
       <section id="compare-share" hidden></section>
       <div class="compare-report-line">
