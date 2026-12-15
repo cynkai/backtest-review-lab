@@ -253,11 +253,11 @@
     renderTable();
   });
 
-  function summarize(text) {
+  function evaluate(text, layout) {
     const source = runs[pinned.source].path;
     const period = source.periods.find(item => item.peak === pinned.peak);
-    return globalThis.LEDGER_AUDIT.summarizeRevision(source, period, text, runs.candidate.columns);
+    return globalThis.LEDGER_AUDIT.evaluateRevision(source, period, text, {template: runs.candidate.columns, layout});
   }
 
-  globalThis.COMPARE_FOLLOW = {render, pin, clear, retain, summarize};
+  globalThis.COMPARE_FOLLOW = {render, pin, clear, retain, evaluate};
 })();
