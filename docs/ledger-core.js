@@ -107,7 +107,7 @@
   function replaceCell(text, cell, value, delimiter) {
     const raw = rawCell(text, cell);
     if (typeof value !== "string") fail("cell", "Provide the replacement field as text.");
-    if (![",", "\t", ";"].includes(delimiter)) fail("delimiter", "Choose comma, tab or semicolon.");
+    checkDelimiter(delimiter);
     if (value.length > maxInputLength) fail("tooLarge", "CSV text exceeds 1,000,000 characters.");
     const quoted = raw.startsWith('"') || value.includes(delimiter) || /["\r\n]/u.test(value);
     const replacement = quoted ? '"' + value.replaceAll('"', '""') + '"' : value;
@@ -140,12 +140,16 @@
     return options;
   }
 
-  function headerOffset(csvText, headerLine = 0) {
-    checkInput(csvText);
-    if (headerLine === 0) return 0;
-    if (!Number.isInteger(headerLine) || headerLine < 1 || headerLine > maxHeaderLine) {
+  function checkHeaderLine(headerLine) {
+    if (!Number.isInteger(headerLine) || headerLine < 0 || headerLine > maxHeaderLine) {
       fail("headerLine", "Choose a header from the first 50 physical lines.");
     }
+  }
+
+  function headerOffset(csvText, headerLine = 0) {
+    checkInput(csvText);
+    checkHeaderLine(headerLine);
+    if (headerLine === 0) return 0;
     for (const { line, start, label } of headerLines(csvText)) {
       if (line === headerLine) {
         if (label) return start;
@@ -176,10 +180,14 @@
     return found.values().next().value ?? ",";
   }
 
+  function checkDelimiter(delimiter) {
+    if (![",", "\t", ";"].includes(delimiter)) fail("delimiter", "Choose comma, tab or semicolon.");
+  }
+
   function readHeader(csvText, delimiter, headerLine = 0, allowUnnamed = false) {
     const offset = headerOffset(csvText, headerLine);
     delimiter ??= detectDelimiter(csvText, offset, headerLine);
-    if (![",", "\t", ";"].includes(delimiter)) fail("delimiter", "Choose comma, tab or semicolon.");
+    checkDelimiter(delimiter);
     const rows = csvRows(csvText, delimiter, offset, headerLine);
     const header = rows.next().value;
     if (!header) fail("empty", "The CSV needs a header row.");
@@ -465,7 +473,9 @@
     }
     columns ??= inspectColumns(csvText);
     if (template && matches(columns)) {
-      return { ...columns, mapping: template.mapping, amountFormat: template.amountFormat };
+      columns.mapping = { ...template.mapping };
+      if (checkAmountFormat(template.amountFormat) === "grouped") columns.amountFormat = template.amountFormat;
+      return columns;
     }
     // A batch has no interactive mapping step. Never silently switch an existing
     // custom field to a different column, even if the latter has a canonical name.
@@ -479,14 +489,50 @@
     return columns;
   }
 
-  function summarizeRevision(source, period, csvText, template) {
-    const run = readRun(csvText, "candidate", revisionColumns(csvText, template), true);
+  // Positions refer to the named headers in inspectColumns, including when an
+  // export has empty spacer columns. A saved layout never needs header text.
+  function revisionLayout({ headers, mapping, headerLine = 0, delimiter, amountFormat }) {
+    checkHeaderLine(headerLine);
+    checkDelimiter(delimiter);
+    mappedNames(headers, mapping, headerLine || 1);
+    const positions = {};
+    for (const field of Object.keys(columnAliases)) positions[field] = headers.indexOf(mapping[field]);
+    return { positions, headerLine, delimiter, amountFormat: checkAmountFormat(amountFormat) };
+  }
+
+  function restoreRevisionColumns(csvText, layout) {
+    const { positions, headerLine, delimiter, amountFormat } = layout ?? {};
+    if (!positions || headerLine === undefined || delimiter == null || amountFormat === undefined) {
+      fail("mapping", "A complete saved column layout is required.");
+    }
+    const columns = inspectColumns(csvText, { headerLine, delimiter, amountFormat });
+    const mapping = {};
+    for (const field of Object.keys(columnAliases)) {
+      const index = positions[field];
+      if (!Number.isInteger(index) || index < (field === "kept" ? -1 : 0) || index >= columns.headers.length) {
+        fail("mapping", "The saved column position is invalid.");
+      }
+      mapping[field] = index === -1 ? "" : columns.headers[index];
+    }
+    columns.mapping = mappedNames(columns.headers, mapping, headerLine || 1);
+    return columns;
+  }
+
+  function evaluateRevision(source, period, csvText, { template, layout } = {}) {
+    // Only new files need detection. A verified original may require a manual delimiter.
+    const columns = layout ? restoreRevisionColumns(csvText, layout) : revisionColumns(csvText, template);
+    const run = readRun(csvText, "candidate", columns, true);
     const change = compareDecline(source, period, run.path);
-    return {
+    const summary = {
       coverage: change.matchedCount, absent: change.missingCount, impact: change.impact,
       matched: change.matchedImpact, missing: change.missingImpact, outside: change.outsideImpact,
       total: change.totalImpact, depth: run.totals.drawdown
     };
+    return { columns, summary };
+  }
+
+  function summarizeRevision(source, period, csvText, template) {
+    return evaluateRevision(source, period, csvText, { template }).summary;
   }
 
   function compareRuns(baselineCsv, candidateCsv, {
@@ -538,5 +584,8 @@
     return result;
   }
 
-  globalThis.LEDGER_AUDIT = { review, compareRuns, compareDecline, summarizeRevision, inspectColumns, headerLineOptions, headerOffset, cellValue, replaceCell };
+  globalThis.LEDGER_AUDIT = {
+    review, compareRuns, compareDecline, summarizeRevision, evaluateRevision, revisionLayout, restoreRevisionColumns,
+    inspectColumns, headerLineOptions, headerOffset, cellValue, replaceCell
+  };
 })();

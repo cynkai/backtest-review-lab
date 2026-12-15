@@ -92,6 +92,7 @@
       followExample: "Follow the same trades into the next revision",
       shortlistExample: "Compare saved revisions for the same decline",
       boardExample: "Sort revisions by net change or drawdown",
+      reopenExample: "Reopen a saved revision and share it",
       cumulative: "Cumulative net P&L", currentDepth: "Drawdown", tradeNet: "Trade net",
       ddPeak: "Peak", ddTrough: "Low", sameId: "Same trade ID",
       drawdownGuide: "Each tab shows that run’s maximum drawdown. Tap the chart or move the slider to highlight the selected trade’s period. Each step is one included trade in file order.",
@@ -246,6 +247,7 @@
       followExample: "수정본을 바꾸고 같은 구간의 거래 비교하기",
       shortlistExample: "같은 구간에서 여러 수정본의 결과 비교하기",
       boardExample: "여러 수정본을 손익과 낙폭 순으로 비교하기",
+      reopenExample: "저장해 둔 수정본을 다시 열고 공유하기",
       cumulative: "누적 순손익", currentDepth: "현재 낙폭", tradeNet: "거래 순손익",
       ddPeak: "고점", ddTrough: "저점", sameId: "같은 거래 ID",
       drawdownGuide: "각 탭에는 원장별 최대 낙폭이 표시됩니다. 차트를 누르거나 슬라이더를 움직이면 선택한 거래의 낙폭 구간이 강조됩니다. 포함된 거래만 파일 순서대로 한 건씩 셉니다.",
@@ -348,6 +350,7 @@
   const officialExamples = [
     ...Object.values(samples), ...Object.values(idSamples), ...Object.values(revisionSamples), ...Object.values(feeSamples),
     ...Object.values(drawdownSamples), ...Object.values(periodSamples), ...Object.values(followSamples),
+    followSamples.demoB.replace("\nX,", "\nY,"), // 06-same-totals.csv
     "거래번호,수수료 차감 전 손익,총수수료\n개인-갂,30,2\n개인-제외,12,1\n",
     "총수수료\t거래번호\t수수료 차감 전 손익\n3\t개인-갂\t42\n1\t개인-추가\t-4\n"
   ].map(text => text.replace(/\n+$/, ""));
@@ -374,6 +377,7 @@
     get("shortlist-start-own").href = get("compare-start-own").href;
     get("shortlist-example").href = "compare.html" + languageQuery(language) + "&example=shortlist#shortlist-panel";
     get("board-example").href = "compare.html" + languageQuery(language) + "&example=board#revision-board";
+    get("reopen-example").href = "compare.html?lang=" + language + "&example=reopen&share=direction#shortlist-detail";
     get("follow-example").href = "compare.html" + languageQuery(language) + "&example=follow#follow-review";
     get("drawdown-example").href = "compare.html" + languageQuery(language) + "&example=drawdown#drawdown-review";
     get("periods-example").href = "compare.html" + languageQuery(language) + "&example=periods#drawdown-review";
@@ -402,7 +406,7 @@
   const inputs = Object.fromEntries(sides.map(side => [side, {
     file: get(side + "-file"), text: get(side + "-text"), status: "", fileLabel: "", revision: 0, failure: null,
     hasContent: false, columns: null, columnsFailure: null, headerLine: 0, headerLines: [], delimiter: "", successfulColumns: null,
-    beforeRepairs: null
+    beforeRepairs: null, fileProof: null
   }]));
   const results = get("compare-results");
   const report = get("compare-report");
@@ -883,6 +887,7 @@
     input.beforeRepairs ??= source;
     input.text.value = corrected;
     input.revision++;
+    input.fileProof = null;
     input.file.value = "";
     input.fileLabel = "";
     input.failure = null;
@@ -1253,8 +1258,16 @@
       runs.candidate.columns = inputs.candidate.successfulColumns;
       for (const [side, run] of Object.entries(runs)) {
         if (!run) continue;
-        const status = side === "previous" ? previousCandidate.ledger.status : inputs[side].status;
-        if (isDemo(status)) run.names = {en: copy.en[status], ko: copy.ko[status]};
+        const ledger = side === "previous" ? previousCandidate.ledger : inputs[side];
+        const {status, fileProof, successfulColumns} = ledger;
+        if (status === "ready" && fileProof && successfulColumns) {
+          run.verification = {...fileProof, layout: globalThis.LEDGER_AUDIT.revisionLayout(successfulColumns)};
+        }
+        if (isDemo(status)) {
+          run.names = {en: copy.en[status], ko: copy.ko[status]};
+          const value = side === "previous" ? previousCandidate.value : ledger.text.value;
+          if (value === followSamples[status]) run.sample = status;
+        }
       }
     }
     globalThis.COMPARE_DRAWDOWN.render(runs, language, amount);
@@ -1529,19 +1542,23 @@
     if (anchor.nextElementSibling !== panel) anchor.after(panel);
   }
 
+  function assignCandidate(file) {
+    const control = inputs.candidate.file;
+    const original = control.files;
+    // A WebView may accept the picker probe and still reject a saved selection.
+    try {
+      if (file) control.files = fileList(file);
+      else control.value = "";
+      if (matchesFiles(control, file ? [file] : [])) return true;
+    } catch { /* Keep the existing ledger and its results. */ }
+    try { control.files = original; } catch { /* The original selection may be read-only. */ }
+    return false;
+  }
+
   function restorePrevious() {
     if (!previousCandidate) return;
     const restored = previousCandidate;
-    const control = inputs.candidate.file;
-    // A WebView may accept the picker probe and still reject a saved selection.
-    try {
-      if (restored.file) control.files = fileList(restored.file);
-      else control.value = "";
-    } catch {
-      get("previous-error").hidden = false;
-      return;
-    }
-    if (!matchesFiles(control, restored.file ? [restored.file] : [])) {
+    if (!assignCandidate(restored.file)) {
       get("previous-error").hidden = false;
       return;
     }
@@ -1576,19 +1593,62 @@
     swapButton.focus({preventScroll: true});
   }
 
-  function setText(side, value, status) {
+  function setText(side, value, status, verified) {
     const input = inputs[side];
     input.revision++;
     input.status = status;
-    input.fileLabel = "";
+    input.fileLabel = verified ? fileLabel(verified.file, verified.encoding) : "";
+    input.fileProof = verified?.proof ?? null;
     input.failure = null;
-    input.file.value = "";
+    if (!verified) input.file.value = "";
     input.text.value = value;
     input.beforeRepairs = null;
     get(side + "-paste").open = !matchMedia("(max-width: 43rem)").matches;
     input.successfulColumns = null;
     get(side + "-columns").open = false;
-    inspectColumns(side, {newText: true});
+    if (!verified) return inspectColumns(side, {newText: true});
+    const {columns} = verified;
+    Object.assign(input, {
+      columns, columnsFailure: null, hasContent: true, headerLine: columns.headerLine ?? 0,
+      headerLines: globalThis.LEDGER_AUDIT.headerLineOptions(value), delimiter: columns.delimiter
+    });
+    renderColumns(side);
+  }
+
+  function reopenMode(entry) {
+    if (entry.key === runKeys.candidate) return "active";
+    if (entry.key === runKeys.baseline) return "baseline";
+    if (entry.key === previousCandidate?.key) return "previous";
+    if (entry.sample && sides.every(side => isDemo(inputs[side].status))) return "demo";
+    if (entry.verification && comparedCandidate && !get("compare-pair").hidden) return "file";
+    return "unavailable";
+  }
+
+  function reopenCandidate(entry, verified) {
+    const mode = reopenMode(entry);
+    if (mode === "previous") {
+      restorePrevious();
+      if (runKeys.candidate !== entry.key) return false;
+    } else {
+      const keepPin = get("follow-review").dataset.source === "previous";
+      if (mode === "demo") {
+        setText("candidate", followSamples[entry.sample], entry.sample);
+      } else if (mode === "file" && verified && assignCandidate(verified.file)) {
+        const {digest, allowKorean} = entry.verification;
+        setText("candidate", verified.text, "ready", {...verified, proof: {digest, allowKorean}});
+      } else return false;
+      // The previous slot may own the pinned trades that define all saved summaries.
+      if (!keepPin) previousCandidate = comparedCandidate;
+      pairReview = false;
+      pairStatus = "";
+      invalidate("candidate", entry.key);
+    }
+    compare();
+    return true;
+  }
+
+  function fileLabel(file, encoding) {
+    return file.name + " · " + (encoding === "euc-kr" ? "CP949" : encoding.toUpperCase());
   }
 
   function setBoth(values, baselineStatus = "", candidateStatus = "") {
@@ -1610,6 +1670,7 @@
     if (!keepPairReview) pairStatus = "";
     repairPractice = false;
     const revision = ++input.revision;
+    input.fileProof = null;
     input.text.value = "";
     input.beforeRepairs = null;
     input.fileLabel = "";
@@ -1632,9 +1693,11 @@
       if (!input.failure) {
         try {
           const decoded = globalThis.LEDGER_FILE.decode(new Uint8Array(bytes), {allowKorean});
+          const proof = await globalThis.COMPARE_REOPEN.proof(bytes, decoded.encoding);
+          if (revision !== input.revision) return;
+          input.fileProof = proof;
           input.text.value = decoded.text;
-          const encoding = decoded.encoding === "euc-kr" ? "CP949" : decoded.encoding.toUpperCase();
-          input.fileLabel = file.name + " · " + encoding;
+          input.fileLabel = fileLabel(file, decoded.encoding);
         } catch (error) {
           input.failure = {code: error.code ?? "unknown", side};
         }
@@ -1694,6 +1757,7 @@
       repairPractice = false;
       input.revision++;
       input.file.value = "";
+      input.fileProof = null;
       input.fileLabel = "";
       input.failure = null;
       input.beforeRepairs = null;
@@ -1775,6 +1839,7 @@
     });
   }
   window.addEventListener("popstate", () => setLanguage(fromUrl()));
+  globalThis.COMPARE_REOPEN.setup({mode: reopenMode, activate: reopenCandidate, name: () => ledgerName("candidate")});
   setLanguage(fromUrl());
   const example = new URLSearchParams(location.search).get("example");
   const enteredSides = sides.filter(side => inputs[side].file.files.length || inputs[side].text.textLength);
@@ -1794,7 +1859,7 @@
     compare(false);
     if (location.hash === "#compare-contributors") inspectFees();
     else results.scrollIntoView({block: "start"});
-  } else if (["revisions", "follow", "shortlist", "board"].includes(example)) {
+  } else if (["revisions", "follow", "shortlist", "board", "reopen"].includes(example)) {
     const revisions = example === "revisions" ? revisionSamples : followSamples;
     const baseline = revisions.baseline ?? samples.baseline;
     setBoth({baseline, candidate: revisions.demoA}, "demoBase", "demoA");
@@ -1805,14 +1870,18 @@
     compare(false);
     if (example !== "revisions") {
       globalThis.COMPARE_FOLLOW.pin("previous", first.path.periods[0]);
-      const extras = example === "board" ? ["demoC", "demoD"] : example === "shortlist" ? ["demoC"] : [];
+      const extras = ["board", "reopen"].includes(example) ? ["demoC", "demoD"] : example === "shortlist" ? ["demoC"] : [];
       for (const key of extras) {
         globalThis.COMPARE_SHORTLIST.save();
         setText("candidate", revisions[key], key);
         invalidate("candidate");
         compare(false);
       }
-      if (extras.length) get("shortlist-jump").click();
+      if (example === "reopen") {
+        globalThis.COMPARE_SHORTLIST.save();
+        get("shortlist-picker").focus({preventScroll: true});
+        get("shortlist-detail").scrollIntoView({block: "start"});
+      } else if (extras.length) get("shortlist-jump").click();
     } else if (location.hash === "#revision-impact") revisionPanel.open = true;
     else results.scrollIntoView({block: "start"});
   } else if (example === "ids") {

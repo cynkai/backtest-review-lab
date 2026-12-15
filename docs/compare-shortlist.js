@@ -13,7 +13,8 @@
       outside: "그 외 거래", total: "전체 손익", depth: "최대 낙폭",
       guide: "손익은 고정한 원장 대비 변화입니다. 차이는 현재 값에서 저장한 값을 뺀 수치로, 최대 낙폭의 차이가 음수면 낙폭이 줄었습니다.",
       partial: (a, b) => "고정 거래 중 빠진 건수는 저장본 " + a + "건, 현재 " + b + "건입니다. 두 원장에서 일치한 ID가 서로 다를 수 있습니다.",
-      share: "기준 원장과 비교한 결과 공유하기",
+      share: "현재 수정본 공유 미리보기", scope: "공유 대상 · ",
+      applyFirst: n => n + "번을 공유하려면 먼저 수정본으로 적용하세요.",
       none: "고정한 ID가 하나도 없습니다. ID 열을 확인하세요.",
       next: "현재 결과입니다. 비교할 원장을 바꾸면 이 결과와의 차이가 표시됩니다.",
       remove: "선택 삭제", clear: "목록 비우기",
@@ -21,7 +22,7 @@
       hint: "파일을 바꾸기 전에 이 탭에 결과를 최대 6개까지 남길 수 있습니다.",
       ready: "비교할 원장을 바꾸면 목록에서 차이를 볼 수 있습니다.",
       preview: (n, net, depth) => n + "번 대비 전체 손익 " + net + " · 최대 낙폭 " + depth,
-      private: "목록에는 파일명과 요약 수치만 남습니다. 공유와 보고서에서는 제외됩니다. 고정 구간을 바꾸거나 해제하면 지워지며 새로고침해도 사라집니다."
+      private: "파일명, 요약 수치, 원본 확인값과 열 설정은 이 탭의 목록에만 남습니다. 공유와 보고서에서 제외되며 고정 구간을 바꾸거나 해제하면 지워집니다. 새로고침해도 사라집니다."
     },
     en: {
       save: "Save comparison", savedAs: n => "Saved as #" + n, jump: n => "View list (" + n + ")",
@@ -33,7 +34,8 @@
       total: "Total net", depth: "Max drawdown",
       guide: "P&L changes use the pinned run as the reference. Diff. is current minus saved. A smaller maximum drawdown means a shallower loss.",
       partial: (a, b) => "Absent pinned trades · " + a + " saved, " + b + " current. Each run may match a different set of IDs.",
-      share: "Preview sharing current vs. baseline",
+      share: "Preview current vs. baseline", scope: "Sharing · ",
+      applyFirst: n => "To share #" + n + ", apply it as the candidate first.",
       none: "No pinned IDs match. Check the ID columns.",
       next: "This is the current result. Change the other run to see how it compares.",
       remove: "Remove selected", clear: "Clear list",
@@ -41,7 +43,7 @@
       hint: "Save before replacing a file. Compare up to six results in this tab.",
       ready: "Change the other run to see the difference in the list.",
       preview: (n, net, depth) => "vs. #" + n + " · Net " + net + " · Max drawdown " + depth,
-      private: "Only names and summary numbers stay in this list. Shares and reports omit the list. Changing or removing the pin or reloading clears it."
+      private: "Names, summaries, file fingerprints and column settings stay in this tab. Shares and reports omit the list. Changing or removing the pin or reloading clears it."
     }
   };
   const get = id => document.getElementById("shortlist-" + id);
@@ -57,6 +59,9 @@
 
   function emptyPanel() {
     board.hide();
+    globalThis.COMPARE_REOPEN.hide();
+    text("scope", "");
+    text("share-hint", "");
     panel.hidden = get("jump").hidden = true;
     for (const id of ["rows", "picker", "against", "current", "source", "warning", "jump", "saved", "live"]) get(id).replaceChildren();
     delete get("table").dataset.width;
@@ -84,7 +89,11 @@
     text("saved", saved.length > 1 ? "#" + selected.number : terms.saved);
     text("live", otherSaved ? "#" + otherSaved.number : terms.live);
     text("guide", otherSaved ? terms.pair : terms.guide);
-    get("share").hidden = !canShare || !!otherSaved;
+    get("sharing").hidden = get("share").hidden = !canShare || !!otherSaved;
+    const active = saved.find(item => item.key === live.key);
+    text("scope", get("share").hidden ? "" : terms.scope + (active ? "#" + active.number + " · " : "") + name(live));
+    text("share-hint", get("share").hidden || active === selected || document.getElementById("reopen-choose").hidden
+      ? "" : terms.applyFirst(selected.number));
     const body = get("rows");
     body.replaceChildren();
     const same = selected.key === right.key;
@@ -140,6 +149,7 @@
     const option = item => new Option("#" + item.number + " · " + name(item), item.number);
     picker.replaceChildren(...saved.map(option));
     picker.value = String(selected.number);
+    globalThis.COMPARE_REOPEN.render(selected, language, existing);
     const choices = saved.filter(item => item !== selected && item !== existing);
     if (!choices.includes(otherSaved)) otherSaved = null;
     against.replaceChildren(new Option(current + " · " + name(live), "live"), ...choices.map(option));
@@ -159,7 +169,10 @@
   function render(other, info, lang, amount, practice, candidate, role) {
     demo = practice;
     canShare = !demo && candidate;
-    if (live && live.key !== other.key) otherSaved = null;
+    if (live && live.key !== other.key) {
+      otherSaved = null;
+      globalThis.COMPARE_REOPEN.hide();
+    }
     language = lang;
     format = amount;
     terms = labels[lang];
@@ -168,10 +181,11 @@
       text(key, terms[key]);
     }
     get("start-own").hidden = !practice;
-    // Copy only display names, an opaque identity token and scalar summaries.
+    // Keep only scalar summaries, local labels, identity and verification metadata.
     // Neither a file nor the paths and trade rows needed to compute these may survive here.
     live = {
       key: other.key, name: other.name, names: other.names, coverage: info.matchedCount, absent: info.missingCount,
+      verification: other.verification, sample: other.sample,
       impact: info.impact, matched: info.matchedImpact, missing: info.missingImpact,
       outside: info.outsideImpact, total: info.totalImpact, depth: other.depth
     };

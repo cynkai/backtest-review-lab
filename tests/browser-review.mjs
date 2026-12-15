@@ -31,6 +31,7 @@ import { verifyPeriods } from "./browser-periods.mjs";
 import { verifyFollow } from "./browser-follow.mjs";
 import { verifyShortlist } from "./browser-shortlist.mjs";
 import { verifyBoard } from "./browser-board.mjs";
+import { verifyReopen } from "./browser-reopen.mjs";
 
 const { chromium, devices, webkit } = createRequire(import.meta.url)("playwright");
 const docs = resolve(fileURLToPath(new URL("../docs/", import.meta.url)));
@@ -435,6 +436,7 @@ try {
   await verifyFollow(browser, devices["Pixel 7"], phoneUrl);
   await verifyShortlist(browser, devices["Pixel 7"], phoneUrl);
   await verifyBoard(browser, devices["Pixel 7"], phoneUrl);
+  await verifyReopen(browser, devices["Pixel 7"], phoneUrl);
   await verifySwap(browser, devices["Pixel 7"], phoneUrl);
   await verifyIdMatch(browser, devices["Pixel 7"], phoneUrl);
   await verifyFileCompletionHook(browser, devices["Pixel 7"], phoneUrl);
@@ -469,6 +471,7 @@ try {
       await verifyFollow(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyShortlist(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifyBoard(webkitBrowser, devices["iPhone 13"], phoneUrl);
+      await verifyReopen(webkitBrowser, devices["iPhone 13"], phoneUrl);
       await verifySwap(webkitBrowser, devices["iPhone 13"], new URL("../docs/compare.html?lang=en", import.meta.url).href);
       await verifyIdMatch(webkitBrowser, devices["iPhone 13"], new URL("../docs/compare.html?lang=ko", import.meta.url).href);
       await verifyFileCompletionHook(webkitBrowser, devices["iPhone 13"], phoneUrl);

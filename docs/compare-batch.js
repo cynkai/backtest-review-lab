@@ -115,10 +115,16 @@
       try {
         const bytes = await input.arrayBuffer();
         if (job !== request) return;
-        const {text} = globalThis.LEDGER_FILE.decode(bytes, {allowKorean: job.allowKorean});
-        const summary = globalThis.COMPARE_FOLLOW.summarize(text);
-        if (summary.coverage) results.push({key: {}, name, ...summary});
-        else failures.push({name, code: "unmatched"});
+        const decoded = globalThis.LEDGER_FILE.decode(bytes, {allowKorean: job.allowKorean});
+        const {columns, summary} = globalThis.COMPARE_FOLLOW.evaluate(decoded.text.replace(/\r\n?/g, "\n"));
+        if (!summary.coverage) {
+          failures.push({name, code: "unmatched"});
+          continue;
+        }
+        const proof = await globalThis.COMPARE_REOPEN.proof(bytes, decoded.encoding);
+        if (job !== request) return;
+        const verification = proof && {...proof, layout: globalThis.LEDGER_AUDIT.revisionLayout(columns)};
+        results.push({key: {}, name, verification, ...summary});
       } catch (error) {
         if (job !== request) return;
         const code = ["fileEncoding", "spreadsheetFile", "duplicateId", "tooLarge", "tooMany", "mapping"].includes(error.code)

@@ -39,6 +39,13 @@
   font-size: 1rem;
 }
 #shortlist-current { font-weight: 600; }
+#reopen { margin-bottom: .8rem; }
+#follow-review #reopen :is(button, #reopen-status) { color: var(--accent); }
+#reopen button { min-height: 44px; }
+#reopen-status:not(:empty) { margin-top: .4rem; font-weight: 600; }
+#shortlist-sharing, #reopen-active { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+#shortlist-scope, #reopen-active { color: var(--ink); font-weight: 600; }
+#shortlist-scope { margin: .4rem 0 0; }
 #shortlist-source { margin-top: .15rem; }
 #shortlist-table { table-layout: fixed; }
 .shortlist-body > div:last-child { container-type: inline-size; }

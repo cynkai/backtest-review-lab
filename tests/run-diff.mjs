@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import "../docs/ledger-core.js";
 
-const { compareRuns, compareDecline, summarizeRevision, inspectColumns, review } = globalThis.LEDGER_AUDIT;
+const {
+  compareRuns, compareDecline, summarizeRevision, evaluateRevision, revisionLayout, restoreRevisionColumns, inspectColumns, review
+} = globalThis.LEDGER_AUDIT;
 const header = "trade_id,gross,fees\n";
 const withKept = "trade_id,gross,fees,kept\n";
 const details = { includeTrades: true };
@@ -174,6 +176,15 @@ const revised = header + "A,31,1\nD,-2,1\nX,-19,1\nC,6,1\nE,21,1\nF,-15,1\nG,18,
 assert.deepEqual(summarize(revised), {
   coverage: 2, absent: 1, impact: 1700, matched: 500, missing: 1200, outside: -2000, total: -300, depth: 2300
 });
+const plainLayout = {
+  positions: { trade_id: 0, gross: 1, fees: 2, kept: -1 }, headerLine: 0, delimiter: ",", amountFormat: "plain"
+};
+for (const csv of [revised, "trade_id,,gross,fees\nD,private,-2,1"]) {
+  const { columns, summary } = evaluateRevision(source, source.periods[0], csv, { template: inspectColumns(revised) });
+  assert.deepEqual(summary, summarize(csv));
+  assert.deepEqual(revisionLayout(columns), plainLayout);
+  assert.deepEqual(restoreRevisionColumns(csv, plainLayout), columns);
+}
 assert.deepEqual(summarize(header + "private-id,2,0"), {
   coverage: 0, absent: 3, impact: 1500, matched: 0, missing: 1500, outside: -4900, total: -3400, depth: 0
 });
@@ -186,6 +197,31 @@ for (const csv of [reorderedCsv, "New title\n" + reorderedCsv]) {
   assert.deepEqual(summarize(csv, custom), {
     coverage: 2, absent: 1, impact: 101400, matched: 100200, missing: 1200, outside: -6100, total: 95300, depth: 1125
   });
+  const { columns, summary } = evaluateRevision(source, source.periods[0], csv, { template: custom });
+  const layout = revisionLayout(columns);
+  assert.deepEqual(layout, {
+    positions: { trade_id: 4, gross: 1, fees: 0, kept: 3 },
+    headerLine: csv === reorderedCsv ? 0 : 2, delimiter: ";", amountFormat: "grouped"
+  });
+  const restored = restoreRevisionColumns(csv, layout);
+  assert.deepEqual(restored, columns);
+  assert.deepEqual(summarize(csv, restored), summary);
+  for (const bad of [{ kept: -1 }, { trade_id: 5 }, { gross: -1 }, { fees: 1 }, { gross: 1.5 }, { fees: "0" }]) {
+    const positions = { ...layout.positions, ...bad };
+    assert.throws(() => restoreRevisionColumns(csv, { ...layout, positions }), { code: "mapping" });
+  }
+}
+const mixedHeader = "trade_id;gross;fees;note,detail\nA;1;0;hello\nB;-2;0;x\nC;3;0;yes";
+const layout = revisionLayout(inspectColumns(mixedHeader, { delimiter: ";" }));
+assert.throws(() => summarize(mixedHeader), { code: "delimiter" });
+assert.deepEqual(evaluateRevision(source, source.periods[0], mixedHeader, { layout }).summary,
+  summarize(header + "A,1,0\nB,-2,0\nC,3,0"));
+for (const [key, value] of [["headerLine", 51], ["headerLine", "0"], ["delimiter", "|"], ["amountFormat", "unknown"]]) {
+  assert.throws(() => restoreRevisionColumns(revised, { ...plainLayout, [key]: value }), { code: key });
+  assert.throws(() => revisionLayout({ ...inspectColumns(revised), [key]: value }), { code: key });
+}
+for (const key of Object.keys(plainLayout)) {
+  assert.throws(() => restoreRevisionColumns(revised, { ...plainLayout, [key]: undefined }), { code: "mapping" });
 }
 assert.deepEqual(summarize("거래번호\t수수료 차감 전 손익\t총수수료\t포함\nD\t-2\t1\t1\nB\t10\t1\t0", custom),
   summarize(header + "D,-2,1"));

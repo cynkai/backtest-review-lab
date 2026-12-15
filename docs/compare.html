@@ -13,10 +13,10 @@
   <link rel="stylesheet" href="compare.css?v=18">
   <link rel="stylesheet" href="compare-drawdown.css?v=2">
   <link rel="stylesheet" href="compare-follow.css?v=1">
-  <link rel="stylesheet" href="compare-shortlist.css?v=2">
+  <link rel="stylesheet" href="compare-shortlist.css?v=3">
   <link rel="stylesheet" href="compare-board.css?v=1">
   <link rel="stylesheet" href="compare-share.css?v=9">
-  <script defer src="ledger-core.js?v=12"></script>
+  <script defer src="ledger-core.js?v=13"></script>
   <script defer src="column-settings.js?v=3"></script>
   <script defer src="ledger-file.js?v=2"></script>
   <script defer src="ledger-report.js?v=3"></script>
@@ -26,10 +26,11 @@
   <script defer src="compare-periods.js?v=1"></script>
   <script defer src="compare-drawdown.js?v=3"></script>
   <script defer src="compare-board.js?v=1"></script>
-  <script defer src="compare-batch.js?v=1"></script>
-  <script defer src="compare-shortlist.js?v=2"></script>
-  <script defer src="compare-follow.js?v=3"></script>
-  <script defer src="compare-app.js?v=31"></script>
+  <script defer src="compare-reopen.js?v=1"></script>
+  <script defer src="compare-batch.js?v=2"></script>
+  <script defer src="compare-shortlist.js?v=3"></script>
+  <script defer src="compare-follow.js?v=4"></script>
+  <script defer src="compare-app.js?v=32"></script>
 </head>
 <body class="ledger-page">
   <a class="skip-link" href="#compare-main" data-label="skip">Skip to comparison</a>
@@ -167,6 +168,7 @@
         <p><a id="follow-example" data-label="followExample" href="compare.html?lang=en&amp;example=follow#follow-review" target="_blank" rel="noopener noreferrer">Follow the same trades into the next revision</a></p>
         <p><a id="shortlist-example" data-label="shortlistExample" href="compare.html?lang=en&amp;example=shortlist#shortlist-panel" target="_blank" rel="noopener noreferrer">Compare saved revisions for the same decline</a></p>
         <p><a id="board-example" data-label="boardExample" href="compare.html?lang=en&amp;example=board#revision-board" target="_blank" rel="noopener noreferrer">Sort revisions by net change or drawdown</a></p>
+        <p><a id="reopen-example" data-label="reopenExample" href="compare.html?lang=en&amp;example=reopen&amp;share=direction#shortlist-detail" target="_blank" rel="noopener noreferrer">Reopen a saved revision and share it</a></p>
         <p id="korean-example-help" data-label="koreanExampleHelp" data-offline-label="offlineKoreanExampleHelp">Download both Korean example files and select each in its matching field. Choose “Reopen as CP949” for the baseline. The revision opens automatically. Net P&amp;L falls from 39.00 to 34.00 (−5.00).</p>
         <div class="compare-links" data-example-downloads>
           <a class="ledger-sample" id="korean-baseline-download" href="examples/korean-baseline.csv" download="korean-baseline.csv" type="text/csv" data-label="koreanBaseDownload">Korean baseline CSV (CP949)</a>
@@ -194,6 +196,7 @@
       <header class="compare-result-head">
         <div>
           <h2 id="result-title" tabindex="-1" data-label="netChange">Change in net P&amp;L</h2>
+          <p class="fine" id="reopen-active" hidden></p>
           <p class="fine" data-label="direction">Candidate minus baseline, after fees.</p>
         </div>
         <strong class="delta" data-net-delta></strong>
@@ -292,6 +295,13 @@
             <div>
               <label for="shortlist-picker" id="shortlist-label" class="fine"></label>
               <select id="shortlist-picker" aria-controls="shortlist-rows"></select>
+              <div id="reopen" hidden>
+                <button type="button" class="action secondary" id="reopen-choose" aria-describedby="reopen-help"></button>
+                <input type="file" id="reopen-file" multiple hidden>
+                <button type="button" class="action secondary" id="reopen-cancel" hidden></button>
+                <p class="fine" id="reopen-help"></p>
+                <p class="fine" id="reopen-status" role="status"></p>
+              </div>
               <label for="shortlist-against" id="shortlist-right" class="fine" hidden></label>
               <select id="shortlist-against" aria-controls="shortlist-rows" hidden></select>
               <p id="shortlist-current"></p>
@@ -313,7 +323,11 @@
             <div class="shortlist-actions" id="shortlist-controls">
               <button type="button" class="action secondary" id="shortlist-remove"></button>
               <button type="button" class="action secondary" id="shortlist-clear"></button>
-              <button type="button" class="action secondary" id="shortlist-share" aria-controls="compare-share" hidden></button>
+              <div id="shortlist-sharing" hidden>
+                <p class="fine" id="shortlist-scope"></p>
+                <p class="fine" id="shortlist-share-hint"></p>
+                <button type="button" class="action secondary" id="shortlist-share" aria-controls="compare-share" aria-describedby="shortlist-scope shortlist-share-hint" hidden></button>
+              </div>
               <a class="action secondary" id="shortlist-start-own" href="compare.html?lang=en" data-label="startOwn" hidden>Compare my own files</a>
             </div>
           </div>

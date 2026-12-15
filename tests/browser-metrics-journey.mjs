@@ -119,7 +119,20 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
     assert.deepEqual(await page.locator('#shortlist-rows [data-metric="total"] td').allTextContents(), ["-3.00", "+14.00", "+17.00"]);
     followFiles.push(await page.locator("#candidate-text").inputValue());
     assert.equal(new Set(followFiles).size, 5);
+    followFiles.push(followFiles.find(text => text.includes("\nX,")).replace("\nX,", "\nY,"));
+    assert.equal(new Set(followFiles).size, 6);
     assert.deepEqual(await calls(), [], "reviewing saved runs stays out of completion counts");
+    await page.locator("#shortlist-start-own").tap();
+    await page.waitForURL(compareUrl + "&share=direction");
+    await page.goto(compareUrl + "&example=reopen&share=direction#shortlist-detail");
+    for (const [entry, net, direction] of [["1", "-11.00", "down"], ["2", "+6.00", "up"], ["3", "+1.00", "up"]]) {
+      await page.locator("#shortlist-picker").selectOption(entry);
+      await page.locator("#reopen-choose").tap();
+      assert.equal(await page.locator("[data-net-delta]").innerText(), net);
+      assert.equal(new URL(await page.locator("#share-link-open").getAttribute("href")).hash, "#v2.counts." + direction + ".7.7.end");
+      assert.equal(await page.locator("#board-rows tr.active").getAttribute("data-number"), entry);
+      assert.deepEqual(await calls(), [], "applying a practice revision never counts as an own-file comparison");
+    }
     await page.locator("#shortlist-start-own").tap();
     await page.waitForURL(compareUrl + "&share=direction");
     assert(await page.locator("#follow-review").isHidden());
@@ -130,7 +143,7 @@ export async function verifyFileCompletionHook(browser, device, compareUrl) {
       await load(index ? "baseline" : "candidate", csv);
       await submit();
       assert(await page.locator("#compare-results").isVisible());
-      assert.deepEqual(await calls(), [], "renamed baseline and all four revisions remain practice files");
+      assert.deepEqual(await calls(), [], "renamed baseline, four revisions and the near-match remain practice files");
     }
 
     await page.goto(compareUrl + "&share=direction&example=fees#compare-contributors");
